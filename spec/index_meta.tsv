@@ -1,0 +1,2 @@
+decision_id	date	requirement_ids	actor	decision	rationale	source
+D-0011	2026-12-30	-	Codex	제정 · spec 디렉터리를 OKF v0.3 묶음의 루트로 두고 작성 원칙을 첫 항목으로 연결한다.	명세에 새 문서가 늘어나도 한 곳에서 필요한 주제로 이동할 수 있다.	spec%20rule_meta.tsv · D-0003

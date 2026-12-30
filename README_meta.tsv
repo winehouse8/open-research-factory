@@ -1,0 +1,2 @@
+decision_id	date	requirement_ids	actor	decision	rationale	source
+D-0012	2026-12-30	-	Codex	제정 · 첫 화면에서 작성 원칙과 결정 이력으로 연결한다.	검토자가 첫 화면에서 원문을 바로 열고 이유를 따라갈 수 있다.	spec/spec%20rule_meta.tsv · D-0002,D-0010
