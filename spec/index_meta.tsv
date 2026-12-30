@@ -1,6 +1,0 @@
-decision_id	requirement_ids	actor	note
-D-0011	-	Codex	제정 · 명세 탐색을 위해 spec/을 OKF 루트로 지정하고 작성 원칙부터 연결. D-0003
-D-0014	-	PI	→ spec%20rule_meta.tsv
-D-0016	-	PI	→ ../README_meta.tsv
-D-0018	-	PI	→ ../README_meta.tsv
-D-0019	-	PI	→ spec%20rule_meta.tsv
