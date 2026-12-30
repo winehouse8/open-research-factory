@@ -1,3 +1,4 @@
 decision_id	requirement_ids	actor	note
 D-0013	-	Codex	제정 · 규칙 복제 없이 에이전트에 탐색 경로 안내. D-0010
 D-0019	-	PI	→ spec/spec%20rule_meta.tsv
+D-0020	-	PI	→ spec/spec%20rule_meta.tsv

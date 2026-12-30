@@ -3,7 +3,7 @@ type: "Specification Policy"
 title: "Open Research Factory 명세 작성 원칙"
 description: "시스템 요구사항과 핵심 아키텍처를 쓰고 검증하는 법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:24:02Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T16:25:33Z"}
 sources:
   - id: decisions
     resource: "spec%20rule_meta.tsv"
@@ -36,7 +36,7 @@ sources:
 **RULE-003** 한 문서에 한 주제를 담는다. 결론부터 쉬운 말로 쓴다. 한 문장에는 한 가지 생각만 담는다.
 
 - `spec/`은 OKF v0.3을 따른다.[^okf] [루트 색인](index.md)에 `okf_version: "0.3"`을 쓴다. 하위 색인에는 머리말을 두지 않는다.
-- 색인에는 문서 링크와 한 줄 설명을 적는다. 이미 쓴 내용은 상대 링크로 연결한다. 경로의 공백은 `%20`으로 쓴다.
+- 색인에는 문서 링크와 한 줄 설명을 적는다. 문서 간 링크는 상대 경로로 쓰고 공백은 `%20`으로 표시한다.
 - 일반 명세의 YAML 머리말에는 `type`, `title`, `description`, `status`, `generated`, `sources`를 둔다. `verified`는 실제로 검증한 뒤에만 쓴다.
 - 문서 상태는 초안 `draft`, 채택 `stable`, 대체됨 `deprecated`로 구분한다.
 
@@ -45,6 +45,8 @@ sources:
 > [어떤 상태에서] [어떤 일이 생기면] 시스템은 [무엇을] 해야 한다.
 
 필요한 조건만 남긴다. 예외는 “오류가 나면”, 선택 기능은 “기능을 켠 경우”처럼 쓴다.
+
+**같은 요구사항은 한 곳에만 정의한다.** 문서·ID·표현이 달라도 조건, 주체, 요구하는 동작이 같으면 중복이다. 기존 요구사항은 ID로 링크한다. 일부만 겹치면 공통 부분을 링크하고 차이만 쓴다.
 
 **RULE-005** ID는 저장소 전체에서 고유해야 한다. 문서를 옮기거나 표현을 고쳐도 유지한다.
 
@@ -105,7 +107,7 @@ sources:
 
 **RULE-012** 합의하면 본문·결정 이력·관련 색인을 함께 갱신하고 미결 항목을 닫는다.
 
-요구사항 충돌, 중복 ID, 빠진 결정, 깨진 링크, 영향받는 시험을 확인한다. 합의 단위로 커밋한다. 허용된 범위에서 푸시한 뒤 원격 판본을 대조한다.
+요구사항의 중복과 충돌, 중복 ID, 빠진 결정, 깨진 링크, 영향받는 시험을 확인한다. 합의 단위로 커밋한다. 허용된 범위에서 푸시한 뒤 원격 판본을 대조한다.
 
 [^okf]: [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) §4–8.
 [^ears]: [Alistair Mavin의 EARS 가이드](https://alistairmavin.com/ears/).
