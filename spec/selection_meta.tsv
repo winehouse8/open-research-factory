@@ -18,3 +18,5 @@ D-0133	ARC-PICK-024,ARC-PICK-028,ARC-PICK-029	PI	변경 · D-0132의 10%는 두 
 D-0134	ARC-PICK-009,ARC-PICK-030,ARC-PICK-005,SYS-PICK-006,SYS-PICK-014,SYS-PICK-018	PI	변경 · D-0031·D-0074·D-0075·D-0078 변경. 질문·가설까지 한 번에 뽑음. 다른 일을 고르는 SYS-PICK-014·018 폐기. "기억 5%·추론 5%로 한 번에 추첨. 연구 방법만 Researcher가 결정"
 D-0135	ARC-PICK-031	PI	변경 · D-0129·D-0132에 현재 근거 조건을 추가. "그러니까 exploitation조건에 중에 중요성 신규성에 더해 현재 근거상황도 넣어야 해 and 조건으로. 반증됐으면 exploit 할 필요 없지"
 D-0136	ARC-PICK-024,ARC-PICK-028,ARC-PICK-029,ARC-PICK-031,ARC-PICK-032	PI	변경 · D-0133·D-0135의 순서 확정. 두 비율과 동점 처리까지 반증 가설을 포함하고 차순위로 보충하지 않음. "가장 나중에 반증인 가설을 빼야 돼. 그러면 10%에 속하는지 50%에 속하는지 이런 거를 할 때 모집단의 이 반증인 가설도 넣어놔야 할 거 아니야"
+D-0137	ARC-PICK-024,ARC-PICK-028,ARC-PICK-029,ARC-PICK-033,ARC-PICK-026,ARC-PICK-031,ARC-PICK-032	PI	변경 · D-0128·D-0132·D-0133의 ARC-PICK-024·028·029를 폐기하고 ARC-PICK-033으로 대체. D-0136의 반증 제외 순서는 유지. "좋아 그럼 Minimax로 가자."
+D-0138	SYS-PICK-027	PI	변경 · D-0131의 설정으로 활용과 탐험 비율을 조절. "근데 너가 마지막에 말한대로 exploration vs exploitation 비율은 하이처파라메터로 가도대"
