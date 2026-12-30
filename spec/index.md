@@ -1,11 +1,12 @@
 ---
 okf_version: "0.3"
-title: "Research Factory 시스템 명세"
-description: "시스템 요구사항과 핵심 아키텍처의 작성 원칙 및 검증 기준을 찾는 색인이다."
+title: "Open Research Factory 시스템 명세"
+description: "Open Research Factory의 시스템 요구사항과 핵심 아키텍처를 찾는 색인이다."
+license: "MIT"
 ---
 
 # 시스템 명세
 
-## 명세를 작성하거나 검토할 때
+## 작성과 검토
 
-- [명세 작성 원칙](spec%20rule.md) — 시스템 요구사항과 핵심 아키텍처를 어디까지 명세하고, 결정의 근거에서 인수 시험 결과까지 어떻게 추적할지 정한다.
+- [명세 작성 원칙](spec%20rule.md) — 시스템 요구사항과 핵심 아키텍처를 쓰고 검증하는 법을 정한다.

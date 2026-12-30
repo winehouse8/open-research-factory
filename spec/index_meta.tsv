@@ -1,2 +1,5 @@
 decision_id	date	requirement_ids	actor	decision	rationale	source
 D-0011	2026-12-30	-	Codex	제정 · spec 디렉터리를 OKF v0.3 묶음의 루트로 두고 작성 원칙을 첫 항목으로 연결한다.	명세에 새 문서가 늘어나도 한 곳에서 필요한 주제로 이동할 수 있다.	spec%20rule_meta.tsv · D-0003
+D-0014	2026-12-30	-	PI	변경 · 색인의 한 줄 설명을 줄이고 작성 원칙과 맞춘다.	spec%20rule_meta.tsv · D-0014	작성 방식 · "하지만 뚜괄식으로 작성하고 사용하는 단어의 수가 적을수록 좋고"
+D-0016	2026-12-30	-	PI	변경 · 명세 색인의 프로젝트 이름을 바꾼다.	../README_meta.tsv · D-0016	프로젝트 이름 · "오픈 리서치 팩토리라고 네이밍을 하자."
+D-0018	2026-12-30	-	PI	제정 · 명세 묶음의 라이선스를 MIT로 표시한다.	../README_meta.tsv · D-0018	라이선스 선택 · "MIT — 간단한 조건으로 코드와 명세 재사용 허용"
