@@ -1,0 +1,55 @@
+---
+type: "Specification"
+title: "프레임워크 구성과 설치"
+description: "구현 저장소의 책임 경계와 새 연구실이 사용할 설치 문서의 역할을 정한다."
+status: "draft"
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+sources:
+  - id: decisions
+    resource: "framework_meta.tsv"
+    title: "결정 이력"
+---
+
+# 프레임워크 구성과 설치
+
+**프레임워크는 실행 방법을 제공한다. 연구실에는 실제 연구가 쌓인다.** 아래는 Open Research Factory를 개발할 때의 목표 구조다. 아직 구현하지 않은 경로도 포함한다.
+
+## 개발 저장소
+
+```text
+open-research-factory/
+├── README.md
+├── AGENTS.md
+├── LICENSE
+├── spec/                     시스템 요구사항과 핵심 아키텍처
+├── content/                  배포할 설치 지시서와 에이전트 지침
+│   ├── install.md
+│   └── prompts/
+├── src/                      Python 실행기와 외부 시스템 연결
+├── web/                      연구 현황과 대화 화면
+└── tests/                    요구사항 ID로 추적하는 검증
+```
+
+### ARC-FRAME-001
+
+프레임워크를 구성할 때 시스템은 위 최상위 디렉터리별로 명세, 배포 콘텐츠, 실행기, 화면과 검증을 구분해야 한다.
+
+### ARC-FRAME-002
+
+시스템은 [연구 사이클](cycle.md)의 과제 상태 전이와 실행 인계를 Python 실행기가 관리하도록 해야 한다.
+
+### ARC-FRAME-003
+
+시스템은 공통 역할 지침과 실행 도구를 프레임워크에서 공급해야 한다.
+
+## 연구실 준비
+
+### SYS-FRAME-004
+
+시스템은 코딩 에이전트가 새 GitHub 연구실 저장소와 로컬 작업 공간을 준비할 수 있는 [단일 설치 지시서](../content/install.md)를 제공해야 한다.
+
+### ARC-FRAME-005
+
+연구실을 열 때 시스템은 설치 지시서의 필수 구조를 갖춘 경우에만 연구 착수를 허용해야 한다.
+
+설치 지시서가 연구실의 디렉터리와 기록 형식을 정의한다. [기록의 일관성](records.md)과 [연구 방법 선택](methods.md)은 별도 명세에서 다룬다.

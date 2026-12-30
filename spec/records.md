@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -12,13 +12,13 @@ sources:
 
 # 연구 저장소와 지식의 연결
 
-**연구실의 지식은 연구실의 GitHub 저장소에서 이어진다.** 이 문서의 경로는 각 연구실의 저장소를 가리킨다. 공개 프레임워크의 명세 위치는 [명세 색인](index.md)에 있다.
+**연구실의 지식은 연구실의 GitHub 저장소에서 이어진다.** 연구실 구조와 작성 형식은 [설치 지시서](../content/install.md)에 있다.
 
 | 무엇을 찾나 | 출발점 |
 |---|---|
-| 연구 목적 | [목적과 범위](mandate.md#sys-goal-001) |
+| 연구 목적 | [목적과 범위](mandate.md#sys-goal-011) |
 | 진행 중인 작업과 담당자 | [과제 이력](cycle.md) |
-| 한 사이클에서 남긴 판단 | [사이클 기록](cycle.md#sys-cycle-008) |
+| 한 사이클에서 남긴 판단 | [사이클 기록](cycle.md#arc-cycle-016) |
 | 답을 바꾼 근거 | [질문과 가설](questions.md), [문헌과 실험](methods.md) |
 
 ## 지식의 기준
@@ -31,23 +31,15 @@ sources:
 
 에이전트가 연구실 기록을 읽기 시작하면 시스템은 등록된 인증 정보로 GitHub에서 해당 저장소의 최신 `main`을 직접 확인해야 한다.
 
-### ARC-STORE-003
+### ARC-STORE-009
 
-에이전트가 연구실 작업을 시작할 때 시스템은 해당 에이전트가 확인한 판본의 `intent.md`를 먼저 읽도록 해야 한다.
+연구실에 목적 문서가 있으면 시스템은 해당 판본의 목적과 하위 목표를 실행 문맥에 제공해야 한다.
 
 ### SYS-STORE-008
 
 연구자가 바뀌어도 시스템은 이전 담당자의 대화 세션 없이 질문에서 관련 가설과 연구 근거를 찾을 수 있게 해야 한다.
 
-## 무엇을 어디에 기록하나
-
-### ARC-STORE-004
-
-시스템은 역할, 정책, 검토 방법과 공통 실행 도구를 연구실의 `operation/`에 두어야 한다.
-
-### ARC-STORE-005
-
-시스템은 연구 질문, 가설, 문헌 조사와 실험 결과를 연구실의 `research/`에 기록해야 한다.
+## 원본을 찾는 방법
 
 ### SYS-STORE-006
 
@@ -56,3 +48,5 @@ sources:
 ### ARC-STORE-007
 
 한 결과를 다른 문서에서도 사용할 때 시스템은 상세 내용을 복제하지 않고 원본을 가리키는 상대 Markdown 링크를 사용해야 한다.
+
+[근거를 인용하는 법](evidence.md#sys-evid-005)과 [정정·철회의 영향](evidence.md#arc-evid-007)은 근거 판정 명세에서 다룬다.

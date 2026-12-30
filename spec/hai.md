@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "첫 화면에서 질문별 현황을 읽고 필요할 때 한 판단이 나온 과정을 되짚는다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -44,7 +44,7 @@ sources:
 
 ### SYS-HAI-007
 
-과제의 경과를 살펴볼 때 시스템은 선택 이유부터 수행 결과와 검토 판정까지 각 단계의 기록을 시간순으로 표시해야 한다.
+과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 검토 판정과 반영 상태를 표시해야 한다.
 
 배정 및 실제 실행 여부는 [SYS-CYCLE-003](cycle.md#sys-cycle-003)에서 구분한다.
 

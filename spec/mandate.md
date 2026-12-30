@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -12,21 +12,25 @@ sources:
 
 # 연구 목적과 결정권
 
-**사람은 중요한 방향을 정하고, 연구자는 그 안에서 다음 연구를 선택한다.** 연구 책임자(PI)가 매번 다음 과제를 배정할 필요가 없다.
+**연구 책임자(PI)는 방향을 정한다.** 그 안에서 실행기는 다음 연구를 고르고, Researcher는 방법을 정한다.
 
 | 주체 | 맡은 일 |
 |---|---|
 | PI | 연구할 문제와 중요한 가치 판단 |
 | Director | [사람과의 대화](hai.md), 연구 범위와 자원 한도 관리 |
-| Researcher | [다음 연구 선택](selection.md), 조사·실험·분석과 보완 |
-| Research Reviewer · Operation Reviewer | [담당 영역의 독립 판정](review.md) |
-| 실행기 | [과제 인계](cycle.md), 자원 관리와 승인된 변경의 반영 |
+| Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
+| Research Reviewer | [연구 변경의 독립 판정](review.md) |
+| 실행기 | [다음 연구 선택](selection.md), [과제 인계](cycle.md), 자원 관리와 승인된 변경의 반영 |
 
 ## 목적과 범위
 
-### SYS-GOAL-001
+### ARC-GOAL-010
 
-시스템은 연구실의 최종 목적과 하위 목표를 연구실 저장소 루트의 `intent.md`에서 관리해야 한다.
+시스템은 연구 에이전트의 역할을 Director, Researcher, Research Reviewer 세 가지로 구성해야 한다.
+
+### SYS-GOAL-011
+
+시스템은 연구실 목적 문서가 없어도 PI가 제시한 연구 방향 안에서 연구를 시작할 수 있게 해야 한다.
 
 ### SYS-GOAL-002
 
@@ -34,7 +38,7 @@ PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 이를 후
 
 ### ARC-GOAL-003
 
-합의한 연구 문제와 자원 한도 안에서 시스템은 Researcher의 과제 선택과 착수를 매번 사람의 승인 없이 허용해야 한다.
+합의한 연구 문제와 자원 한도 안에서 시스템은 Researcher가 정해진 과제에 매번 사람의 승인 없이 착수할 수 있게 해야 한다.
 
 ### ARC-GOAL-004
 

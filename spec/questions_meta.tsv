@@ -4,3 +4,5 @@ D-0046	ARC-HYP-002,ARC-HYP-003,SYS-HYP-007	PI	제정 · 중복 등록 대신 후
 D-0047	ARC-HYP-004	PI	제정 · 명제와 판정을 구분. "명제가 수정되진 않잖아 새로 생길뿐."
 D-0048	SYS-QUESTION-003,SYS-HYP-005	PI	제정 · 여러 턴의 맥락 보존. "히스토리 로그를 간단히 쌓고 각 디스크립션을 md링크로 다른데로 연결"
 D-0049	SYS-HYP-006	PI	제정 · 근거에 따라 후보를 다시 평가. "literature, experiments 를 근거로 줄 수 있어야해"
+D-0122	ARC-QUESTION-004,ARC-QUESTION-005,SYS-QUESTION-006,ARC-QUESTION-007,SYS-HYP-001,ARC-HYP-008,ARC-HYP-009,ARC-HYP-003	PI	변경 · D-0045·D-0046 보강. v1.0 LIFE-01·Q-01·H-01의 독립 질문과 반증 가능한 명제 구분을 복원. "퀘스천에 어떤 조건 뭐 이런 것도 거기에 다 적어놨을걸. 가설의 조건 이런 거."
+D-0123	SYS-HYP-007,ARC-HYP-002	PI	변경 · D-0046의 SYS-HYP-007을 폐기하고 전체에서 중복을 검색. "그냥 자연 도태되는 거지."

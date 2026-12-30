@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -12,23 +12,34 @@ sources:
 
 # 연구 한 사이클
 
-**에이전트가 바뀌어도 연구는 이어진다.** 한 사이클은 무엇을 연구할지 고르는 데서 시작해 검토한 결과를 기록하는 데서 끝난다. 과제(Task)는 그 과정에서 담당자들이 공유하는 작업 단위다. 실행(Run)은 한 담당자가 일을 수행한 한 번의 시도다.
+**한 사이클은 하나의 과제(Task)다.** 실행(Run)은 한 담당자의 한 번의 시도다. 담당자 수와 실행 횟수는 사이클 수와 무관하다.
+
+## 실행기가 관리하는 흐름
 
 ```mermaid
 flowchart TD
-    A["실행기 · 범주 선택 · ARC-PICK-009"] --> B["Researcher · 행동 선택 · ARC-PICK-005"]
-    B --> C["문헌 조사·실험·재분석 · SYS-METHOD-001 · ARC-METHOD-005"]
-    C --> D["결과와 한계 정리 · SYS-CYCLE-007"]
-    D --> E["사이클 기록 작성 · SYS-CYCLE-008"]
-    E --> F{"담당 Reviewer · ARC-REVIEW-003"}
-    F -->|보완| G["같은 과제에서 수정 · ARC-CYCLE-006"]
-    G --> D
-    F -->|승인| H["프로그램 · 병합 · ARC-MERGE-003"]
-    H --> I["원격 반영 확인 · SYS-MERGE-004"]
-    I --> J["완료와 집계 · ARC-CYCLE-010 · SYS-CYCLE-012"]
+    A["새 선택 기회 · ARC-RUN-001"] --> B{"지금 할 수 있는 일 · ARC-PICK-008"}
+    B -->|없음| W["대기 · ARC-PICK-023 · SYS-PICK-016"]
+    B -->|있음| C["한 번 추첨 · ARC-PICK-009"]
+    C --> D{"연구 방법 선택 · ARC-PICK-005"}
+    D -->|더 할 만한 일이 전혀 없음| W
+    D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
+    E --> F["검토 대기 · ARC-REVIEW-005"]
+    F --> G{"검토 실행 · ARC-REVIEW-003"}
+    G -->|보완| H["같은 과제에서 보완 · ARC-CYCLE-006"]
+    H --> F
+    G -->|적합 의견| A1["실행 이력 반영 · ARC-CYCLE-016"]
+    A1 -->|같은 실행에서 최종 승인| I["반영 대기 · ARC-MERGE-006"]
+    I --> J["자동 병합 · ARC-MERGE-003"]
+    J --> K["원격 확인 · SYS-MERGE-004"]
+    K --> L["완료와 집계 · ARC-CYCLE-010 · SYS-CYCLE-012"]
 ```
 
-이 그림은 자율 선택으로 시작한 한 사이클의 경로다. 독립된 연구는 다른 과제에서 병행할 수 있다. [선택과 대기](selection.md) · [자료 수집](methods.md) · [검토와 반영](review.md) · [상시 실행](execution.md)
+위는 새 연구의 정상 경로다. [보완·재개](selection.md#arc-pick-012)는 기존 선택을 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. 아래 이력은 첫 실행부터 쌓인다. 그림의 이력 반영은 병합할 판본에 마지막 검토 의견까지 넣는 시점이다. 다른 과제의 [실행 기회](execution.md#arc-run-001)는 독립적이다.
+
+### ARC-CYCLE-023
+
+연구를 선택하면 시스템은 그 사이클의 판단과 완료 조건을 과제 하나에 연결해야 한다.
 
 ## 작업을 이어받는 법
 
@@ -46,7 +57,7 @@ flowchart TD
 
 ### ARC-CYCLE-004
 
-담당자가 한 단계를 마치면 시스템은 해당 과제의 이력에 담당자와 실행별 결과 보고를 남겨야 한다.
+실행자가 결과를 보고하거나 실행이 중단되면 시스템은 해당 과제의 실제 순번, 실행 ID, 역할, 결과 보고 또는 중단 사실과 인계 사유를 실행별로 남겨야 한다.
 
 ### ARC-CYCLE-005
 
@@ -60,7 +71,31 @@ flowchart TD
 
 실행기가 재시작되면 시스템은 같은 과제에서 마지막으로 저장한 단계와 이력을 복원해야 한다.
 
-과제의 점유와 인계는 [Paperclip의 과제 기록](https://docs.paperclip.ing/reference/api/issues/#comments)과 [검토 단계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. 저장 방식은 구현에서 정한다.
+### ARC-CYCLE-017
+
+같은 실행의 보고가 다시 도착하면 시스템은 이미 기록한 실행을 중복으로 추가하지 않아야 한다.
+
+### ARC-CYCLE-018
+
+실행이 중단되면 시스템은 종료된 실행의 점유만 해제하고 다른 실행의 점유를 보존해야 한다.
+
+### SYS-CYCLE-019
+
+과제가 계속 진행될 수 없으면 시스템은 중단 이유와 재개 조건이 있는 차단 상태를 표시해야 한다.
+
+### ARC-CYCLE-020
+
+차단 원인이 해소되면 시스템은 같은 과제의 미완료 단계에서 다시 진행할 수 있게 해야 한다.
+
+### ARC-CYCLE-024
+
+과제의 담당자와 단계가 바뀔 때 시스템은 인계 이력과 다음 담당자를 한 번에 확정해야 한다.
+
+### ARC-CYCLE-025
+
+점유를 잃은 실행의 늦은 응답이 도착하면 시스템은 이 응답으로 현재 과제의 단계를 변경하지 않아야 한다.
+
+[Paperclip의 점유 조건](https://github.com/paperclipai/paperclip/blob/f5ed6c430eaae358e0312eaaebfc5c9ea036c9d7/server/src/services/issues.ts#L13594-L13654)과 [검토 인계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. 저장 매체와 잠금 방식은 구현에서 정한다.
 
 ## 한 사이클을 마칠 때
 
@@ -72,9 +107,24 @@ flowchart TD
 
 결과를 정리한 뒤 시스템은 Researcher가 새 질문이나 가설을 제안할 가치가 있는지 검토한 결론을 남기도록 해야 한다.
 
-### SYS-CYCLE-008
+### ARC-CYCLE-016
 
-시작한 사이클을 마칠 때 시스템은 새 발견이 없어도 에이전트가 연구실의 `research/cyclememory/`에 해당 사이클의 기록을 남기도록 지시해야 한다.
+시스템은 새 발견의 유무와 관계없이 한 과제의 실제 실행 이력에서 순서와 반복을 보존한 사이클 기록(Cycle Memory) 하나를 생성해야 한다.
+
+### SYS-CYCLE-021
+
+사이클 기록을 열면 시스템은 해당 과제의 각 실행 보고와 인계 사유를 실행 순서대로 제공해야 한다.
+
+```text
+한 과제에서 실제로 일어난 순서의 예
+01  Researcher         비교 결과 제출
+02  Research Reviewer  보완 요청 · 대조군 범위 불명확
+03  Researcher         추가 분석 도중 중단
+04  Researcher         분석을 이어서 수정본 제출
+05  Research Reviewer  재검토 의견 기록
+```
+
+[최종 승인과 병합 확인](review.md#arc-merge-006)은 같은 과제에서 추적한다.
 
 ### SYS-CYCLE-009
 

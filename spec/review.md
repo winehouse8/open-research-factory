@@ -1,9 +1,9 @@
 ---
 type: "Specification"
 title: "검토와 병합"
-description: "검토할 경로와 판정자를 정하고 승인된 변경만 연구실 저장소에 반영한다."
+description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -12,29 +12,25 @@ sources:
 
 # 검토와 병합
 
-**담당 Reviewer가 병합을 결정하고 프로그램이 집행한다.** 과학적 판정은 [가설의 근거](evidence.md)에, 제출·보완 내역은 [과제 이력](cycle.md)에 남는다.
+**연구 변경의 병합은 Research Reviewer가 결정하고 프로그램이 집행한다.** 프레임워크 개발은 이 자동 검토의 범위 밖이다. 과학적 판정은 [가설의 근거](evidence.md)에, 제출·보완 내역은 [과제 이력](cycle.md)에 남는다.
 
 ## 누가 검토하나
 
 ### ARC-REVIEW-001
 
-연구실 저장소의 풀 리퀘스트(PR)에 `research/` 변경이 있으면 시스템은 해당 변경을 Research Reviewer에게 배정해야 한다.
-
-### ARC-REVIEW-002
-
-연구실 저장소의 PR에 `research/` 밖의 변경이 있으면 시스템은 해당 변경을 Operation Reviewer에게 배정해야 한다.
+연구실의 풀 리퀘스트(PR)에 연구 기록 변경이 있으면 시스템은 해당 변경의 검토를 Research Reviewer에게 배정해야 한다.
 
 ### ARC-REVIEW-003
 
-시스템은 해당 변경을 담당하는 Reviewer만 그 변경의 병합 적합성을 판정할 수 있게 해야 한다.
+시스템은 Research Reviewer만 연구 변경의 병합 적합성을 판정할 수 있게 해야 한다.
 
 ### ARC-REVIEW-004
 
-한 Reviewer에게 여러 검토가 배정되면 시스템은 그 Reviewer가 한 번에 한 건만 검토하도록 해야 한다.
+한 Research Reviewer에게 여러 검토가 배정되면 시스템은 그 검토자가 한 번에 한 건만 검토하도록 해야 한다.
 
 ### ARC-REVIEW-005
 
-Researcher가 검토할 판본을 제출하면 시스템은 같은 과제에서 담당 Reviewer에게 자동으로 인계해야 한다.
+Researcher가 검토할 판본을 제출하면 시스템은 같은 과제에서 Research Reviewer에게 자동으로 인계해야 한다.
 
 ### SYS-REVIEW-006
 
@@ -54,13 +50,23 @@ Researcher가 검토할 판본을 제출하면 시스템은 같은 과제에서 
 
 ## 반영 조건
 
+### ARC-MERGE-006
+
+시스템은 마지막 검토자의 실행과 검토 의견까지 사이클 기록에 포함된 판본에만 최종 승인을 연결해야 한다.
+
+같은 검토 실행에서 의견을 먼저 기록하고 최종 판본을 확인해 승인한다. 이후의 승인·병합 사실은 [과제 이력](hai.md#sys-hai-007)과 해당 PR에서 확인한다. 승인 후에 파일을 다시 수정하면 [ARC-MERGE-002](#arc-merge-002)의 판본 확인을 통과할 수 없다.
+
 ### ARC-MERGE-001
 
-시스템은 연구실의 `main`에 변경을 반영할 때 병합 프로그램만 사용해야 한다.
+시스템은 연구 변경을 연구실의 `main`에 반영할 때 병합 프로그램만 사용해야 한다.
 
 ### ARC-MERGE-002
 
-병합 직전에 시스템은 담당 검토자의 승인 범위와 최신 기준·변경 커밋이 일치하고 필수 검사를 통과한 변경만 집행 대상으로 허용해야 한다.
+시스템은 승인된 기준·변경 커밋이 최신 커밋 쌍과 일치하고 PR 전체에 승인과 필수 검사 통과가 확인된 경우에만 병합 집행을 허용해야 한다.
+
+### ARC-MERGE-005
+
+PR에 연구 기록 외의 변경이 있으면 시스템은 해당 PR을 연구 자동 병합 대상에서 제외해야 한다.
 
 ### ARC-MERGE-003
 
