@@ -1,0 +1,8 @@
+decision_id	requirement_ids	actor	note
+D-0030	ARC-STORE-003	PI	→ mandate_meta.tsv
+D-0038	SYS-STORE-008	PI	제정 · 교체된 연구자도 과거의 성과를 활용. "AI 연구자가 참여하고 떠나더라도 연구 지식과 발견 능력이 계속 진화하는 연구 생태계."
+D-0040	ARC-STORE-001	PI	제정 · 검토된 원본을 한 곳에 유지. "레포 한곳 잘 관리!"
+D-0041	ARC-STORE-002	PI	제정 · 모든 역할에 같은 기준 적용. "다른 모든 에이전트들도 다 github main 레포를 시크릿 키로 직접 읽게 해줘."
+D-0042	ARC-STORE-004,ARC-STORE-005	PI	제정 · 운영 원칙과 실제 연구의 경계. "리서치는 진짜 연구내용 가설 그런거만 적히는데야"
+D-0043	SYS-STORE-006	PI	제정 · 설명으로 관련 지식을 찾을 수 있게 관리. "이 레포는 OKF v0.3 으로 정리되어"
+D-0044	ARC-STORE-007	PI	제정 · 세부 기록은 원문에서 유지. "중복된 내용이 여러파일에 서술되는걸 방지해야하는데"

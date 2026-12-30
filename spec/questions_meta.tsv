@@ -1,0 +1,6 @@
+decision_id	requirement_ids	actor	note
+D-0045	SYS-QUESTION-001,ARC-QUESTION-002,SYS-HYP-001	PI	제정 · 연구 문제와 설명을 구별. "Question과 Hypothesis 면 좋겠는데 안그래?"
+D-0046	ARC-HYP-002,ARC-HYP-003,SYS-HYP-007	PI	제정 · 중복 등록 대신 후속 연구로 연결. "속한다면 그건 후속 연구에 해당하니까."
+D-0047	ARC-HYP-004	PI	제정 · 명제와 판정을 구분. "명제가 수정되진 않잖아 새로 생길뿐."
+D-0048	SYS-QUESTION-003,SYS-HYP-005	PI	제정 · 여러 턴의 맥락 보존. "히스토리 로그를 간단히 쌓고 각 디스크립션을 md링크로 다른데로 연결"
+D-0049	SYS-HYP-006	PI	제정 · 근거에 따라 후보를 다시 평가. "literature, experiments 를 근거로 줄 수 있어야해"

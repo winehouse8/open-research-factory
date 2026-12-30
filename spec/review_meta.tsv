@@ -1,0 +1,11 @@
+decision_id	requirement_ids	actor	note
+D-0040	SYS-MERGE-004	PI	→ records_meta.tsv
+D-0090	ARC-REVIEW-001	PI	제정 · 연구 변경의 검토 범위. "Research reviewer는 research/ 내 모든것에 대한 PR리뷰"
+D-0091	ARC-REVIEW-002	PI	제정 · 연구 이외의 변경은 별도로 검토. "operation reviewer는 그외 전부에 대한 PR리뷰"
+D-0092	ARC-REVIEW-003	PI	제정 · 검토자에게 병합 결정권을 둔다. "Reviewer에게 병합 결정권을 독점시키고, 실제 병합은 결정론적인 프로그램이 수행하는 구조"
+D-0093	SYS-REVIEW-008	PI	제정 · 사소한 수정으로 진행을 막지 않음. "고치는 노력에 비해 편익이 크지않은 건 굳이 고치라 하지말고 Pass 하게하자."
+D-0094	ARC-MERGE-002,ARC-MERGE-003	PI	제정 · 판정과 집행을 분리. "판정자, 승인 대상, 최신 커밋, 필수 검사와 중복 집행 여부를 대조하고 일치할 때만 병합한다."
+D-0095	SYS-REVIEW-006	PI	제정 · 기존 가설의 진전도 축적. "새 가설 파일로만 연구를 자동 게시하는건 문제가 있어"
+D-0096	ARC-REVIEW-004,SYS-REVIEW-007	PI	제정 · 판정 대상을 식별. "한 번에 한 건씩 과학적 근거와 기록 품질을 검토한다. 지정된 기준·변경 커밋의 병합 적합성을 독립 판정한다."
+D-0097	ARC-MERGE-001	PI	제정 · 에이전트의 직접 반영을 제한. "직접 메인 푸시 머지는 안된다고."
+D-0098	ARC-REVIEW-005	PI	제정 · 자동 인계 원칙만 계승. "리서처에서 리뷰어로는 페이퍼클립 자체 기능으로 자동 인계되게"
