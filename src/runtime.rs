@@ -7,6 +7,7 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
+    collections::HashSet,
     env, fs,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -28,6 +29,7 @@ pub struct Runtime {
     pub state: PathBuf,
     pub url: String,
     sessions: Vec<Session>,
+    retained: HashSet<PathBuf>,
     worker: Option<Worker>,
 }
 impl Runtime {
@@ -41,6 +43,7 @@ impl Runtime {
             state: state.canonicalize()?,
             url: String::new(),
             sessions: vec![],
+            retained: HashSet::new(),
             worker,
         })
     }
@@ -361,10 +364,13 @@ fn isolated(
 
 impl Runtime {
     // 미등록 커밋·파일·브랜치가 남으면 작업 사본도 남긴다. 완료 저장 이후에만 정리한다.
-    pub fn clean_finished(&self, name: &str, root: &Path, lab: &Lab) {
+    pub fn clean_finished(&mut self, name: &str, root: &Path, lab: &Lab) {
         for (idx, t) in lab.tasks.iter().enumerate().filter(|(_, t)| t.done()) {
             let copy = self.workspace(name).join(&t.id);
-            if !copy.is_dir() || self.sessions.iter().any(|s| s.name == name && s.idx == idx) {
+            if self.retained.contains(&copy)
+                || !copy.is_dir()
+                || self.sessions.iter().any(|s| s.name == name && s.idx == idx)
+            {
                 continue;
             }
             let Ok(Some(_lock)) = self.guard(name, t) else {
@@ -373,7 +379,7 @@ impl Runtime {
             let Some(sha) = t.submitted.as_deref() else {
                 continue;
             };
-            if copy.canonicalize().is_ok_and(|p| p == copy)
+            let safe_to_remove = copy.canonicalize().is_ok_and(|p| p == copy)
                 && git(
                     root,
                     &["merge-base", "--is-ancestor", sha, "refs/heads/main"],
@@ -390,9 +396,10 @@ impl Runtime {
                     ],
                 )
                 .is_ok_and(|s| s.is_empty())
-                && git(&copy, &["rev-list", "--all", "--not", sha]).is_ok_and(|v| v.is_empty())
-            {
-                let _ = fs::remove_dir_all(copy);
+                && git(&copy, &["rev-list", "--all", "--not", sha]).is_ok_and(|v| v.is_empty());
+            // 잠금을 얻고 검사한 뒤 보존한 사본은 다음 서버 기동 때 다시 확인한다.
+            if !safe_to_remove || fs::remove_dir_all(&copy).is_err() {
+                self.retained.insert(copy);
             }
         }
     }

@@ -289,3 +289,45 @@ exec /usr/bin/git "$@"
     @case("6.09", "SYS-HAI-032 SYS-HAI-014")
     def test_quick_navigation(self):
         browser(self, 'navigation')
+
+    @case("6.08b", "ARC-CYCLE-034 ARC-HAI-031")
+    def test_preserved_copy_does_not_slow_navigation(self):
+        from urllib.request import urlopen, Request
+        self.seed()
+        self.worker("""
+if author:
+    Path('scratch').write_text('미등록 메모')
+    submit()
+else:
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
+""")
+        self.study()
+        self.run_agent('write','assigned')
+        self.run_agent('review','done')
+        copy=self.base/'state/copies/demo/T-1'
+        note=copy/'scratch'
+        self.assertEqual(note.read_text(),'미등록 메모')
+
+        # 완료된 작업 사본에 대해 서버가 Git을 부르는 횟수만 센다.
+        log=self.base/'checks'
+        log.touch()
+        wrapper=self.base/'git'
+        wrapper.write_text("""#!/bin/sh
+if [ "$PWD" = "$COPY" ]; then echo checked >> "$CHECKS"; fi
+exec /usr/bin/git "$@"
+""")
+        wrapper.chmod(0o700)
+        self.start(PATH=str(self.base)+':'+self.env['PATH'],COPY=str(copy),CHECKS=str(log))
+        first=log.read_text()
+        self.assertTrue(first)
+        for route in ['','&id=Q-001','&id=H-001']:
+            req=Request(self.url+'/?lab=demo'+route,headers={'Authorization':'Bearer '+READ})
+            with urlopen(req,timeout=5) as response:
+                self.assertIn(b'H-001',response.read())
+        self.assertEqual(note.read_text(),'미등록 메모')
+        self.assertEqual(log.read_text(),first)
+        # 다음 기동 때에는 새로 판단한다. 미등록 작업이 사라졌으면 정리할 수 있다.
+        self.stop()
+        note.unlink()
+        self.start()
+        self.assertFalse(copy.exists())
