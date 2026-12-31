@@ -36,7 +36,7 @@ orf --lab demo inbox show R-17 --json
 |---|---|---|
 | 지금 어디까지 왔어? | 질문·가설·근거와 과제 경과 조회 | 해당 판본, 실제 단계와 다음 행동 |
 | 이 논문이나 아이디어를 검토해 줘 | 질문·가설·문헌을 출처와 함께 연구 단서로 접수 | 접수한 내용과 후속 검토 경로 |
-| 이 연구를 먼저 해 줘 | [PI가 지정한 우선 작업](../spec/selection.md#arc-pick-013) 접수 | 같은 작업의 진행 여부와 처리 상태 |
+| 이 가설을 우선 재검토해 줘 | 가설의 [재검토 우선순위](../spec/selection.md#sys-pick-038) 변경 | 변경 전후 값과 재검토 후보 여부 |
 | 연구 문제를 바꾸자 | PI가 동의한 연구 범위 설정 | 적용한 범위 |
 | 탐험을 늘려 줘 | 위임 범위에서 [연구 선택 비율](../spec/selection.md#sys-pick-027) 조정 | 설정 전후의 비율과 적용되는 추첨 |
 | 자원 사용을 조절해 줘 | 위임받은 동시 실행·실험 자원 한도 설정 | 적용된 한도와 현재 사용량 |
@@ -44,3 +44,13 @@ orf --lab demo inbox show R-17 --json
 설명 요청은 조회로 끝낸다. 운영 변경은 [위임 범위](../spec/mandate.md#arc-goal-018)에서 서버가 제공하는 기능만 쓴다. DB나 실행기 코드를 직접 수정하지 않는다. 서버가 확인한 결과만 적용됐다고 말한다.
 
 개인 대화나 인증 정보를 과제에 옮기지 않는다. 사람이 준 아이디어도 [검토](../spec/review.md)를 거쳐야 연구실의 지식이 된다. 연구 방법은 Researcher에게, 병합 판정은 Research Reviewer에게 맡긴다.
+
+## 가설의 재검토 순서를 조정할 때
+
+```sh
+orf --lab demo hypotheses show H-003 --json
+orf --lab demo hypotheses set-priority H-003 1
+orf --lab demo hypotheses show H-003 --json
+```
+
+`priority`를 바꾸면 다음 추첨부터 [재검토 후보](../spec/selection.md#arc-pick-042)가 달라질 수 있다. 설정 변경을 즉시 배정으로 보고하지 않는다. 중요도와 신규성 순위는 그대로다. 값은 배정 뒤에도 유지된다. 기본값으로 되돌릴 때는 0을 지정한다.
