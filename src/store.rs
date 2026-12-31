@@ -133,46 +133,141 @@ fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
         ],
     )?;
     let mut result = BTreeMap::new();
-    let mut child = Command::new("git")
-        .args(["cat-file", "--batch"])
-        .current_dir(root)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()?;
-    let mut input = child.stdin.take().unwrap();
-    let mut output = BufReader::new(child.stdout.take().unwrap());
-    let read = (|| -> Result<()> {
-        for row in tree.split_terminator('\0') {
-            let (info, path) = row.split_once('\t').context("Git 트리 형식")?;
-            ensure!(
-                info.starts_with("100644 blob ") || info.starts_with("100755 blob "),
-                "{path} 일반 파일 필요"
+    let mut batch = Blobs::new(root)?;
+    for row in tree.split_terminator('\0') {
+        let (info, path) = row.split_once('\t').context("Git 트리 형식")?;
+        ensure!(
+            info.starts_with("100644 blob ") || info.starts_with("100755 blob "),
+            "{path} 일반 파일 필요"
+        );
+        if path.ends_with(".md") && artifact_owner(path).is_none() {
+            result.insert(
+                path.to_string(),
+                batch.read(info.split_whitespace().last().unwrap(), path)?,
             );
-            if !path.ends_with(".md") || artifact_owner(path).is_some() {
-                continue;
-            }
-            writeln!(input, "{}", info.split_whitespace().last().unwrap())?;
-            let mut details = String::new();
-            output.read_line(&mut details)?;
-            let n = details
-                .split_whitespace()
-                .last()
-                .context("Git 크기")?
-                .parse::<usize>()?;
-            ensure!(n <= 8 * 1024 * 1024, "{path} 문서 크기 초과");
-            let mut buf = vec![0; n + 1];
-            output.read_exact(&mut buf)?;
-            buf.pop();
-            result.insert(path.to_string(), markdown(String::from_utf8(buf)?));
         }
-        Ok(())
-    })();
-    drop(input);
-    drop(output);
-    let status = child.wait()?;
-    read?;
-    ensure!(status.success(), "Git 원문 확인 실패");
+    }
     Ok(result)
+}
+
+// 한 번의 조회에서 필요한 문서만 같은 Git 프로세스에서 읽는다.
+struct Blobs {
+    child: std::process::Child,
+    output: Option<BufReader<std::process::ChildStdout>>,
+}
+impl Blobs {
+    fn new(root: &Path) -> Result<Self> {
+        let mut child = git_command(root)
+            .args(["cat-file", "--batch"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()?;
+        let output = BufReader::new(child.stdout.take().unwrap());
+        Ok(Self {
+            child,
+            output: Some(output),
+        })
+    }
+    fn read(&mut self, hash: &str, path: &str) -> Result<String> {
+        ensure!(oid(hash), "Git 파일 ID 오류");
+        writeln!(self.child.stdin.as_mut().unwrap(), "{hash}")?;
+        let mut line = String::new();
+        let output = self.output.as_mut().unwrap();
+        output.read_line(&mut line)?;
+        let mut info = line.split_whitespace();
+        ensure!(
+            info.next() == Some(hash) && info.next() == Some("blob"),
+            "{path} 원문 확인 실패"
+        );
+        let n = info.next().context("Git 크기")?.parse::<usize>()?;
+        ensure!(n <= 8 * 1024 * 1024, "{path} 문서 크기 초과");
+        let mut buf = vec![0; n + 1];
+        output.read_exact(&mut buf)?;
+        ensure!(buf.pop() == Some(b'\n'), "Git 응답 형식");
+        Ok(markdown(String::from_utf8(buf)?))
+    }
+}
+impl Drop for Blobs {
+    fn drop(&mut self) {
+        drop(self.child.stdin.take());
+        drop(self.output.take());
+        let _ = self.child.wait();
+    }
+}
+
+// 한 판본을 검사하는 동안 과거 문서 경로는 한 번만 조사한다.
+// 파일마다 최신순을 보존해야 정정 당시에 이미 있던 결과만 대조할 수 있다.
+pub struct History<'a> {
+    root: &'a Path,
+    rev: &'a str,
+    paths: BTreeMap<String, Vec<String>>,
+    headers: BTreeMap<String, Vec<Value>>,
+    batch: Option<Blobs>,
+}
+impl<'a> History<'a> {
+    fn new(root: &'a Path, rev: &'a str) -> Self {
+        Self {
+            root,
+            rev,
+            paths: BTreeMap::new(),
+            headers: BTreeMap::new(),
+            batch: None,
+        }
+    }
+    pub fn versions(&mut self, id: &str) -> Result<&[Value]> {
+        let path = path_for(id)?;
+        if self.batch.is_none() {
+            let log = git(
+                self.root,
+                &[
+                    "log",
+                    "--first-parent",
+                    "--no-renames",
+                    "--raw",
+                    "--no-abbrev",
+                    "-z",
+                    "--format=",
+                    "--diff-filter=AMT",
+                    self.rev,
+                    "--",
+                    ":(glob)research/**/*.md",
+                ],
+            )?;
+            let mut rows = log.split_terminator('\0');
+            while let Some(row) = rows.next() {
+                let name = rows.next().context("Git 이력 경로 누락")?;
+                let blob = row.split_whitespace().nth(3).context("Git 이력 형식")?;
+                self.paths.entry(name.into()).or_default().push(blob.into());
+            }
+            self.batch = Some(Blobs::new(self.root)?);
+        }
+        if !self.headers.contains_key(id) {
+            let mut versions = Vec::new();
+            for hash in self.paths.get(&path).into_iter().flatten() {
+                let text = self.batch.as_mut().unwrap().read(hash, &path)?;
+                if let Ok((meta, _)) = header(&text)
+                    && meta["x-rf-id"] == id
+                {
+                    versions.push(meta);
+                }
+            }
+            self.headers.insert(id.into(), versions);
+        }
+        Ok(&self.headers[id])
+    }
+    pub fn find(&mut self, link: &str) -> Result<&Value> {
+        let (id, _, _) = reference(link)?;
+        version(self.versions(id)?, link)
+    }
+}
+pub fn version<'a>(versions: &'a [Value], link: &str) -> Result<&'a Value> {
+    let (id, num, result) = reference(link)?;
+    let meta = versions
+        .iter()
+        .find(|v| v["x-rf-id"] == id && v["x-rf-rev"] == num)
+        .with_context(|| format!("{link} 판본 없음"))?;
+    check_result(meta, result)?;
+    Ok(meta)
 }
 
 #[derive(Debug)]
@@ -354,8 +449,39 @@ pub fn ranking(text: &str) -> Result<[Vec<String>; 2]> {
         strings(&rank, "x-rf-novelty")?,
     ])
 }
-pub fn load(root: &Path, rev: &str) -> Result<Records> {
-    snapshot(root, rev, files(root, rev)?)
+// 같은 커밋의 문서와 인용 관계만 재사용한다. 과제 상태와 권한은 매번 따로 읽는다.
+use std::{cell::RefCell, path::PathBuf, rc::Rc};
+struct Snapshot {
+    root: PathBuf,
+    commit: String,
+    records: Rc<Records>,
+}
+thread_local! {
+    static RECENT: RefCell<Vec<Snapshot>> = const { RefCell::new(Vec::new()) };
+}
+pub fn load(root: &Path, rev: &str) -> Result<Rc<Records>> {
+    RECENT.with_borrow_mut(|entries| {
+        if let Some(i) = entries
+            .iter()
+            .position(|e| e.root == root && e.commit == rev)
+        {
+            entries[..=i].rotate_right(1);
+            return Ok(Rc::clone(&entries[0].records));
+        }
+        let records = Rc::new(snapshot(root, rev, files(root, rev)?)?);
+        if records.problem().is_none() {
+            entries.insert(
+                0,
+                Snapshot {
+                    root: root.to_owned(),
+                    commit: rev.to_owned(),
+                    records: Rc::clone(&records),
+                },
+            );
+            entries.truncate(4);
+        }
+        Ok(records)
+    })
 }
 
 // 제출한 파일은 작업 사본에서, 그 안에서 인용한 과거 판본은 검토된 main에서 읽는다.
@@ -448,6 +574,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
     if let Err(e) = ranking {
         records.ranking_error = Some(format!("research/ranking.md · {e}"));
     }
+    let mut history = History::new(root, rev);
     let mut edges = vec![];
     for (id, r) in &records.rows {
         let check = (|| -> Result<()> {
@@ -503,7 +630,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                     if target.meta["x-rf-rev"] == num {
                         check_result(&target.meta, result).with_context(msg)?;
                     } else {
-                        historical(root, rev, s).with_context(msg)?;
+                        history.find(s).with_context(msg)?;
                     }
                 }
             }
@@ -542,6 +669,6 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
     for (id, reason) in invalid_links {
         records.problems.entry(id).or_insert(reason);
     }
-    crate::evidence::trace(root, rev, &mut records)?;
+    crate::evidence::trace(&mut history, &mut records)?;
     Ok(records)
 }

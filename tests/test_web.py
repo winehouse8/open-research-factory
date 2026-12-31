@@ -55,6 +55,8 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
             for term in ('title','description','배경','비유','영어','예측','world model'):
                 self.assertIn(term,guidance)
             self.assertIn('비교',guidance)
+            for item in ('질문 제목', '질문 설명', '가설 제목', '가설 설명'):
+                self.assertIn(item, guidance)
 
     @case("6.01d", "SYS-HAI-029 SYS-HAI-014 SYS-HAI-005 SYS-EVID-001")
     def test_reading(self):
@@ -234,3 +236,56 @@ fi
         self.assertEqual(self.cli('show','settings')['provider'],'codex')
         self.assertTrue(connect('off',2)['ok'])
         self.assertEqual(self.cli('show','settings')['provider'],'off')
+
+    @case("6.08", "ARC-HAI-031 ARC-STORE-017 SYS-HAI-001")
+    def test_navigation_reads_one_revision(self):
+        from urllib.request import urlopen, Request
+        # 경과 시간 대신 실제 Git 호출을 센다. 느린 빌드 머신에서도 같은 조건이다.
+        self.descriptions = {'Q-001': ('원래 질문', '처음 읽은 설명')}
+        self.seed()
+        for i in range(8):
+            self.doc(f'LIT-{i}', 'x-rf-results: [R1]\n')
+        self.commit()
+        for i in range(8):
+            self.doc(f'LIT-{i}', 'x-rf-results: [R2]\n', rev=2)
+        original = self.commit()
+        counts = self.base/'reads'
+        counts.touch()
+        wrapper = self.base/'git'
+        wrapper.write_text("""#!/bin/sh
+case " $* " in
+    *" ls-tree "*) echo tree >> "$READS" ;;
+    *" log "*) echo log >> "$READS" ;;
+esac
+exec /usr/bin/git "$@"
+""")
+        wrapper.chmod(0o700)
+        self.start(PATH=str(self.base)+':'+self.env['PATH'], READS=str(counts))
+
+        def open_page(route='', token=READ):
+            req = Request(self.url+'/?lab=demo'+route, headers={'Authorization':'Bearer '+token})
+            with urlopen(req, timeout=5) as response:
+                return response.read().decode()
+
+        self.assertIn('원래 질문', open_page())
+        self.assertLessEqual(counts.read_text().splitlines().count('log'), 1)
+        counts.write_text('')
+        self.assertIn('원래 질문', open_page('&id=H-001'))
+        self.assertIn('원래 질문', open_page())
+        self.assertIn('원래 질문', open_page('&id=Q-001&at='+original))
+        self.assertIn('접속 키', open_page('&id=Q-001', 'none'))
+        self.assertEqual(counts.read_text(), '')
+        self.cli('set','scope','--text','변경된 범위')
+        self.assertIn('변경된 범위', open_page('&id=settings', PI))
+        self.assertNotIn('data-cmd="set scope"', open_page('&id=settings'))
+        self.assertIn('data-cmd="set scope"', open_page('&id=settings', PI))
+        self.descriptions['Q-001'] = ('수정된 질문', '새 설명')
+        self.doc('Q-001', rev=2)
+        self.commit()
+        self.assertIn('수정된 질문', open_page('&id=H-001'))
+        self.assertIn('원래 질문', open_page('&id=H-001&at='+original))
+        self.assertTrue(counts.read_text())
+
+    @case("6.09", "SYS-HAI-032 SYS-HAI-014")
+    def test_quick_navigation(self):
+        browser(self, 'navigation')

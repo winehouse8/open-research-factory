@@ -144,7 +144,7 @@ impl Runtime {
             return Ok(None);
         }
         if self.worker.is_some() {
-            lab.refresh_targets(&store::load(root, &store::head(root)?)?);
+            lab.refresh_targets(store::load(root, &store::head(root)?)?.as_ref());
             let mut chosen = None;
             for (idx, t) in lab.tasks.iter().enumerate() {
                 if lab.waiting_for_target(idx) {

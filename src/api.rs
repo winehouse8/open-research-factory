@@ -123,17 +123,45 @@ impl ServerState {
         );
         Ok(())
     }
-    pub fn execute(&mut self, token: &str, input: Command) -> Result<Value> {
-        let owner = token == self.operator;
-        let driver = cfg!(debug_assertions)
-            && !token.is_empty()
-            && env::var("ORF_DRIVER").as_deref() == Ok(token);
-        let reader = !token.is_empty() && env::var("ORF_READER").as_deref() == Ok(token);
-        let name = input
-            .lab
+    fn lab(&self, name: Option<String>) -> Result<(String, PathBuf)> {
+        let name = name
             .or_else(|| (self.labs.len() == 1).then(|| self.labs.keys().next().unwrap().clone()))
             .context("--lab으로 연구실을 선택하세요")?;
         let root = self.labs.get(&name).context("연구실 없음")?;
+        Ok((name, root.clone()))
+    }
+
+    fn account(&self, token: &str) -> Option<bool> {
+        if token == self.operator {
+            Some(true)
+        } else if !token.is_empty() && env::var("ORF_READER").as_deref() == Ok(token) {
+            Some(false)
+        } else {
+            None
+        }
+    }
+
+    // 화면 하나에 쓰는 조회는 한 시점의 운영 상태와 같은 main을 공유한다.
+    pub fn page_data(&self, token: &str, lab: Option<String>) -> Result<PageData> {
+        let owner = self.account(token).context("인증 실패")?;
+        let (name, root) = self.lab(lab)?;
+        let lab = read(&self.db, &name)?;
+        Ok(PageData {
+            lab,
+            name,
+            commit: head(&root)?,
+            root,
+            owner,
+        })
+    }
+
+    pub fn execute(&mut self, token: &str, input: Command) -> Result<Value> {
+        let driver = cfg!(debug_assertions)
+            && !token.is_empty()
+            && env::var("ORF_DRIVER").as_deref() == Ok(token);
+        let account = self.account(token);
+        let (name, root) = self.lab(input.lab)?;
+        let root = root.as_path();
         let tx = self
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
@@ -141,7 +169,7 @@ impl ServerState {
         let result = if let [op, provider, flag, version] = input.args.as_slice()
             && op == "connect"
         {
-            ensure!(owner, "운영자만 연결 가능");
+            ensure!(account == Some(true), "운영자만 연결 가능");
             ensure!(
                 flag == "--if-version" && lab.settings.version == version.parse::<u64>()?,
                 "설정 판본이 달라졌습니다"
@@ -154,7 +182,7 @@ impl ServerState {
             json!({"provider":provider,"version":lab.settings.version})
         } else if driver {
             self.runtime.pulse(&name, &mut lab, root, &input.args)?
-        } else if owner || reader {
+        } else if let Some(owner) = account {
             if self.runtime.uses_codex()
                 && input
                     .args
@@ -223,6 +251,33 @@ fn save(db: &Connection, name: &str, lab: &Lab) -> Result<()> {
     )?;
     Ok(())
 }
+pub struct PageData {
+    lab: Lab,
+    name: String,
+    root: PathBuf,
+    owner: bool,
+    commit: String,
+}
+impl PageData {
+    pub fn info(&self) -> Value {
+        json!({"lab":self.name,"root":self.root,"account":if self.owner{"operator"}else{"reader"}})
+    }
+    pub fn get(&mut self, words: &[&str]) -> Result<Value> {
+        ensure!(
+            matches!(words.first(), Some(&"status" | &"show" | &"list")),
+            "조회만 가능"
+        );
+        let args: Vec<_> = words.iter().map(|s| s.to_string()).collect();
+        self.lab.apply_at(
+            &self.name,
+            &self.root,
+            &args,
+            self.owner,
+            self.commit.clone(),
+        )
+    }
+}
+
 impl Lab {
     pub fn apply(
         &mut self,
@@ -231,7 +286,16 @@ impl Lab {
         args: &[String],
         owner: bool,
     ) -> Result<Value> {
-        let mut commit = head(root)?;
+        self.apply_at(name, root, args, owner, head(root)?)
+    }
+    fn apply_at(
+        &mut self,
+        name: &str,
+        root: &Path,
+        args: &[String],
+        owner: bool,
+        mut commit: String,
+    ) -> Result<Value> {
         let args = if args.len() >= 2 && args[args.len() - 2] == "--at" {
             let id = args.last().unwrap();
             ensure!(
@@ -277,7 +341,9 @@ impl Lab {
  "problem":problem}),
                 )
             }
-            ["show", "selection"] => Ok(json!(self.plan(&store::load(root, &commit)?, &commit))),
+            ["show", "selection"] => Ok(json!(
+                self.plan(store::load(root, &commit)?.as_ref(), &commit)
+            )),
             ["show", id, tail @ ..] if id.starts_with("T-") => {
                 let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
                 let task = self
@@ -301,7 +367,7 @@ impl Lab {
             }
             ["reply", id, tail @ ..] => {
                 let r = self.reply(id, tail)?;
-                self.refresh_targets(&store::load(root, &commit)?);
+                self.refresh_targets(store::load(root, &commit)?.as_ref());
                 Ok(r)
             }
             ["show", "settings"] => {

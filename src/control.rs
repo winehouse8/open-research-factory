@@ -235,14 +235,14 @@ impl Lab {
             if self.settings.mode == "paused"
                 || (self.notice.is_some()
                     && !self
-                        .plan(&store::load(root, commit)?, commit)
+                        .plan(store::load(root, commit)?.as_ref(), commit)
                         .choices
                         .is_empty())
             {
                 self.notice = None;
             }
             if what.first() == Some(&"active") {
-                self.refresh_targets(&store::load(root, commit)?);
+                self.refresh_targets(store::load(root, commit)?.as_ref());
             }
         }
         Ok(result)

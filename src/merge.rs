@@ -192,7 +192,8 @@ impl Task {
             }
             if let Some(id) = &self.target
                 && let Some(cause) =
-                    crate::selection::targets(&store::load(root, &current)?, settings).get(id)
+                    crate::selection::targets(store::load(root, &current)?.as_ref(), settings)
+                        .get(id)
             {
                 self.problem = Some(format!("대상 제한 · {cause} 확인 후 재개"));
                 return Ok(());

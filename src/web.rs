@@ -1,5 +1,5 @@
 //! HAI. 웹과 CLI가 같은 권한 검사와 조회를 거친다.
-use crate::api::{Command, ServerState};
+use crate::api::ServerState;
 use anyhow::{Context, Result};
 use serde_json::Value;
 use std::fmt::Write;
@@ -81,17 +81,10 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
                 .map(|p| p.1)
         };
         let lab = get("lab").map(str::to_owned);
-        let mut read = |words: &[&str]| {
-            state.execute(
-                token,
-                Command {
-                    lab: lab.clone(),
-                    args: words.iter().map(|w| w.to_string()).collect(),
-                },
-            )
-        };
-        if let Ok(s) = read(&["status"]) {
+        if let Ok(mut page) = state.page_data(token, lab) {
             let route = get("id").map(|x| x.replace("%23", "#"));
+            let s = page.info();
+            let mut read = |words: &[&str]| page.get(words);
             let name = text(&s, "lab");
             let nav = format!(
                 r#"<nav data-lab="{name}"><a href="/?lab={name}">{name} 연구실</a>
@@ -433,6 +426,7 @@ fn view(
             }
         }
         None => {
+            let s = read(&["status"])?;
             let intent = read(&["show", "intent"]).unwrap_or_else(
                 |e| serde_json::json!({"text":format!("---\n---\n연구 목적 확인 불가 · {e}")}),
             );

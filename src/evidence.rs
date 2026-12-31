@@ -1,8 +1,8 @@
-//! 현재 문서가 실제로 인용한 판본만 따라간다. 매번 Git에서 계산하며 별도 지식 사본은 만들지 않는다.
+//! 현재 문서가 실제로 인용한 판본만 따라간다. 과거 인용도 조회한 Git 커밋을 기준으로 확인한다.
 use crate::{
     api::{Lab, RESEARCHER},
     selection::Plan,
-    store::{self, Records, header, reference},
+    store::{self, Records, reference},
     task::{Stage, Task},
 };
 use anyhow::Result;
@@ -27,7 +27,7 @@ fn inputs(meta: &Value) -> impl Iterator<Item = &str> {
         .filter(|u| u["role"] != "발상")
         .filter_map(|u| u["ref"].as_str())
 }
-pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
+pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()> {
     let mut versions = BTreeMap::new();
     let mut withdrawn: BTreeMap<String, String> = BTreeMap::new();
     for (id, r) in &docs.rows {
@@ -36,7 +36,7 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
         if matches!(r.kind(), "Literature" | "Experiment")
             && r.meta["x-rf-rev"].as_u64().unwrap() > 1
         {
-            let mut collect_changes = |sha: &str, old: &Value| {
+            let mut collect_changes = |prior: &[Value], old: &Value| {
                 let rev = format!("{}@{}", id, old["x-rf-rev"]);
                 for c in old["x-rf-changes"].as_array().into_iter().flatten() {
                     if let Some(s) = c["ref"].as_str()
@@ -44,38 +44,19 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
                         && let Ok((owner, n, _)) = reference(s)
                         && owner == id
                         && n < old["x-rf-rev"].as_u64().unwrap_or(0)
-                        && store::historical(root, sha, s).is_ok()
+                        && store::version(prior, s).is_ok()
                     {
                         withdrawn.entry(s.into()).or_insert(rev.clone());
                     }
                 }
             };
             // 제출 단계의 새 정정은 아직 main 이력에 들어가기 전이다.
-            collect_changes(commit, &r.meta);
-            // 정정 이후 문서가 한 번 더 바뀌어도 과거 철회가 사라지지 않는다.
-            for sha in store::git(
-                root,
-                &[
-                    "log",
-                    "--first-parent",
-                    "--format=%H",
-                    commit,
-                    "--",
-                    &r.path,
-                ],
-            )?
-            .lines()
-            {
-                let Ok(text) = store::at(root, sha, &r.path) else {
-                    continue;
-                };
-                let Ok((old, _)) = header(&text) else {
-                    continue;
-                };
-                if old["x-rf-id"] != *id || old == r.meta {
-                    continue;
+            let past = history.versions(id)?;
+            collect_changes(past, &r.meta);
+            for (i, old) in past.iter().enumerate() {
+                if old != &r.meta {
+                    collect_changes(&past[i..], old);
                 }
-                collect_changes(sha, &old);
             }
         }
     }
@@ -103,16 +84,13 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
                 );
             }
             if !versions.contains_key(&key) {
-                let Some(v) = store::historical(root, commit, &link)
-                    .ok()
-                    .and_then(|(_, s)| header(&s).ok().map(|p| p.0))
-                else {
+                let Ok(v) = history.find(&link) else {
                     docs.problems
                         .entry(id.clone())
                         .or_insert_with(|| format!("{} · {link} 판본 없음", r.path));
                     continue;
                 };
-                versions.insert(key.clone(), v);
+                versions.insert(key.clone(), v.clone());
             }
             let v = &versions[&key];
             if inputs(v).next().is_none()

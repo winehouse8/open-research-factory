@@ -24,7 +24,30 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(!await p.locator('main').innerText().then(s=>s.includes(x.pi)||s.includes(x.read)));
     assert.equal(await p.locator('[name=chat]').count(),0);
  }
- if(x.scenario==='authenticated'){
+ if(x.scenario==='navigation'){
+    const p=await open(390);
+    let release;
+    const gate=new Promise(ok=>{release=ok});
+    await p.route('**/*id=intent',async route=>{
+      const response=await route.fetch();
+      await gate;
+      // 빠른 화면 이동으로 취소된 요청일 수도 있다.
+      await route.fulfill({response}).catch(()=>{});
+    });
+    const requested=p.waitForRequest(r=>r.url().endsWith('id=intent'));
+    await link(p,'연구 목적');
+    await requested;
+    await link(p,'받은 편지함');
+    await p.locator('h1').filter({hasText:'받은 편지함'}).waitFor();
+    release();
+    await p.waitForLoadState('networkidle');
+    assert.equal(await p.locator('h1').innerText(),'받은 편지함');
+    assert.match(p.url(),/id=inbox$/);
+    await p.goBack();
+    await p.locator('h1').filter({hasText:'연구 현황'}).waitFor();
+    assert.deepEqual(errors,[]);
+    return;
+ }else if(x.scenario==='authenticated'){
     const p=await b.newPage({viewport:{width:390,height:844}});
     p.setDefaultTimeout(4000);
     p.on('pageerror',e=>errors.push(e.message));

@@ -93,7 +93,7 @@ impl Lab {
             return Ok(None);
         }
         let commit = store::head(root)?;
-        let plan = self.plan(&store::load(root, &commit)?, &commit);
+        let plan = self.plan(store::load(root, &commit)?.as_ref(), &commit);
         if plan.choices.is_empty() {
             self.notice = Some(
                 json!({"id":"R-0","text":"선택 가능한 연구가 없습니다. 가능한 대상과 양수 비율이 생기면 재개합니다.","reasons":plan.excluded}),
