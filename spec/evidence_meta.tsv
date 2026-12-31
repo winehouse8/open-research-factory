@@ -9,3 +9,6 @@ D-0183	ARC-EVID-014	Codex	제정 · D-0182에서 여러 인용 경로나 재전�
 D-0205	ARC-EVID-013	PI	→ review_meta.tsv
 D-0206	ARC-EVID-014	Codex	→ records_meta.tsv
 D-0215	ARC-EVID-013	Codex	→ review_meta.tsv
+D-0218	SYS-EVID-001,ARC-EVID-011	PI	→ selection_meta.tsv
+D-0228	ARC-EVID-015,ARC-EVID-016	PI	변경 · D-0125·D-0182에서 가설 없이 문헌으로만 답한 질문도 우선 같은 과제에서 확인한다. 맡은 과제가 없으면 질문별로 열고 가설 횟수는 늘리지 않는다. "가설 없이 문헌만으로 답을 얻은 연구 질문은 어떻게 관리할까? 이건 너가 알아서 해, 이거는. 너의 추천대로 해"
+D-0229	ARC-EVID-014,ARC-EVID-013	Codex	변경 · D-0183의 중복 방지를 D-0228의 질문까지 확장한다. 가설 확인 과제도 D-0223의 대상 점유 순서를 지킨다.

@@ -10,3 +10,8 @@ D-0170	SYS-RUN-006,ARC-RUN-007,ARC-RUN-008,ARC-RUN-009,ARC-RUN-012,ARC-RUN-004,A
 D-0171	ARC-RUN-010,ARC-RUN-011	Codex	제정 · D-0166의 자원 한도는 동시 연구자 수와 실험 수로 나눠 이후 시작할 작업에 적용한다.
 D-0172	ARC-RUN-005	PI	→ selection_meta.tsv
 D-0182	ARC-RUN-004	PI	→ evidence_meta.tsv
+D-0220	ARC-RUN-007	PI	→ mandate_meta.tsv
+D-0222	ARC-RUN-013	Codex	제정 · D-0220의 초기 자료를 준비할 수 있게 첫 연결은 일시정지로 열고 D-0187의 목적을 CLI에서도 확인한다.
+D-0223	ARC-RUN-002	PI	→ cycle_meta.tsv
+D-0225	ARC-RUN-014,ARC-RUN-015	Codex	변경 · D-0082·D-0171의 실험 점유를 에이전트와 구분해 실행 종료 뒤에도 같은 자원을 중복 배정하지 않는다.
+D-0230	ARC-RUN-005,ARC-RUN-016	Codex	폐기 · D-0157·D-0170의 ARC-RUN-005를 ARC-RUN-016으로 대체해 D-0218·D-0219의 연속 발굴과 추첨 보류 조건을 적용한다.

@@ -21,3 +21,4 @@ D-0209	SYS-HAI-021	PI	→ records_meta.tsv
 D-0210	SYS-HAI-024	PI	제정 · 현재 연구실의 기준 저장소를 알아볼 수 있게 한다. "그리고 HAI페이지에 git main 이 어느 path에있는지 인포메이션 작게 표기해주자"
 D-0213	SYS-HAI-022,SYS-HAI-025,SYS-HAI-021	Codex	폐기 · D-0191의 외부 편집 링크를 SYS-HAI-025로 대체한다. D-0187의 원본은 PI가 직접 관리하고 D-0190의 열람은 유지한다.
 D-0216	SYS-HAI-023	Codex	→ review_meta.tsv
+D-0232	SYS-HAI-003	Codex	변경 · D-0103의 첫 화면에서 D-0174의 보류 여부와 근거 판정을 구분해 가설이 선택되지 않는 이유를 보여 준다.

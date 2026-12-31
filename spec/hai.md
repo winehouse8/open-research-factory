@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "질문별 연구 현황과 과제 이력을 살피고 Inbox에서 연구에 필요한 결정을 내린다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:36:17Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -50,7 +50,7 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 ### SYS-HAI-003
 
-시스템은 첫 화면에서 각 가설에 대해 [SYS-EVID-001](evidence.md#sys-evid-001)의 현재 판정을 표시해야 한다.
+시스템은 첫 화면에서 가설별 [현재 근거 판정](evidence.md#sys-evid-001)과 [추가 연구 보류 여부](selection.md#sys-pick-044)를 구분해 표시해야 한다.
 
 ### SYS-HAI-004
 

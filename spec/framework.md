@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:32:44Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -95,7 +95,7 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 | 실행 주체 | 과제에 제출하는 내용 |
 |---|---|
 | 두 역할 공통 | [관측과 출처](cycle.md#sys-cycle-026), [Inbox 요청](hai.md#sys-hai-015), [실행 보고](cycle.md#arc-cycle-004) |
-| Researcher | [최초 제출과 보완](review.md#arc-review-018)에 쓸 로컬 커밋 ID |
+| Researcher | [실험 시도와 자원 점유 상태](execution.md#arc-run-014), [최초 제출과 보완](review.md#arc-review-018)에 쓸 로컬 커밋 ID |
 | Research Reviewer | 보완 요청 또는 [해당 판본의 병합 판정](review.md#sys-review-007) |
 
 [사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [제출본 등록](review.md#arc-review-018), [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.

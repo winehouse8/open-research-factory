@@ -13,7 +13,44 @@
 | `reply` | Inbox에서 답하거나 거절한다. |
 | `set` | [여섯 가지 운영 설정](../spec/cli.md#arc-cli-001) 중 하나를 바꾼다. |
 
-## 먼저 확인할 것
+## 첫 연구 전에 논문을 여러 편 제공하기
+
+[저장소를 설치](install.md)하고 서버에 연구실을 연결한 뒤, 자료를 넣는다. [새 연구실은 일시정지 상태로 열린다](../spec/execution.md#arc-run-013). 아직 질문이나 가설이 없어도 된다. 운영 중에도 가동 상태를 바꾸지 않고 자료를 추가할 수 있다.
+
+```sh
+orf status --json
+orf show intent --json
+orf propose literature --source "https://example.org/paper-a" --text "표본 구성에 주목" --json
+orf propose literature --source "https://example.org/paper-b" --json
+orf propose question --text "어떤 조건에서 이전 지식을 잊는가?" --json
+orf propose hypothesis --text "같은 예산이면 무작위 복습보다 오류 중심 복습이 망각을 줄인다." --json
+orf list proposals --json
+orf show selection --json
+```
+
+문헌 주소는 실제 원문 URL이나 DOI로 바꾼다. 자료마다 별도 접수 ID가 생긴다. 접수에 실패했거나 응답을 잃었다면 목록에서 원문과 접수 ID를 확인하고 누락된 자료만 다시 보낸다.
+
+여러 편이면 파일에 URL이나 DOI를 한 줄에 하나씩 적고 위의 문헌 제출 두 줄 대신 아래처럼 실행할 수 있다. 첫 오류에서 멈추며 앞서 접수한 자료는 남는다.
+
+```sh
+(
+  while IFS= read -r source || [ -n "$source" ]; do
+    [ -n "$source" ] || continue
+    orf propose literature --source "$source" --json || exit 1
+  done < papers.txt
+)
+```
+
+접수 내역과 연구 목적을 확인한 다음 PI가 가동한다.
+
+```sh
+orf set mode running
+orf status --json
+```
+
+질문이 없고 새 질문 발굴을 켜 두었다면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 접수 ID를 열면 검토한 과제와 사용 여부를 알 수 있다. 제출한 질문·가설은 검토와 병합 전까지 추첨에 들어가지 않는다.
+
+## 도움말과 연구실 선택
 
 ```sh
 orf --help
@@ -51,6 +88,7 @@ orf list proposals
 
 | 예시 | 확인할 내용 |
 |---|---|
+| `orf show intent` | 최신 연구 목적 전문과 기준 커밋 |
 | `orf show Q-001` | 질문, 현재 답과 남은 문제, 관련 가설 |
 | `orf show H-003` | 명제, 중요도·신규성 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 활용 우선순위 |
 | `orf show LIT-001` / `orf show EXP-001` | 조사나 실험의 원문, 출처와 한계, 근거를 사용한 기록 |
@@ -131,9 +169,17 @@ orf set selection --exploit 70 --discover-question 10 --discover-hypothesis 10 -
 orf show selection
 ```
 
-활용, 새 질문 발굴, 새 가설 발굴, 재검토의 백분율을 함께 지정한다. 각 값은 0 이상이고 합은 100이다. [0%로 끈 일](../spec/selection.md#arc-pick-008)은 빼고 실행 가능한 일에만 [비례 배분](../spec/selection.md#arc-pick-022)한다. 기존 과제는 다시 추첨하지 않는다.
+활용, 새 질문 발굴, 새 가설 발굴, 재검토의 백분율을 함께 지정한다. 각 값은 0 이상이고 합은 100이다. [네 값을 모두 0으로 설정](../spec/selection.md#arc-pick-053)해 새 추첨만 멈출 수도 있다. [0%로 끈 일](../spec/selection.md#arc-pick-008)은 빼고 실행 가능한 일에만 [비례 배분](../spec/selection.md#arc-pick-022)한다. 기존 과제는 다시 추첨하지 않는다.
 
-첫 질문이 없을 때 새 질문 발굴까지 끄면 새 연구는 [대기](../spec/selection.md#sys-pick-043)한다. Inbox에서 이유를 확인하고 `orf show selection`으로 현재 선택지를 확인한다.
+- 모든 가설이 반증되거나 보류되면 두 발굴만 남는다. 두 비율이 같고 둘 다 가능하면 각각 50%다.
+- 질문도 없으면 새 질문 발굴만 가능하다. 이를 0%로 껐다면 [새 추첨을 보류](../spec/selection.md#arc-pick-023)한다. 논문을 제출해도 이 설정은 바뀌지 않는다.
+- Inbox와 `orf show selection`에서 이유를 확인한다. 새 배정과 인계까지 멈추려면 연구실을 일시정지한다.
+
+새 추첨만 정지할 때 쓰는 예시다. 다시 뽑으려면 원하는 비율을 설정한다. 이미 가동 중이면 비율이 적용될 때마다 선택할 수 있는 일을 다시 확인한다.
+
+```sh
+orf set selection --exploit 0 --discover-question 0 --discover-hypothesis 0 --revisit 0
+```
 
 ### 3. 동시 실행 한도
 
@@ -141,7 +187,7 @@ orf show selection
 orf set limits --researchers 2 --experiments 1
 ```
 
-동시에 실행할 Researcher 수와 실험 수 중 바꿀 항목만 양의 정수로 지정한다. 한도를 낮춰도 진행 중인 일은 계속한다. [검토자](../spec/review.md#arc-review-004)는 한 번에 한 건을 검토한다.
+동시에 실행할 Researcher 수와 실험 수 중 바꿀 항목만 양의 정수로 지정한다. 연구자 세 명을 쓰려면 `orf set limits --researchers 3`으로 바꾼다. [한 가설은 한 과제](../spec/cycle.md#arc-cycle-038)만 맡는다. 한도를 낮춰도 진행 중인 일은 계속한다. [검토자](../spec/review.md#arc-review-004)는 한 번에 한 건을 검토한다.
 
 ### 4. 연구 범위
 

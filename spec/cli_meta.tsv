@@ -8,3 +8,6 @@ D-0184	ARC-CLI-001	PI	→ selection_meta.tsv
 D-0186	SYS-CLI-018,SYS-CLI-019	PI	변경 · D-0168의 SYS-CLI-018을 폐기하고 SYS-CLI-019에서 활용 확률을 미리 본다. "Revisit과 hypothesis랑 discover question은 priority의 영향을 안 받아."
 D-0203	SYS-CLI-004	PI	→ cycle_meta.tsv
 D-0212	SYS-CLI-005	Codex	→ records_meta.tsv
+D-0220	SYS-CLI-020,SYS-CLI-008	PI	→ mandate_meta.tsv
+D-0221	SYS-CLI-008	Codex	→ mandate_meta.tsv
+D-0222	SYS-CLI-021	Codex	→ execution_meta.tsv

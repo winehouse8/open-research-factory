@@ -26,3 +26,5 @@ D-0209	SYS-MERGE-004	PI	→ records_meta.tsv
 D-0215	ARC-REVIEW-016,ARC-REVIEW-011,ARC-REVIEW-018,ARC-REVIEW-019	Codex	폐기 · D-0200·D-0205의 ARC-REVIEW-016과 ARC-REVIEW-011을 ARC-REVIEW-018·019로 대체한다. 실행기가 같은 과제에 각 제출본을 보존한다. D-0140의 순위 검사는 등록 전에 한다.
 D-0216	ARC-REVIEW-001,ARC-REVIEW-012,ARC-REVIEW-013,ARC-REVIEW-015	Codex	변경 · D-0090·D-0199·D-0200의 검토 대상을 로컬 main과 등록한 제출본으로 고정한다. D-0201의 보완 요청과 화면에서도 같은 두 커밋을 본다.
 D-0217	ARC-REVIEW-017,ARC-MERGE-002,ARC-MERGE-003,ARC-MERGE-005,SYS-MERGE-004	Codex	변경 · D-0202의 외부 승인 조건을 없앤다. D-0094·D-0114의 연구 변경만 한 번 병합하도록 D-0207의 결과 확인을 로컬 Git과 DB 사이에서 한다.
+D-0226	ARC-REVIEW-013,ARC-MERGE-009,ARC-MERGE-010	Codex	변경 · D-0216·D-0217의 두 커밋으로 실제 병합 결과를 검사한다. 파일 충돌 없이도 철회된 근거가 새 결론에 들어갈 수 있다.
+D-0227	ARC-MERGE-011,ARC-MERGE-012	Codex	제정 · D-0217의 반영 확인에 기준 저장소의 미커밋 변경과 다음 커밋에서의 연구 기록 보존을 포함한다.

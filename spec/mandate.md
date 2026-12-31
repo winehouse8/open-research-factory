@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:36:17Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -42,7 +42,19 @@ PI는 [HAI에서 원문과 위치](hai.md#sys-hai-025)를 확인하고 서버에
 
 ### SYS-GOAL-002
 
-PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 이를 후속 연구에서 검토할 단서로 접수해야 한다.
+PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 첫 가동 전과 [일시정지 중](execution.md#arc-run-007)에도 이를 연구 단서로 접수해야 한다.
+
+기존 질문이나 가설 ID는 없어도 된다. 단서는 [운영 DB](records.md#arc-store-011)에 남는다. 접수로 가동 상태, 추첨 확률이나 검토된 기록이 바뀌지 않는다.
+
+### ARC-GOAL-021
+
+Researcher가 연구를 시작하거나 이어받을 때 시스템은 미검토 단서 목록과 [접수 ID](cli.md#sys-cli-008)별 원문을 해당 과제에 제공해야 한다.
+
+### SYS-GOAL-022
+
+Researcher가 단서를 검토하면 시스템은 해당 접수 ID에서 검토한 과제와 단서의 사용 여부 및 이유를 확인할 수 있게 해야 한다.
+
+첫 가동 전에 받은 단서도 [첫 발굴](methods.md#sys-method-009)에서 확인한다. 제공한 URL의 논문을 읽지 못했다면 미확인으로 남긴다. PI의 제안도 [통상 검토](review.md#arc-review-001)를 거쳐야 연구 기록이 된다.
 
 ### ARC-GOAL-003
 
