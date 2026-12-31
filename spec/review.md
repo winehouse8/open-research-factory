@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:22:49Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -31,6 +31,18 @@ sources:
 ### ARC-REVIEW-005
 
 Researcher가 검토할 판본을 제출하면 시스템은 같은 과제에서 Research Reviewer에게 자동으로 인계해야 한다.
+
+## 승인 전에 확인할 사항
+
+### ARC-REVIEW-009
+
+연구 변경을 승인하기 전에 시스템은 Research Reviewer가 [연구실의 디렉터리와 기록 규칙](../content/install.md) 준수 여부를 판정하도록 해야 한다.
+
+### ARC-REVIEW-010
+
+새 가설이 포함된 경우 시스템은 Research Reviewer가 [쌍대비교 기록](selection.md#sys-pick-035)으로 두 순위표의 삽입 위치가 타당한지 확인한 뒤에만 승인을 허용해야 한다.
+
+과학적 판단은 [근거 검토](evidence.md#arc-evid-004)를 따른다.
 
 ### SYS-REVIEW-006
 

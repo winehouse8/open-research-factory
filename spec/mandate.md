@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:22:18Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -62,6 +62,18 @@ PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 이를 후
 
 연구 결과가 논문화할 단계라고 판단하면 시스템은 Director를 통해 근거와 한계를 제시하며 PI에게 논문 작성 여부를 물어야 한다.
 
+## 실행기 조작 범위
+
 ### ARC-GOAL-009
 
 연구 범위나 자원 한도를 설정할 때 시스템은 Director가 PI의 위임 범위 안에서 한도를 관리할 수 있게 해야 한다.
+
+### ARC-GOAL-012
+
+Director가 연구 운영을 변경할 때 시스템은 [운영 매뉴얼](../content/prompts/director.md)에 명시한 실행기 기능으로만 변경을 허용해야 한다.
+
+### SYS-GOAL-013
+
+Director가 위임 범위에서 탐험 비율을 조정하면 시스템은 [연구 선택 설정](selection.md#sys-pick-027)에 반영해야 한다.
+
+이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).

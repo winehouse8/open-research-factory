@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:27:58Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -59,6 +59,16 @@ flowchart TD
 
 실행자가 결과를 보고하거나 실행이 중단되면 시스템은 해당 과제의 실제 순번, 실행 ID, 역할, 결과 보고 또는 중단 사실과 인계 사유를 실행별로 남겨야 한다.
 
+### SYS-CYCLE-026
+
+실행 중 연구 판단에 영향을 줄 관측이 나오면 시스템은 최종 보고를 기다리지 않고 관측과 출처를 해당 과제에 즉시 기록해야 한다.
+
+### ARC-CYCLE-027
+
+검토 전에 실행이 중단되면 시스템은 [저장한 관측과 출처](#sys-cycle-026)를 같은 과제의 다음 담당자에게 미검토 상태로 인계해야 한다.
+
+이 기록은 이어서 확인할 단서다. [연구실의 정식 근거](records.md#arc-store-001)가 되는 시점은 검토와 병합을 마친 뒤다.
+
 ### ARC-CYCLE-005
 
 과제를 인계할 때 시스템은 같은 과제의 이전 보고와 검토 의견을 다음 담당자가 읽을 수 있게 해야 한다.
@@ -95,7 +105,7 @@ flowchart TD
 
 점유를 잃은 실행의 늦은 응답이 도착하면 시스템은 이 응답으로 현재 과제의 단계를 변경하지 않아야 한다.
 
-[Paperclip의 점유 조건](https://github.com/paperclipai/paperclip/blob/f5ed6c430eaae358e0312eaaebfc5c9ea036c9d7/server/src/services/issues.ts#L13594-L13654)과 [검토 인계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. 저장 매체와 잠금 방식은 구현에서 정한다.
+[Paperclip의 점유 조건](https://github.com/paperclipai/paperclip/blob/f5ed6c430eaae358e0312eaaebfc5c9ea036c9d7/server/src/services/issues.ts#L13594-L13654)과 [검토 인계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. [로컬 DB](records.md#arc-store-010)에서 점유를 관리하는 방식은 구현에서 정한다.
 
 ## 한 사이클을 마칠 때
 

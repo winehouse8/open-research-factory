@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "구현 저장소의 책임 경계와 새 연구실이 사용할 설치 문서의 역할을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:27:58Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -25,7 +25,7 @@ open-research-factory/
 ├── content/                  배포할 설치 지시서와 에이전트 지침
 │   ├── install.md
 │   └── prompts/
-├── src/                      Python 실행기와 외부 시스템 연결
+├── src/                      Rust 서버·연구 실행기와 외부 시스템 연결
 ├── web/                      연구 현황과 대화 화면
 └── tests/                    요구사항 ID로 추적하는 검증
 ```
@@ -34,13 +34,37 @@ open-research-factory/
 
 프레임워크를 구성할 때 시스템은 위 최상위 디렉터리별로 명세, 배포 콘텐츠, 실행기, 화면과 검증을 구분해야 한다.
 
-### ARC-FRAME-002
+## 한 연구실의 실행 구조
 
-시스템은 [연구 사이클](cycle.md)의 과제 상태 전이와 실행 인계를 Python 실행기가 관리하도록 해야 한다.
+### ARC-FRAME-007
+
+시스템은 [웹 화면](hai.md)을 제공하는 서버와 연구 실행기를 하나의 Rust 프로그램으로 제공해야 한다.
+
+### ARC-FRAME-008
+
+시스템은 [연구 사이클](cycle.md)의 과제 상태 전이와 실행 인계를 연구 실행기가 관리하도록 해야 한다.
+
+```mermaid
+flowchart TD
+    Web["컴퓨터 · iPhone의 웹 브라우저"] <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
+    Lab <-->|운영 상태 · ARC-STORE-010| DB[("로컬 DB")]
+    Lab <-->|검토된 연구 기록 · ARC-STORE-001| Git["연구실 GitHub 저장소"]
+    Lab <-->|대화와 운영 · ARC-GOAL-012| Dir["Director"]
+    Lab <-->|과제와 보고 · ARC-CYCLE-004| Roles["Researcher · Research Reviewer"]
+    Lab <-->|실험 실행과 회수 · SYS-EXP-001| Exp["연구실의 실험 환경"]
+```
+
+[무엇을 어디에 저장하는지](records.md#arc-store-010)는 연구실마다 같다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
 
 ### ARC-FRAME-003
 
 시스템은 공통 역할 지침과 실행 도구를 프레임워크에서 공급해야 한다.
+
+### ARC-FRAME-006
+
+Researcher나 Research Reviewer가 작업을 시작하면 시스템은 연구실 루트의 `index.md`부터 읽고 질문·가설·근거·사이클 기록을 찾는 방법을 역할 지침으로 제공해야 한다.
+
+[연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
 
 ## 연구실 준비
 
