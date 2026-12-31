@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:55:03Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -18,11 +18,11 @@ sources:
 
 ```mermaid
 flowchart TD
-    A["새 선택 기회 · ARC-RUN-005"] --> B{"지금 할 수 있는 일 · ARC-PICK-008"}
-    B -->|없음| W["대기 · ARC-PICK-023 · SYS-PICK-016"]
+    A["새 선택 기회 · ARC-RUN-005"] --> B{"추첨 후보 · ARC-PICK-008"}
+    B -->|없음| W["추첨 없이 대기 · Inbox 알림 · ARC-PICK-023 · SYS-PICK-043"]
     B -->|있음| C["한 번 추첨 · ARC-PICK-009"]
     C --> D{"연구 방법 선택 · ARC-PICK-005"}
-    D -->|더 할 만한 일이 전혀 없음| W
+    D -->|더 할 만한 일이 전혀 없음| W2["이유와 재개 조건 표시 후 대기 · SYS-PICK-016"]
     D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
     E --> F["검토 대기 · ARC-REVIEW-005"]
     F --> G{"검토 실행 · ARC-REVIEW-003"}

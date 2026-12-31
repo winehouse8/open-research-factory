@@ -128,7 +128,9 @@ orf set selection --exploit 70 --discover-question 10 --discover-hypothesis 10 -
 orf show selection
 ```
 
-활용, 새 질문 발굴, 새 가설 발굴, 재검토의 백분율을 함께 지정한다. 각 값은 0 이상이고 합은 100이다. [지금 할 수 있는 일](../spec/selection.md#arc-pick-022)에 따라 실제 확률은 달라진다. 기존 과제는 다시 추첨하지 않는다.
+활용, 새 질문 발굴, 새 가설 발굴, 재검토의 백분율을 함께 지정한다. 각 값은 0 이상이고 합은 100이다. [0%로 끈 일](../spec/selection.md#arc-pick-008)은 빼고 실행 가능한 일에만 [비례 배분](../spec/selection.md#arc-pick-022)한다. 기존 과제는 다시 추첨하지 않는다.
+
+첫 질문이 없을 때 새 질문 발굴까지 끄면 새 연구는 [대기](../spec/selection.md#sys-pick-043)한다. Inbox에서 이유를 확인하고 `orf show selection`으로 현재 선택지를 확인한다.
 
 ### 3. 동시 실행 한도
 
