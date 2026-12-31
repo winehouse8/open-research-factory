@@ -1,3 +1,70 @@
-<!doctype html><html lang="ko"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1"><title>Open Research Factory</title>
-<h1>Open Research Factory</h1><main id="app">연구실 현황</main>
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Open Research Factory</title>
+<style>
+:root {font:16px/1.6 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;color:#172c2a;background:#f5f7f6;--green:#086851;--rule:#dce4e1;--muted:#596b69}
+*{box-sizing:border-box}body{margin:0}a{color:var(--green);text-decoration-thickness:1px;text-underline-offset:4px}header{background:#133b35;color:white}
+header div,main{max-width:1120px;margin:auto;padding:0 30px}header div{display:flex;align-items:center;justify-content:space-between;min-height:66px}
+header a{color:white;text-decoration:none;font-weight:650;letter-spacing:-.4px;display:flex;align-items:center;gap:10px}header svg{color:#90e2c1}
+h1,h2,p{margin:0}h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1px;line-height:1.28}h2{font-size:18px;letter-spacing:-.3px;margin-bottom:10px}
+p{white-space:pre-wrap;overflow-wrap:anywhere}small,.meta,footer{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+code,time{font:13px/1.6 ui-monospace,monospace;overflow-wrap:anywhere}main{padding-top:32px;padding-bottom:60px}
+button,input{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #b3c8c2;background:white;color:inherit}
+input{display:block;margin:6px 0 18px;width:100%}button{cursor:pointer;color:white;background:var(--green);border-color:var(--green)}
+button:hover{filter:brightness(1.12)}header button{background:transparent;border-color:#54776f;padding:5px 12px;font-size:14px}
+form{max-width:420px;margin:8vh auto;padding:28px;background:white;border:1px solid var(--rule);border-radius:14px}
+label{display:block;margin-top:16px;font-size:14px}form button{width:100%}form p{color:#973915;margin-top:10px}
+.top,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.top{margin:18px 0 6px}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+section,.purpose{background:white;padding:21px;border:1px solid var(--rule);border-radius:12px;margin-top:18px;min-width:0}
+.purpose{background:#e7f3ee;border:0}.purpose h2{font-size:14px;color:var(--green);margin:0 0 4px}
+.pill{border-radius:20px;padding:4px 11px;font-size:13px;font-weight:600;background:#dff3ea;color:#095641;white-space:nowrap}
+.warn{color:#933e1d;background:#ffefdd;padding:10px;border-radius:6px;margin-top:8px}
+.entry{padding:15px 0;border-top:1px solid var(--rule)}.entry:last-child{padding-bottom:0}.entry p{font-size:15px;margin:4px 0;color:#314846}
+.stats{display:flex;gap:6px 20px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:10px}.stats b{color:#1d5148}
+.history{list-style:none;padding:0;margin:0}.history li{position:relative;border-left:1px solid #c3dad2;margin-left:7px;padding:0 0 23px 22px}
+.history li:before{content:"";position:absolute;width:10px;height:10px;background:#168d72;border:3px solid #ecf7f4;border-radius:50%;left:-9px;top:4px}
+.history li:last-child{border-color:transparent;padding-bottom:0}.history p{margin:5px 0}.links a{margin-right:14px;font-size:14px}
+pre{font:15px/1.75 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}footer{margin-top:26px}
+@media(max-width:700px){header div,main{padding-left:16px;padding-right:16px}header div{min-height:56px}header a{font-size:15px}header button{font-size:13px}
+main{padding-top:20px}.grid{display:block}section,.purpose{padding:16px}form{padding:20px}.stats{gap:6px 13px}h2{font-size:17px}}
+</style></head>
+<body><header><div><a href="/" id="home"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 22 16 6 25 22ZM16 6v11M7 22l9-5 9 5"/><g fill="#133b35"><circle cx="16" cy="6" r="4"/><circle cx="7" cy="22" r="4"/><circle cx="25" cy="22" r="4"/><circle cx="16" cy="17" r="2"/></g></svg>Open Research Factory</a><button id="refresh" hidden>새로고침</button></div></header>
+<main><!--content--></main>
+<script>
+const main=document.querySelector('main'), form=document.querySelector('form'), refresh=document.querySelector('#refresh');
+let key='';
+async function load(url,push){
+  const response=await fetch(url,{headers:{Authorization:'Bearer '+key},cache:'no-store'});
+  const result=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main');
+  if(!result||result.querySelector('form')){
+    if(form)form.querySelector('p').textContent='접속 키와 연구실 이름을 확인해 주세요.';
+    return;
+  }
+  main.replaceChildren(...result.childNodes);
+  if(push)history.pushState(null,'',url);
+  document.querySelector('#home').href='/?lab='+encodeURIComponent(new URL(url,location.href).searchParams.get('lab')||'');
+  refresh.hidden=false;
+}
+if(form){
+  const query=new URLSearchParams(location.search);
+  form.lab.value=query.get('lab')||'';
+  form.onsubmit=e=>{
+    e.preventDefault();
+    key=form.key.value;
+    form.key.value='';
+    if(form.lab.value)query.set('lab',form.lab.value);
+    load('/?'+query.toString(),true);
+  };
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('a');
+  if(!a||!key||a.origin!==location.origin)return;
+  e.preventDefault();load(a.href,true).then(()=>scrollTo(0,0));
+});
+refresh.onclick=()=>load(location.href,false);
+onpopstate=()=>{if(key)load(location.href,false)};
+</script></body></html>

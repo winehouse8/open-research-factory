@@ -192,3 +192,24 @@ else:
         self.assertEqual([e['role'] for e in resumed['history'] if e['event']=='started'],
                          ['researcher','research-reviewer'])
         self.assertEqual(self.cli('status')['tasks'],1)
+
+    @case("5.03b", "ARC-CYCLE-017 ARC-CYCLE-018 ARC-CYCLE-025 ARC-RUN-002 SYS-CYCLE-019")
+    def test_repeat_interruption(self):
+        self.seed(2)
+        self.worker("""
+if task['target']=='H-001':
+    raise SystemExit(42)
+call('agent','request','--text','권한','--reason','접근','--resume','접근 가능')
+call('agent','report','--text','중단과 무관한 연구 진행')
+""")
+        self.study()
+        for signal in ['attempt','second']:
+            self.pulse(signal)
+            self.await_task(lambda t:t['run'] is None)
+        self.assertTrue(self.task()['problem'])
+        self.assertIn('42',self.cli('show','R-1')['reason'])
+        self.assertEqual(self.pulse('next')['task'],'T-2')
+        t=self.run_agent('independent','assigned','T-2')
+        self.assertIn('무관한 연구',str(t))
+        self.assertEqual(self.task()['stage'],'assigned')
+        self.assertEqual(self.cli('status')['runs'],3)

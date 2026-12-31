@@ -231,7 +231,30 @@ impl Task {
         self.submitted = Some(sha.clone());
         self.candidate = None;
         self.staged = None;
-        self.event("registered", json!({"commit":sha}));
+        let paths = store::git(
+            root,
+            &[
+                "diff",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                &self.base,
+                &sha,
+            ],
+        )?;
+        let docs: Vec<_> = paths
+            .split_terminator('\0')
+            .filter_map(|p| {
+                let key = store::key_from_path(p);
+                store::path_for(key).is_ok_and(|x| x == p).then_some(key)
+            })
+            .collect();
+        for id in &docs {
+            if !self.related.iter().any(|s| s == id) {
+                self.related.push(id.to_string());
+            }
+        }
+        self.event("registered", json!({"commit":sha,"records":docs}));
         self.stage = Stage::Review;
         self.problem = None;
         Ok(())
@@ -474,5 +497,31 @@ impl Lab {
                 );
             }
         }
+    }
+}
+
+impl Task {
+    pub fn registered(&self, oid: &str) -> bool {
+        self.history
+            .iter()
+            .any(|e| e["event"] == "registered" && e["detail"]["commit"] == oid)
+    }
+    pub fn links(&self, lab: &str, event: &Value) -> Value {
+        let detail = &event["detail"];
+        let mut links = vec![];
+        if let Some(commit) = detail["commit"].as_str() {
+            for id in self.target.iter().map(String::as_str).chain(
+                detail["records"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str),
+            ) {
+                if !links.iter().any(|x: &Value| x["id"] == id) {
+                    links.push(json!({"id":id,"url":format!("/?lab={lab}&id={id}&at={commit}")}));
+                }
+            }
+        }
+        json!(links)
     }
 }

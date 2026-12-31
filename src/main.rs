@@ -5,6 +5,7 @@ mod runtime;
 mod selection;
 mod store;
 mod task;
+mod web;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -14,7 +15,6 @@ use std::{
 };
 use tiny_http::{Header, Method, Request, Response, Server};
 
-const WEB: &str = include_str!("../web/index.html");
 const MANUAL: &str = include_str!("../content/personal-ai.md");
 
 fn main() {
@@ -112,14 +112,15 @@ fn serve(args: &[String]) -> Result<()> {
         let Some(mut req) = server.recv_timeout(std::time::Duration::from_millis(80))? else {
             continue;
         };
-        let (mime, body) = if req.method() == &Method::Get && req.url() == "/" {
-            ("text/html", WEB.to_owned())
-        } else {
-            let data = handle(&mut req, &mut server_state, &addr)
-                .map(|v| json!({"ok":true,"data":v}))
-                .unwrap_or_else(error);
-            ("application/json", data.to_string())
-        };
+        let (mime, body) =
+            if req.method() == &Method::Get && req.url().split('?').next() == Some("/") {
+                ("text/html", web::page(&mut server_state, &req, &addr))
+            } else {
+                let data = handle(&mut req, &mut server_state, &addr)
+                    .map(|v| json!({"ok":true,"data":v}))
+                    .unwrap_or_else(error);
+                ("application/json", data.to_string())
+            };
         let _ = req.respond(
             Response::from_string(body)
                 .with_header(

@@ -223,6 +223,15 @@ impl Lab {
         }
         if !preview {
             self.settings = next;
+            if self.settings.mode == "paused"
+                || (self.notice.is_some()
+                    && !self
+                        .plan(&store::load(root, commit)?, commit)
+                        .choices
+                        .is_empty())
+            {
+                self.notice = None;
+            }
             if what.first() == Some(&"active") {
                 self.refresh_targets(&store::load(root, commit)?);
             }

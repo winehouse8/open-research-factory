@@ -78,8 +78,16 @@ def run():
                   counts=counts, requirements=requirements, cases=cases)
     out = ROOT / "target"
     out.mkdir(exist_ok=True)
+    elapsed = [(t["seconds"], cid) for cid, t in cases.items() if "seconds" in t]
+    duration, longest = max(elapsed, default=(0, None))
+    report["longest_case"] = longest
+    summary = f"빌드 {report['build_seconds']}초 · 시험 {report['tests_seconds']}초"
+    if longest:
+        summary += f" · 가장 긴 시험 {longest} ({duration}초)"
+    print(summary)
     (out / "trace.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
     rows = [f"# ORF A·B 검증 결과\n\n{commit}" + (" (작업본)" if report["dirty"] else ""),
+            "\n" + summary,
             "\n" + " · ".join(f"{s} {n}" for s, n in counts.items()),
             "\n통과는 연결된 A·B 시험 범위에 한한다. 미연결과 미실행은 미검증이다. 실제 모델의 연구 품질은 검증하지 않았다.",
             "\n|요구사항|판정|시험|\n|---|---|---|"]

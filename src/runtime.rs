@@ -63,11 +63,34 @@ impl Runtime {
         let mut i = 0;
         while i < self.sessions.len() {
             let s = &mut self.sessions[i];
-            if s.name == name && s.child.try_wait()?.is_some() {
+            if s.name == name
+                && let Some(status) = s.child.try_wait()?
+            {
                 let s = self.sessions.swap_remove(i);
                 let task = &mut lab.tasks[s.idx];
                 if task.run == Some(s.run) {
+                    let repeated = task
+                        .history
+                        .iter()
+                        .rev()
+                        .take_while(|e| e["event"] != "report" && e["event"] != "reply")
+                        .any(|e| e["event"] == "interrupted");
                     task.interrupt();
+                    if repeated {
+                        task.problem = Some("답변 대기 · 응답 후 재개".into());
+                        let id = format!("R-{}", lab.requests.len() + 1);
+                        let r = crate::task::Request {
+                            id: id.clone(),
+                            task: task.id.clone(),
+                            text: "역할 실행 환경을 점검해 주세요".into(),
+                            reason: format!("{} 최종 보고 전 연속 종료 · {status}", task.role),
+                            resume: "실행 환경 점검 후 답변".into(),
+                            answer: None,
+                            related: vec![task.id.clone()],
+                        };
+                        task.event("request", json!(r));
+                        lab.requests.insert(id, r);
+                    }
                 }
             } else {
                 i += 1
@@ -285,4 +308,43 @@ fn isolated(
     _author: bool,
 ) -> Result<Command> {
     anyhow::bail!("이 운영체제에서 과제 쓰기 격리를 사용할 수 없습니다")
+}
+
+impl Runtime {
+    // 미등록 커밋·파일·브랜치가 남으면 작업 사본도 남긴다. 완료 저장 이후에만 정리한다.
+    pub fn clean_finished(&self, name: &str, root: &Path, lab: &Lab) {
+        for (idx, t) in lab.tasks.iter().enumerate().filter(|(_, t)| t.done()) {
+            let copy = self.workspace(name).join(&t.id);
+            if !copy.is_dir() || self.sessions.iter().any(|s| s.name == name && s.idx == idx) {
+                continue;
+            }
+            let Ok(Some(_lock)) = self.guard(name, t) else {
+                continue;
+            };
+            let Some(sha) = t.submitted.as_deref() else {
+                continue;
+            };
+            if copy.canonicalize().is_ok_and(|p| p == copy)
+                && git(
+                    root,
+                    &["merge-base", "--is-ancestor", sha, "refs/heads/main"],
+                )
+                .is_ok()
+                && git(&copy, &["rev-parse", "HEAD"]).is_ok_and(|v| v.trim() == sha)
+                && git(
+                    &copy,
+                    &[
+                        "status",
+                        "--porcelain",
+                        "--ignored",
+                        "--untracked-files=all",
+                    ],
+                )
+                .is_ok_and(|s| s.is_empty())
+                && git(&copy, &["rev-list", "--all", "--not", sha]).is_ok_and(|v| v.is_empty())
+            {
+                let _ = fs::remove_dir_all(copy);
+            }
+        }
+    }
 }

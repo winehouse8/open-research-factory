@@ -12,6 +12,7 @@ class Selection(Lab):
         self.assertIsNone(self.pulse('new')['task'])
         self.assertTrue(self.cli('list','inbox')['items'])
         self.weights(0,100,0,0)
+        self.assertEqual(self.cli('list','inbox')['items'],[])
         self.worker("""
 assert task['action']=='discover-question' and not task['focus']
 observe('기존 질문 없는 자료 조사', 'synthetic://survey')

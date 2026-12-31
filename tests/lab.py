@@ -45,10 +45,12 @@ class Lab(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         return path
 
-    def start(self, *labs, expect_exit=None, **overrides):
+    def start(self, *labs, expect_exit=None, automatic=False, **overrides):
         self.stop()
         self.log = open(self.base / 'server.log','a+')
         env = dict(self.env, ORF_TOKEN=PI, ORF_READER=READ, ORF_DRIVER=ENGINE, **overrides)
+        if automatic:
+            del env['ORF_DRIVER']
         self.server = sp.Popen([BIN, 'serve', '--state', self.base/'state', 'demo='+str(self.root), *labs],
                                cwd=self.base, env=env, stdout=sp.PIPE, stderr=self.log, text=True)
         self.url = self.server.stdout.readline().strip()
@@ -96,10 +98,11 @@ class Lab(unittest.TestCase):
         name = uid+'/experiment.md' if kind == 'Experiment' else uid+'.md'
         path = directory/name
         path.parent.mkdir(exist_ok=True)
+        title, summary = getattr(self, 'descriptions', {}).get(uid, (uid, f'관측 {uid}'))
         if not path.exists():
             with open(directory/'index.md','a') as f:
-                f.write(f'- [{uid}]({name}) — 관측 {uid}\n')
-        path.write_text(f'---\ntype: {kind}\ntitle: {uid}\ndescription: 관측 {uid}\n'
+                f.write(f'- [{uid}]({name}) — {summary}\n')
+        path.write_text(f'---\ntype: {kind}\ntitle: {title}\ndescription: {summary}\n'
                         f'x-rf-id: {uid}\nx-rf-rev: {rev}\n{extra}---\n{text}\n')
         return path
 

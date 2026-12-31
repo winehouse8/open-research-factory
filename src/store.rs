@@ -178,7 +178,7 @@ impl Record {
     pub fn describe(&self, id: &str, commit: &str, lab: &str) -> Value {
         json!({"id":id,"type":self.kind(),"path":self.path,"title":self.meta["title"],"description":self.meta["description"],
    "version":self.meta["x-rf-rev"],"importance":self.importance,"novelty":self.novelty,
-   "evidence":self.meta["x-rf-evidence"],"hold":self.meta["x-rf-hold"],"related":self.related,
+   "uses":self.meta.get("x-rf-uses").cloned().unwrap_or(json!([])),"evidence":self.meta["x-rf-evidence"],"hold":self.meta["x-rf-hold"],"related":self.related,
    "commit":commit,"url":format!("/?lab={lab}&id={id}&at={commit}")})
     }
 }
@@ -203,7 +203,7 @@ impl Records {
             .cloned()
     }
 }
-fn key_from_path(path: &str) -> &str {
+pub fn key_from_path(path: &str) -> &str {
     let file = path.strip_suffix("/experiment.md").unwrap_or(path);
     file.rsplit('/').next().unwrap().trim_end_matches(".md")
 }
@@ -308,7 +308,7 @@ pub fn historical(root: &Path, base: &str, s: &str) -> Result<(String, String)> 
     let path = path_for(id)?;
     let log = git(
         root,
-        &["log", "--format=%H", "--full-history", base, "--", &path],
+        &["log", "--format=%H", "--first-parent", base, "--", &path],
     )?;
     for commit in log.lines() {
         if let Ok(doc) = at(root, commit, &path)

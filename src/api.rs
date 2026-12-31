@@ -20,8 +20,8 @@ pub fn prompt(role: &str) -> Result<&'static str> {
 }
 #[derive(Deserialize)]
 pub struct Command {
-    lab: Option<String>,
-    args: Vec<String>,
+    pub lab: Option<String>,
+    pub args: Vec<String>,
 }
 
 use crate::control::{Proposal, Settings};
@@ -157,6 +157,7 @@ impl ServerState {
             }
             save(&tx, name, &lab)?;
             tx.commit()?;
+            self.runtime.clean_finished(name, root, &lab);
             if hand {
                 crate::task::crash("after_handoff");
             }
@@ -192,7 +193,8 @@ impl Lab {
             ensure!(
                 args[0] == "show"
                     && store::oid(id)
-                    && git(root, &["merge-base", "--is-ancestor", id, &commit]).is_ok(),
+                    && (git(root, &["merge-base", "--is-ancestor", id, &commit]).is_ok()
+                        || self.tasks.iter().any(|t| t.registered(id))),
                 "판본 없음"
             );
             commit = id.to_owned();
@@ -232,6 +234,9 @@ impl Lab {
                 if opts.contains_key("history") {
                     let page = crate::control::page(task.history.clone(), &opts)?;
                     v["history"] = page["items"].clone();
+                    for event in v["history"].as_array_mut().unwrap() {
+                        event["links"] = task.links(name, event);
+                    }
                     v["next"] = page["next"].clone();
                 }
                 Ok(v)
