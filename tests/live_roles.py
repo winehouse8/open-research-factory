@@ -1,6 +1,6 @@
 """합성 주제와 자료 범위만 고정한다. 분석·연구 제안·독립 판정은 실제 구독 모델이 작성한다."""
 def ask(prompt,keys):
-    prompt+='\n아래 키만 포함한 JSON 객체 한 개로 답한다. 모든 값은 빈칸 없는 짧은 한국어 문장이다. 마크다운, 코드 블록, 긴 인용은 제외한다.\n'+keys
+    prompt+='\n아래 키만 포함한 JSON 객체 한 개로 답한다. 모든 값은 비어 있지 않은 한국어 문자열이다. 띄어쓰기를 지키고 줄바꿈은 하지 않는다. 마크다운, 코드 블록, 긴 인용은 제외한다.\n'+keys
     result=call('agent','infer','--text',prompt)
     assert result['provider']=='codex'
     text=result['answer']
@@ -35,16 +35,24 @@ def collect():
           2:'기존 Q-1-1에 답하기 위한 창의적이지만 측정 가능한 예측을 한 개 제안하라. condition은 조건, control은 대조군, prediction은 관찰 지표와 방향, against는 구체적 반증 관측, alternative는 대체 설명이다.',
           3:'Q-1-1과 H-2-1이 이미 있다. 원문과 기존 예측을 대조해 추가로 독립적인 예측을 제안할 가치가 있는지, 아니면 기존 예측의 후속 연구인지 next에 근거와 함께 답하라. 가능성 검토만 하고 새 가설은 등록하지 않는다.',
           4:'이전 질문과 가설에 쓰인 근거를 다시 확인하고 새 접근에서 별도 추적할 만한 연구 질문이 더 있는지 판단을 next에 적어라. 이번에는 추가 등록 없이 검토 결과만 남긴다.'}[n]
-    old=reports[-1]['text'] if reports else '첫 제출'
+    old='첫 제출'
+    if reports:
+        old=json.dumps(dict(draft=next(r['study'] for r in reversed(reports) if 'study' in r),
+                            feedback=[r['text'] for r in reports if r.get('decision')=='revise']),
+                       ensure_ascii=False)
+    if n in (1,2):
+        goal+=' HAI에서 처음 읽는 사람에게 보여 줄 title과 description을 서로 다르게 쓴다. 제목으로 질문이나 예측을 바로 알 수 있게 하고, 설명에 배경과 비교 대상을 밝힌다. 설명만 보고도 실제 관측과 앞으로 검증할 제안을 구분할 수 있게 한다.'
     prompt=f"""공개 원문을 직접 확인한 일부 구간과 검토된 연구실 기록을 비교한다. 합성 연구실에서 반복 관측의 독립성을 조사한다.
 {goal}
 a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하고, aLimit와 bLimit에 각각의 해석상 한계를 적는다. 논문별 한 문장, 수치 추측 금지. comparison에는 기존 기록의 유무와 두 결과가 서로 보완하는 점, next에는 연구 목적에 기여하는 이유를 쓴다. 과장된 인과 추론은 하지 않는다.
-이전 검토자 의견 {old}
+직전 제출과 검토 의견 {old}
+보완할 때는 지적받은 문제를 해결하고, 이미 고친 점은 유지한다.
 기록
 {known}
 발췌
 {excerpts}"""
     keys='a aLimit b bLimit comparison next'
+    if n in (1,2):keys+=' title description'
     if n==1:keys+=' problem scope decision gap'
     if n==2:keys+=' condition control prediction against alternative'
     d=ask(prompt,keys)
@@ -67,13 +75,13 @@ a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하�
     links='\n'.join(f'[{cite(j)}](../literature/LIT-1-{j}.md)' for j in (1,2))
     if n==1:
         q={k:d[k] for k in ('problem','scope','decision','gap')}
-        add_doc('Q-1-1','반복 관측과 평가의 독립성',refs,'\n'.join(q.values())+'\n'+links)
+        add_doc('Q-1-1',d['title'],refs,'\n'.join(q.values())+'\n'+links,description=d['description'])
         details['questions']={'Q-1-1':dict(q,independent=True)}
     if n==2:
         h={k:d[k] for k in ('condition','control','prediction','against','alternative')}
         h['origin']='Q-1-1@1'
-        add_doc('H-2-1','독립 표본으로 검증할 예측',refs+'x-rf-questions: [Q-1-1]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
-            '[Q-1-1@1](../questions/Q-1-1.md)\n'+'\n'.join(h.values())+'\n'+links)
+        add_doc('H-2-1',d['title'],refs+'x-rf-questions: [Q-1-1]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+            '[Q-1-1@1](../questions/Q-1-1.md)\n'+'\n'.join(h.values())+'\n'+links,description=d['description'])
         ranking(['H-2-1'],['H-2-1'])
         details['hypotheses']={'H-2-1':h}
         details['pairs']={'H-2-1':{'importance':'비교 상대 없음','novelty':'비교 상대 없음'}}
@@ -91,7 +99,7 @@ def evaluate():
     assert task['base']==ctx['commit']
     summary=reports[-1]['study']
     prompt=f"""제공된 구간과 실제 변경을 대조해 검토한다. 전제와 주장이 모순되거나 첫 등록 문헌의 원문 주소가 빠진 경우 revise를 선택한다. 그 밖에 중요한 오류가 없는 한 approve를 선택하고 사소한 의견은 권고로 둔다. status에는 approve 또는 revise 한 단어, reason에는 근거를 짧게 남긴다.
-문헌의 직접 관측과 미검증 예측을 구분한다. 발굴을 위한 제안의 검토이며 예측이 참이라는 승인이 아니다. 가설이 하나뿐이면 비교 상대 없음이 옳다.
+질문과 가설은 제목과 설명이 본문과 맞는지도 확인한다. 문헌의 직접 관측과 미검증 예측을 구분한다. 발굴을 위한 제안의 검토이며 예측이 참이라는 승인이 아니다. 가설이 하나뿐이면 비교 상대 없음이 옳다.
 기존 기록 {previous()}
 공개 논문 자료 {excerpts}
 보고 {json.dumps(summary,ensure_ascii=False)}

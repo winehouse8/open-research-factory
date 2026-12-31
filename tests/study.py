@@ -16,14 +16,25 @@ def offer(study,fail=False):
 def approve(message='원본과 반례, 한계와 기록 규칙을 대조했다',*extra,fail=False):
     return call('agent','approve',*pair,'--checked','--text',message,*extra,fail=fail)
 
-def add_doc(uid,title,meta,body):
+def add_doc(uid,title,meta,body,*,description=None):
     folder,kind={'Q':('questions','Question'),'H':('hypotheses','Hypothesis'),'LIT':('literature','Literature')}[uid.split('-')[0]]
     d=Path('research')/folder
     p=d/(uid+'.md')
+    index=d/'index.md'
+    prefix=f'- [{uid}]({uid}.md) — '
     if not p.exists():
-        with (d/'index.md').open('a') as f:
-            f.write(f'- [{uid}]({uid}.md) — {title}\n')
-    p.write_text(f'---\ntype: {kind}\nx-rf-id: {uid}\nx-rf-rev: 1\ntitle: {title}\ndescription: {title}\n{meta}---\n{body}\n')
+        with index.open('a') as f:
+            f.write(prefix+title+'\n')
+    elif description is not None:
+        # 보완으로 제목이 바뀌면 색인의 같은 항목도 함께 바꾼다.
+        index.write_text(''.join(prefix+title+'\n' if line.startswith(prefix) else line
+                                 for line in index.read_text().splitlines(True)))
+    if description is None:
+        description=title
+    else:
+        title=json.dumps(title,ensure_ascii=False)
+        description=json.dumps(description,ensure_ascii=False)
+    p.write_text(f'---\ntype: {kind}\nx-rf-id: {uid}\nx-rf-rev: 1\ntitle: {title}\ndescription: {description}\n{meta}---\n{body}\n')
 
 def create_hyp(uid,ref='Q-001',direction='평균 증가',parent=None):
     h=dict(condition='같은 예산',control='무작위',prediction=direction,against='평균 감소',alternative='표본 수 차이',origin=parent or task['id'])

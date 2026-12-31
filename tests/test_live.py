@@ -136,7 +136,9 @@ def survey(lab):
                 last=log.splitlines()[-1] if log else '보고 전 중단'
                 lab.fail(key+' '+last[-180:])
             if t['stage']=='done':break
-        lab.assertEqual(t['stage'],'done',str(t['history'][-1]['detail'])[:240])
+        reasons=[e['detail']['text'] for e in t['history'] if e['event']=='report'
+                 and e['detail'].get('decision')=='revise']
+        lab.assertEqual(t['stage'],'done',str(reasons or t['history'][-1]['detail'])[-480:])
         lab.assertNotEqual(initial,lab.git('rev-parse','main'))
         events=t['history']
         reports=[e['detail'] for e in events if e['event']=='report']
@@ -151,7 +153,10 @@ def survey(lab):
     h=lab.cli('show','H-2-1')
     q=lab.cli('show','Q-1-1')
     status=lab.cli('status')
-    browser(lab,'live',question=q['title'],hypothesis=h['title'],cycles=h['cycles'],tasks=status['tasks'])
+    for item in (q,h):
+        lab.assertNotEqual(item['title'],item['description'])
+    browser(lab,'live',question=q['title'],hypothesis=h['title'],cycles=h['cycles'],tasks=status['tasks'],
+            background=q['description'],comparison=h['description'])
     lab.assertEqual(h['cycles'],0)
     lab.assertEqual(lab.git('rev-list','--count','--merges','main'),'4')
     report=dict(cycles=summary,clue=lab.cli('show','P-1')['decision'],count=status['tasks'],runs=status['runs'])
@@ -178,7 +183,7 @@ class Discovery(Live):
             cls.failed=False
         return cls.result
 
-    @case("3.11", "SYS-METHOD-007 SYS-METHOD-009 SYS-GOAL-019 ARC-GOAL-021 SYS-GOAL-022 ARC-LIT-001 SYS-CYCLE-014")
+    @case("3.11", "SYS-HAI-028 SYS-METHOD-007 SYS-METHOD-009 SYS-GOAL-019 ARC-GOAL-021 SYS-GOAL-022 ARC-LIT-001 SYS-CYCLE-014")
     def test_question(self):
         result=self.observed()
         self.assertEqual(result['clue']['use'],'yes')

@@ -221,6 +221,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
  }else if(x.scenario==='live'){
     await text(p,x.question);
     await text(p,x.hypothesis);
+    await text(p,x.background);
+    await text(p,x.comparison);
     await text(p,'완료 '+x.cycles+'회');
     await text(p,'누적 과제 '+x.tasks);
     await fit(p);
