@@ -176,12 +176,22 @@ impl Runtime {
             !work.is_symlink() && work.canonicalize()? == work,
             "작업 사본 경로 오류"
         );
-        if !author {
-            ensure!(
-                t.submitted.is_some() && t.resolve(root) == t.submitted,
-                "등록된 제출본 대조 필요"
-            )
+        if !author && (t.submitted.is_none() || t.resolve(root) != t.submitted) {
+            t.problem = Some("등록본 불일치 · 지정 판본 복원 후 재개".into());
+            t.stage = Stage::Review;
+            return Ok(());
         }
+        let diff = if !author {
+            match t.prepare(root, &rev) {
+                Ok(diff) => Some(diff),
+                Err(e) => {
+                    t.handoff(RESEARCHER, &e.to_string());
+                    return Ok(());
+                }
+            }
+        } else {
+            None
+        };
         let mut proposals = vec![];
         for p in lab.proposals.values_mut() {
             if author && !p.cancelled && p.task.is_none() {
@@ -197,8 +207,8 @@ impl Runtime {
         t.run = Some(run);
         t.stage = Stage::Running;
         t.base = rev.clone();
-        t.event("started",json!({"commit":rev,"settings":lab.settings.version,"proposals":proposals.iter().map(|p|&p["id"]).collect::<Vec<_>>()}));
-        let context = json!({"intent":intent,"commit":rev,"index":store::at(root,&rev,"index.md")?,
+        t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposals":proposals.iter().map(|p|&p["id"]).collect::<Vec<_>>()}));
+        let context = json!({"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         let token = format!(

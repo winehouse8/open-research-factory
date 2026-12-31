@@ -33,7 +33,8 @@ pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
             let value = *args.get(i).context("입력값 필요")?;
             i += 1;
             ensure!(
-                !value.trim().is_empty() && !value.starts_with("--"),
+                !value.trim().is_empty()
+                    && (!value.starts_with("--") || value.starts_with("---\n")),
                 "유효한 입력값 필요"
             );
             value

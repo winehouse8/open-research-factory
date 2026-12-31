@@ -38,6 +38,8 @@ pub struct Task {
     pub problem: Option<String>,
     pub submitted: Option<String>,
     pub staged: Option<String>,
+    #[serde(default)]
+    pub candidate: Option<String>,
     pub base: String,
     pub related: Vec<String>,
 }
@@ -120,6 +122,7 @@ impl Lab {
             problem: None,
             submitted: None,
             staged: None,
+            candidate: None,
             base: commit,
         };
         task.event(
@@ -225,6 +228,7 @@ impl Task {
             "등록본 불일치 · 지정 커밋 확인 필요"
         );
         self.submitted = Some(sha.clone());
+        self.candidate = None;
         self.staged = None;
         self.event("registered", json!({"commit":sha}));
         self.stage = Stage::Review;
@@ -397,6 +401,7 @@ impl Lab {
     }
     pub fn reconcile(&mut self, root: &Path, workspace: &Path) -> bool {
         let mut handed = false;
+        self.integrate(root);
         for task in &mut self.tasks {
             if task.stage == Stage::Register
                 && let Err(e) = task.register(root, &workspace.join(&task.id))
@@ -405,6 +410,14 @@ impl Lab {
                 continue;
             }
             if self.settings.mode != "running" {
+                continue;
+            }
+            if task.role == REVIEWER
+                && task.stage == Stage::Assigned
+                && task.resolve(root) != task.submitted
+            {
+                task.problem = Some("등록본 불일치 · 최신 제출본을 복원한 뒤 재검토".into());
+                task.stage = Stage::Review;
                 continue;
             }
             match task.stage {
