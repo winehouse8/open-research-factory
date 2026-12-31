@@ -24,3 +24,6 @@ D-0203	ARC-CYCLE-037,SYS-CYCLE-021,SYS-CYCLE-009	PI	변경 · D-0026·D-0117의 
 D-0204	ARC-CYCLE-016,ARC-CYCLE-037	Codex	폐기 · D-0117의 ARC-CYCLE-016은 D-0203의 ARC-CYCLE-037로 대체한다.
 D-0205	ARC-CYCLE-023	PI	→ review_meta.tsv
 D-0206	ARC-CYCLE-010,SYS-CYCLE-012	Codex	→ records_meta.tsv
+D-0214	ARC-CYCLE-032,ARC-CYCLE-034	Codex	→ framework_meta.tsv
+D-0215	ARC-CYCLE-023	Codex	→ review_meta.tsv
+D-0216	ARC-CYCLE-035	Codex	→ review_meta.tsv

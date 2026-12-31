@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "실행기가 할 일과 연구할 질문이나 가설을 한 번에 뽑고, Researcher가 방법을 고른다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -45,7 +45,7 @@ Revisit과 두 발굴은 탐험(Exploration)이다. 아래 예시는 네 가지 
 
 ### ARC-PICK-034
 
-새 가설을 GitHub에 처음 푸시할 때 시스템은 해당 가설이 중요도와 신규성 순위표에 각각 한 번씩 있을 때만 푸시를 허용해야 한다.
+새 가설을 처음 제출할 때 시스템은 해당 가설이 중요도와 신규성 순위표에 각각 한 번씩 있을 때만 [제출본 등록](review.md#arc-review-018)을 허용해야 한다.
 
 ### SYS-PICK-035
 

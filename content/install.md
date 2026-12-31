@@ -4,32 +4,26 @@
 
 > 에이전트에게 보낼 말
 >
-> 내 계정에 새 비공개 연구실 저장소를 만들고 지정한 새 로컬 폴더에 초기화해 줘. 내가 쓴 연구 목적을 루트의 intent.md에 그대로 넣어 줘. 완료하면 원격 주소, 첫 커밋과 구조 검사 결과를 알려 줘. 연구는 시작하지 마.
+> 연구실 서버에서 내가 지정한 새 폴더에 로컬 Git 저장소를 만들어 줘. 내가 쓴 연구 목적을 루트의 intent.md에 그대로 넣어 줘. 완료하면 저장소 절대 경로와 main의 첫 커밋, 구조 검사 결과를 알려 줘. 외부에 올리거나 연구를 시작하지 마.
 
 ## 1. 설치 대상 확인
 
 이하 지시는 사용자가 새 연구실 설치를 요청했을 때만 수행한다.
 
-- 사용자가 지정한 GitHub 소유자, 새 저장소 이름과 새 로컬 경로를 사용한다. 모르는 값은 한 번에 확인한다. 공개를 명시하지 않으면 비공개로 만든다.
-- 기존 인증으로 GitHub 저장소 생성과 첫 푸시가 가능한지 확인한다. 인증 정보는 표시하거나 파일에 복사하지 않는다. 접근이 막히면 필요한 조치만 알려 준다.
-- 원격의 같은 이름이나 이미 존재하는 로컬 경로에 덮어쓰지 않는다. 경로가 다른 Git 작업 트리 안에 있어도 중단한다. 이미 설치된 대상이라면 변경 없이 4절만 검사한다.
-- 새 연구실에는 PI가 직접 쓴 원문과 아래 초기 구조만 넣는다. 목적이 비어 있거나 예시뿐이면 PI에게 원문을 요청한다. 연구 목적을 대신 작성하거나 요약하지 않는다.
+- 연구실 서버의 새 절대 경로와 PI의 원문 파일을 확인한다. 상위 폴더가 있어야 한다. 다른 저장소 안에 만들거나 기존 폴더를 덮어쓰지 않는다. 이미 설치된 연구실이면 변경 없이 4절만 검사한다.
+- 원문이 비어 있거나 예시뿐이면 PI에게 원문을 요청한다. 대신 작성하거나 요약하지 않는다.
+- 서버에 Git과 로컬 커밋에 사용할 작성자 정보가 준비돼 있는지 확인한다. GitHub 계정과 원격 저장소는 필요 없다.
 
-### 상시 운영을 위한 연결
+## 2. 새 저장소 만들기
 
-기본 구성은 실행기와 두 역할이 [같은 GitHub CLI 로그인](../spec/framework.md#arc-frame-017)을 쓰는 신뢰된 연구실이다. Git 작업 트리는 파일을 나누며 계정 권한을 격리하지 않는다.
+`LAB_DIR`은 만들 폴더의 절대 경로다. `INTENT_FILE`은 PI가 제공한 Markdown 본문 파일의 절대 경로다. 본문 앞에 OKF 머리말만 붙인다. 세 명령 묶음은 각각 별도 셸에서 같은 환경변수로 실행한다. 오류가 나면 그 단계에서 멈춘다.
 
-- 실행할 계정에서 `gh`의 [브라우저 로그인과 HTTPS Git 인증](https://docs.github.com/en/github-cli/github-cli/authenticating-with-github-cli)을 준비한다. 자동 갱신을 쓰려면 로그인 유형과 실제 실행 환경의 인증 저장소 접근을 확인한다. 토큰을 에이전트별로 복사하지 않는다.
-- 운영 중에는 두 역할이 최신 `main`과 PR을 조회하고 [실행기가 제출과 병합](../spec/review.md#arc-review-016)을 맡는다. 실행기 계정에 과제 브랜치 푸시, PR 생성·갱신과 병합 권한이 있는지 확인한다. 조회와 실제 쓰기 성공은 구분한다.
-- [GitHub의 필수 승인 규칙](https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews)을 확인한다. PR 작성 계정은 자기 PR을 승인할 수 없다. 별도 승인이 필요하면 무인 병합의 제약으로 알린다. 저장소 규칙을 임의로 변경하지 않는다.
-
-## 2. 새 작업 공간 만들기
-
-`git`과 GitHub CLI가 준비된 환경의 예시다. `OWNER`, `NAME`, `LAB_DIR`에 위에서 확인한 값을 사용한다. `LAB_DIR`은 부모 폴더가 존재하는 새 절대 경로다. `INTENT_FILE`은 PI가 제공한 Markdown 본문 파일의 절대 경로다. 이 예시는 본문 앞에 OKF 머리말만 붙인다. 오류가 나면 그 단계에서 멈춘다.
 
 ```sh
 set -eu
-: "${LAB_DIR:?}" "${OWNER:?}" "${NAME:?}" "${INTENT_FILE:?}"
+: "${LAB_DIR:?}" "${INTENT_FILE:?}"
+test -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}"
+umask 077
 case "$INTENT_FILE" in /*) ;; *) exit 1 ;; esac
 test -f "$INTENT_FILE"
 grep -q '[^[:space:]]' "$INTENT_FILE"
@@ -92,32 +86,37 @@ git diff --cached --check
 git diff --cached --stat
 ```
 
-## 3. 첫 게시
+## 3. 첫 커밋
 
-먼저 스테이징한 파일 여덟 개와 커밋 작성자 공개 범위를 확인한다. `intent.md` 본문이 PI의 원문과 일치하는지 확인한다. 개인 경로, 비밀값이나 가상 연구 결과가 보이면 게시하지 않는다. 새 저장소를 소유할 권한이 있는 대상에만 실행한다.
+스테이징한 여덟 파일과 작성자 정보를 확인한다. `intent.md`의 본문이 원문과 일치하는지 살핀다. 비밀값이나 가상 연구 결과가 보이면 멈춘다.
 
 ```sh
 set -eu
-cd "$LAB_DIR"
+test -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}"
+cd "${LAB_DIR:?}"
+test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
+test "$(git symbolic-ref HEAD)" = refs/heads/main
+if git rev-parse --verify HEAD >/dev/null 2>&1; then exit 1; fi
 test "$(git diff --cached --name-only | wc -l)" -eq 8
 git commit -m '연구실의 최종 목적과 지식 색인 준비'
-gh repo create "$OWNER/$NAME" --private --source=. --remote=origin
-git push -u origin main
 ```
-
-공개 설치를 명시한 경우에만 생성 옵션을 `--public`으로 바꾼다. 생성이나 첫 푸시가 중단되면 남아 있는 로컬·원격 상태를 대조해 보고한다. 이미 존재하는 대상에 강제 푸시하거나 삭제하지 않는다.
 
 ## 4. 완료 확인
 
 ```sh
 set -eu
-cd "$LAB_DIR"
-test "$(git rev-parse HEAD)" = "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
-gh repo view "$OWNER/$NAME" --json nameWithOwner,url,visibility,defaultBranchRef
-git ls-tree -r --name-only HEAD
+test -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}"
+cd "${LAB_DIR:?}"
+root=$(git rev-parse --show-toplevel)
+test "$root" = "$(pwd -P)"
+revision=$(git rev-parse --verify 'refs/heads/main^{commit}')
+printf '서버 저장소 · main · %s\n' "$root"
+printf '기준 커밋 · %s\n' "$revision"
+git ls-tree -r --name-only "$revision"
 ```
 
-요청한 저장소, 원격 주소와 공개 범위, 기본 브랜치 `main`, 파일과 색인 링크가 모두 일치하는지 확인한다. 첫 설치에서는 아래 여덟 파일만 있어야 한다. 이후 검사에서는 사용자가 추가한 기록을 보존한다. GitHub에 접근하지 못했다면 로컬 준비와 원격 미확인을 구별해서 보고한다.
+출력한 절대 경로가 [HAI에 표시할 저장소 루트](../spec/hai.md#sys-hai-024)다. `main`은 브랜치 이름이다. 파일 목록과 색인 링크를 확인한다. 처음에는 아래 여덟 파일만 있어야 한다. 기존 연구실은 추가 기록을 보존한다.
+
 
 ## 5. 실행기와 연구자가 공유하는 구조
 
@@ -134,9 +133,9 @@ git ls-tree -r --name-only HEAD
     └── experiments/index.md
 ```
 
-[운영자가 쓴 목적](../spec/mandate.md#sys-goal-019)의 원본은 각 연구실 GitHub 저장소의 `main` 루트에 있는 `intent.md` 하나다. 운영자는 [HAI에서 원문을 열고](../spec/hai.md#sys-hai-021) GitHub에서 수정한다. 변경이 `main`에 반영되면 다음 실행부터 새 원문을 읽는다.
+[운영자가 쓴 목적](../spec/mandate.md#sys-goal-019)의 원본은 연구실 로컬 Git `main` 루트의 `intent.md` 하나다. PI는 [HAI에서 원문과 위치를 확인](../spec/hai.md#sys-hai-025)하고 서버에서 원문을 수정해 `main`에 커밋한다. 다음 실행부터 새 원문을 읽는다.
 
-기존 연구실에 이 문서가 없으면 PI가 직접 작성해 반영한 뒤 연구를 시작한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다.
+연구 자동 병합 범위는 `research/` 아래의 연구 기록이다. 루트 `intent.md`와 `index.md`는 운영자가 관리한다. `intent.md`가 없으면 PI가 직접 작성해 반영한 뒤 연구를 시작한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다.
 
 ### 연구가 시작된 뒤에만 추가할 파일
 
@@ -203,7 +202,9 @@ x-rf-changes:
 
 [DB의 과제 이력](../spec/cycle.md#arc-cycle-037)은 첫 실행부터 보완, 마지막 검토 의견, 반영 확인까지 기록한다. 과제 ID로 조회한다. 연구 문서에는 다음 연구자가 판단을 재검토하는 데 필요한 근거와 원문 링크를 남긴다. 개인 대화, 인증 정보, 비공개 추론과 원시 통신 로그는 기록하지 않는다.
 
-가설별 횟수는 [완료한 과제](../spec/cycle.md#sys-cycle-012)에서 계산한다. Git만 복원하면 실행 이력과 횟수를 복구할 수 없다. 연구실을 옮길 때는 Git 저장소와 운영 DB를 함께 보존한다.
+가설별 횟수는 [완료한 과제](../spec/cycle.md#sys-cycle-012)에서 계산한다. Git만 복원하면 실행 이력과 횟수를 복구할 수 없다. 백업하거나 옮길 때는 쓰기가 멈춘 같은 시점의 Git 저장소 전체, 운영 DB와 진행 중인 작업 사본을 함께 보존한다. 외부 사본은 자동 동기화되지 않는다.
+
+운영 시 두 연구 역할은 [과제별 사본](../spec/cycle.md#arc-cycle-032)에서 일한다. [기준 저장소와 DB에 직접 쓰지 못하도록](../spec/framework.md#arc-frame-020) 실행 환경을 분리한다. 위 명령은 저장소만 초기화한다.
 
 ### 새 가설의 순위 근거
 

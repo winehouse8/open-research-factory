@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "질문별 연구 현황과 과제 이력을 살피고 Inbox에서 연구에 필요한 결정을 내린다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -20,13 +20,23 @@ sources:
 
 ### SYS-HAI-021
 
-시스템은 연구실의 모든 HAI 화면에서 해당 연구실 [GitHub 저장소의 `main`에 있는 `intent.md`](mandate.md#sys-goal-019) 전문을 바로 열어 읽을 수 있게 해야 한다.
+시스템은 연구실의 모든 HAI 화면에서 [로컬 `main`의 `intent.md`](mandate.md#sys-goal-019) 전문을 바로 열어 읽을 수 있게 해야 한다.
 
-### SYS-HAI-022
+HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 없거나 일시정지 중이어도 볼 수 있다. [원문을 확인할 수 없는 경우](mandate.md#arc-goal-020)에는 그 상태를 표시한다.
 
-HAI에서 연구 목적을 열면 시스템은 PI가 수정할 수 있도록 해당 연구실의 GitHub 원본으로 가는 링크를 제공해야 한다.
+### SYS-HAI-024
 
-HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 아직 없거나 연구실이 일시정지돼도 볼 수 있다. [원문을 확인할 수 없는 경우](mandate.md#arc-goal-020)에는 그 상태를 표시한다.
+연구실을 열면 시스템은 HAI 첫 화면에 [기준 저장소](records.md#arc-store-001)의 서버 내 절대 경로를 `main` 브랜치 이름과 함께 작은 보조 정보로 표시해야 한다.
+
+현재 연구실의 저장소 루트를 표시한다. 과제 작업 폴더나 접속 기기의 경로와 구분한다. 좁은 화면에서 경로를 줄여 보여도 전체 경로를 펼쳐 읽을 수 있다.
+
+```text
+서버 저장소 · main · /srv/orf/labs/demo
+```
+
+### SYS-HAI-025
+
+HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도록 [기준 저장소의 `intent.md` 위치](mandate.md#sys-goal-019)를 표시해야 한다.
 
 ## 기본 화면
 
@@ -64,7 +74,7 @@ HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 아직 �
 
 ### SYS-HAI-023
 
-과제 이력에서 보완 요청이나 판정을 열면 시스템은 당시 [검토한 GitHub PR과 커밋 쌍](review.md#arc-review-013)으로 이동할 수 있게 해야 한다.
+과제 이력에서 보완 요청이나 판정을 열면 시스템은 [당시 검토한 두 커밋](review.md#arc-review-013)의 변경 내용을 표시해야 한다.
 
 ## 사람의 결정과 알림
 

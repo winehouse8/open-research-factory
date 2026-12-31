@@ -62,9 +62,9 @@ orf list proposals
 | `orf show selection` | 지금 추첨한다면 각 질문·가설이 선택될 확률과 제외 이유 |
 | `orf show instructions researcher` | 공통 지침의 출처와 이 연구실의 역할별 추가 지침 |
 
-연구 근거는 [검토된 GitHub 판본](../spec/records.md#arc-store-001)의 링크로 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
+연구 근거는 [해당 커밋의 연구 문서](../spec/cli.md#sys-cli-005)를 HAI에서 열어 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
 
-보완 이유는 `orf show T-17 --history`처럼 과제 이력에서 찾는다. 해당 의견이 가리키는 GitHub PR의 당시 커밋과 현재 커밋을 대조한다. PR에 댓글이 없어도 [검토 의견](../spec/cycle.md#arc-cycle-035)이 있을 수 있다.
+보완 이유는 `orf show T-17 --history`처럼 과제 이력에서 찾는다. [당시 검토한 두 커밋의 변경](../spec/hai.md#sys-hai-023)과 보완 이후의 변경을 대조한다.
 
 ## 연구에 기여하기
 

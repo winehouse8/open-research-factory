@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -59,26 +59,28 @@ flowchart TD
     AI["PI의 개인 AI · ARC-GOAL-018"] <--> CLI["CLI"] <--> API
     API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
-    Lab <-->|제출 · 원격 대조 · 병합 · ARC-REVIEW-016| Git["연구실 GitHub 저장소"]
+    Lab <-->|판본 조회 · 제출 · 병합| Git["서버의 로컬 Git · ARC-STORE-001"]
     Roles["Researcher · Research Reviewer"] <-->|현재 과제 · ARC-FRAME-015| CLI
-    Git -->|main과 PR 직접 조회 · ARC-STORE-015| Roles
-    Roles <-->|차례로 사용 · ARC-CYCLE-032| Work["과제별 Git Worktree"]
+    Roles <-->|편집 · 로컬 커밋| Work["과제별 Git 작업 사본 · ARC-CYCLE-032"]
+    Work -->|제출한 커밋 · ARC-REVIEW-018| Lab
     Roles -.->|필요할 때 사용| Tools["연구실이 준비한 도구"]
 ```
 
 [개인 AI](../content/personal-ai.md)는 CLI로 필요한 정보를 읽는다. [운영 상태와 연구 지식](records.md#arc-store-011)은 구분해 저장한다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
 
-## GitHub 연결
+## 로컬 Git과 작업 공간
 
-### ARC-FRAME-017
+### ARC-FRAME-019
 
-시스템은 기본 구성에서 한 연구실의 실행기와 두 연구 역할이 같은 GitHub CLI(`gh`) 로그인 환경을 사용하도록 해야 한다.
+시스템은 외부 Git 호스팅 계정이나 원격 저장소 없이 연구실의 설치부터 연구 변경의 병합까지 지원해야 한다.
 
-### ARC-FRAME-018
+GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유는 운영자가 별도로 선택한다. ORF는 외부 사본과 자동으로 동기화하지 않는다. 모델 호출과 [인터넷 문헌 조사](methods.md#sys-method-007)의 연결 조건은 별개다.
 
-시스템은 공유 인증 정보의 저장과 갱신을 GitHub CLI에 맡겨야 한다.
+### ARC-FRAME-020
 
-[현재 과제의 역할](#arc-frame-016)에 따라 ORF가 허용하는 요청은 다르다. 실행기만 제출하고 병합하는 규칙은 ORF가 관리하는 절차에 적용된다. 같은 계정으로 GitHub에 직접 할 수 있는 작업은 그 계정의 권한과 저장소 규칙에 달려 있다. [설치 지시서](../content/install.md)에서 연결 조건을 확인한다.
+시스템은 연구 에이전트가 [과제별 작업 공간](cycle.md#arc-cycle-032)에서 기준 저장소와 운영 DB를 직접 변경하지 못하게 해야 한다.
+
+연구자는 작업 사본에 커밋한다. 두 역할은 [ORF CLI](records.md#arc-store-020)로 기준 판본을 조회한다. 기준 저장소에 연결한 작업 트리만으로는 쓰기 권한이 분리되지 않는다.
 
 ## 실행기와 담당자의 통신
 
@@ -93,10 +95,10 @@ flowchart TD
 | 실행 주체 | 과제에 제출하는 내용 |
 |---|---|
 | 두 역할 공통 | [관측과 출처](cycle.md#sys-cycle-026), [Inbox 요청](hai.md#sys-hai-015), [실행 보고](cycle.md#arc-cycle-004) |
-| Researcher | [최초 제출과 보완](review.md#arc-review-016)에 쓸 로컬 커밋 ID |
+| Researcher | [최초 제출과 보완](review.md#arc-review-018)에 쓸 로컬 커밋 ID |
 | Research Reviewer | 보완 요청 또는 [해당 판본의 병합 판정](review.md#sys-review-007) |
 
-[사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [제출본 게시](review.md#arc-review-016), [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.
+[사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [제출본 등록](review.md#arc-review-018), [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.
 
 ## 공통 지침과 연구실별 지침
 
@@ -132,7 +134,7 @@ flowchart TD
 
 ### SYS-FRAME-004
 
-시스템은 코딩 에이전트가 새 GitHub 연구실 저장소와 로컬 작업 공간을 준비할 수 있는 [단일 설치 지시서](../content/install.md)를 제공해야 한다.
+시스템은 코딩 에이전트가 서버에 새 연구실의 로컬 Git 기준 저장소를 준비할 수 있는 [단일 설치 지시서](../content/install.md)를 제공해야 한다.
 
 ### ARC-FRAME-005
 

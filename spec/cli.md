@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:01:26Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -49,7 +49,7 @@ sources:
 
 ### SYS-CLI-005
 
-검토된 연구 기록을 조회하면 시스템은 [GitHub 원본](records.md#arc-store-001)의 해당 커밋으로 연결되는 링크를 제공해야 한다.
+검토된 연구 기록을 조회하면 시스템은 해당 커밋에 있는 [연구 문서 원본](records.md#arc-store-001)을 HAI에서 열 수 있는 링크를 제공해야 한다.
 
 ### SYS-CLI-006
 

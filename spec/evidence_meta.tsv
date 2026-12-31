@@ -8,3 +8,4 @@ D-0182	ARC-EVID-013	PI	변경 · D-0125의 영향 확인을 D-0158의 추첨 외
 D-0183	ARC-EVID-014	Codex	제정 · D-0182에서 여러 인용 경로나 재전송으로 가설별 완료 횟수가 부풀지 않게 한다.
 D-0205	ARC-EVID-013	PI	→ review_meta.tsv
 D-0206	ARC-EVID-014	Codex	→ records_meta.tsv
+D-0215	ARC-EVID-013	Codex	→ review_meta.tsv

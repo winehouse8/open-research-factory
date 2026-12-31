@@ -17,3 +17,5 @@ D-0167	ARC-GOAL-018	Codex	→ cli_meta.tsv
 D-0187	SYS-GOAL-011,SYS-GOAL-019	PI	변경 · D-0112의 SYS-GOAL-011을 폐기하고 SYS-GOAL-019로 대체한다. "이 연구실의 최종 의도가 필요해, 이런 활동을 할 때 intent.md 를 이 연구실을 운영하는 사람이 직접 작성하게 해야 해."
 D-0189	ARC-GOAL-020	Codex	제정 · D-0187·D-0188을 지키기 위해 목적을 읽을 수 없는 동안 새 선택과 실행을 보류한다.
 D-0191	SYS-GOAL-019	PI	→ hai_meta.tsv
+D-0209	SYS-GOAL-019	PI	→ records_meta.tsv
+D-0213	SYS-GOAL-019	Codex	→ hai_meta.tsv
