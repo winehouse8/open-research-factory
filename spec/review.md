@@ -42,7 +42,11 @@ sources:
 
 Researcher가 [현재 과제의 CLI](framework.md#arc-frame-015)로 커밋 ID를 제출하면 시스템은 실행기를 통해 지정한 커밋만 [기준 저장소](records.md#arc-store-001)에 해당 과제의 제출본으로 등록해야 한다.
 
-등록해도 `main`은 바뀌지 않는다. 새 가설은 [두 순위표에 먼저 넣는다](selection.md#arc-pick-034).
+### ARC-REVIEW-020
+
+제출로 새로 생기거나 이번 과제에 영향을 주는 [연구 기록의 구조나 연결 오류](records.md#sys-store-013)가 있으면 시스템은 검토 인계 전에 해당 실행에서 바로 수정할 수 있도록 문서와 사유를 알려야 한다.
+
+오류를 고친 제출본만 등록한다. [병합 직전](#arc-merge-009)에는 최신 기준으로 다시 확인한다. 등록해도 `main`은 바뀌지 않는다. 새 가설은 [두 순위표에 먼저 넣는다](selection.md#arc-pick-034).
 
 ### ARC-REVIEW-019
 

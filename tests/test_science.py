@@ -500,7 +500,7 @@ else:
         self.assertEqual(self.cli('show','H-002')['importance'],1)
         self.assertTrue([e['detail'] for e in t['history'] if e['event']=='report'][-1]['rank_checked'])
 
-    @case("3.22", "SYS-STORE-013 ARC-MERGE-013")
+    @case("3.22", "SYS-STORE-013 ARC-REVIEW-020")
     def test_unrelated_old_error(self):
         self.seed()
         self.doc('LIT-001','','결과 목록이 빠진 이전 문헌')
@@ -517,13 +517,13 @@ else:approve()
 if author:
     p=Path('research/hypotheses/H-001.md')
     p.write_text(p.read_text().replace('rev: 2','rev: 3')+'[근거](../literature/LIT-001.md)')
-    offer(draft())
-else:approve()
+    offer(draft(),fail=True)
+    wait_for_input('유효한 판본 요청')
 """)
         self.pulse('second')
-        self.run_agent('introduced','assigned','T-2')
-        t=self.run_agent('blocked','assigned','T-2')
-        self.assertEqual(t['role'],'researcher')
+        t=self.run_agent('introduced','assigned','T-2')
+        self.assertIn('유효한 판본 요청',str(t['history'][-1]))
+        self.assertIsNone(t['submitted'])
         self.assertNotIn('LIT-001',self.cli('show','H-001')['text'])
 
     @case("4.02b","ARC-EVID-011 ARC-EVID-012")
@@ -627,7 +627,7 @@ wait_for_input('순위 변경 이유 요청')
         self.study()
         self.assertIn('순위 변경 이유 요청',str(self.run_agent('order','assigned')['history']))
 
-    @case("3.22b","SYS-STORE-013 ARC-MERGE-013")
+    @case("3.22b","SYS-STORE-013 ARC-REVIEW-020")
     def test_cannot_delete_invalid_record(self):
         self.seed()
         self.doc('LIT-001','','결과 목록이 빠진 문헌')
@@ -637,12 +637,32 @@ if author:
     git('rm','research/literature/LIT-001.md')
     path=Path('research/literature/index.md')
     path.write_text(''.join(l for l in path.read_text().splitlines(True) if 'LIT-001' not in l))
-    offer(draft())
-else:approve()
+    offer(draft(),fail=True)
+    wait_for_input('삭제 거절 확인')
 """)
         self.study()
-        self.run_agent('remove','assigned')
-        self.pulse('verify')
-        t=self.await_task(lambda t:t['role']=='researcher' or t['stage']=='done')
+        t=self.run_agent('remove','assigned')
+        self.assertIsNone(t['submitted'])
         self.assertEqual(self.git('rev-parse','main'),old)
         self.assertIn('삭제',str(t['history'][-1]))
+
+    @case("3.23","ARC-REVIEW-020 ARC-REVIEW-018 SYS-STORE-013 ARC-MERGE-009")
+    def test_reference_is_fixed_in_the_same_run(self):
+        self.seed(0)
+        t=self.one(r"""
+if author:
+    add_doc('LIT-1-1','표본 대조','x-rf-results: [R1]\n','R1 · v1 표 2, 중복 3건, 부록 미확인')
+    uses='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}]\n'
+    add_doc('Q-1-1','중복의 영향',uses,'자료 분할에 따라 중복이 달라지는가?')
+    error=offer(draft(),fail=True)
+    assert 'Q-1-1' in error and '상대 링크' in error, error
+    observe('같은 실행에서 링크 수정','LIT-1-1@1#R1')
+    add_doc('Q-1-1','중복의 영향',uses,'자료 분할에 따라 중복이 달라지는가? [표본](../literature/LIT-1-1.md)')
+    offer(draft())
+else:
+    assert '[표본](../literature/LIT-1-1.md)' in ctx['diff']
+    approve('근거 연결 확인')
+""",(0,0,100,0))
+        self.assertIn('같은 실행에서 링크 수정',str(t['history']))
+        self.assertEqual([e['event'] for e in t['history']].count('started'),2)
+        self.assertEqual([e['event'] for e in t['history']].count('registered'),1)

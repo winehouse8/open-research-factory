@@ -6,7 +6,7 @@ use crate::{
     store::{self, git, head},
     task::{Stage, Task, crash},
 };
-use anyhow::{Context, Result, bail, ensure};
+use anyhow::{Context, Result, ensure};
 use serde_json::json;
 use std::{
     io::Write,
@@ -95,19 +95,8 @@ impl Task {
         }
         let old = store::load(root, base)?;
         let docs = store::load(root, candidate)?;
-        if let Some(reason) = &docs.ranking_error {
-            bail!("{reason}")
-        }
-        for (id, reason) in &docs.problems {
-            ensure!(
-                old.problems.get(id) == Some(reason)
-                    && !paths.iter().any(|p| store::key_from_path(p) == id)
-                    && self.target.as_ref() != Some(id),
-                "{reason}"
-            );
-        }
         let study = crate::submission::latest(self).context("연구 보고 필요")?;
-        crate::submission::ordering(&old, &docs, study)?;
+        crate::submission::check_records(self, &old, &docs, &paths, study)?;
         let denied = restricted(&docs, settings);
         if self.action == "verify" {
             for id in self.history[0]["detail"]["records"]
@@ -129,13 +118,6 @@ impl Task {
                 docs.contains_key(id) && !denied.contains_key(id),
                 "{id} 코드에 대응하는 사용 가능한 실험 기록 필요"
             );
-        }
-        // 파싱하지 못한 기존 문서도 경로로 보존한다.
-        for path in &paths {
-            let id = store::key_from_path(path);
-            if store::path_for(id).as_ref().ok() == Some(path) {
-                ensure!(docs.contains_key(id), "기존 기록 삭제 금지 · {path}");
-            }
         }
         for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
             ensure!(!denied.contains_key(id), "사용 제한 기록 · {id}");

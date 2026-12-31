@@ -10,7 +10,7 @@ def call(*args,fail=False):
     p=sp.run([os.environ['ORF_BIN'],*map(str,args),'--json'],text=True,capture_output=True)
     data=json.loads(p.stdout)
     assert (p.returncode!=0)==fail and data['ok']!=fail, (args,data.get('error'))
-    return data.get('data')
+    return data['error'] if fail else data.get('data')
 
 
 def git(*args):

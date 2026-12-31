@@ -4,7 +4,7 @@ use crate::{
     store::{self, Records},
     task::Task,
 };
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, path::Path};
 
@@ -28,8 +28,33 @@ pub fn latest(task: &Task) -> Option<&Value> {
         .map(|e| &e["detail"]["study"])
 }
 
-// 신규 삽입으로 기존 등수만 밀리는 경우와 기존 순서가 달라지는 경우를 구분한다.
-pub fn ordering(before: &Records, docs: &Records, study: &Value) -> Result<()> {
+// 제출 즉시 고칠 수 있는 오류를 알리고 실제 병합 후보에도 같은 조건을 적용한다.
+pub fn check_records(
+    task: &Task,
+    before: &Records,
+    docs: &Records,
+    paths: &[String],
+    study: &Value,
+) -> Result<()> {
+    if let Some(reason) = &docs.ranking_error {
+        bail!("{reason}")
+    }
+    for (id, reason) in &docs.problems {
+        ensure!(
+            before.problems.get(id) == Some(reason)
+                && !paths.iter().any(|p| store::key_from_path(p) == id)
+                && task.target.as_ref() != Some(id),
+            "{reason}"
+        );
+    }
+    // 파싱하지 못한 기존 문서도 경로로 보존한다.
+    for path in paths {
+        let id = store::key_from_path(path);
+        if store::path_for(id).as_ref().ok() == Some(path) {
+            ensure!(docs.contains_key(id), "기존 기록 삭제 금지 · {path}");
+        }
+    }
+    // 신규 삽입으로 기존 등수만 밀리는 경우와 기존 순서가 달라지는 경우를 구분한다.
     for (old, new) in before.order.iter().zip(&docs.order) {
         let prior: BTreeSet<_> = old.iter().collect();
         let current: BTreeSet<_> = new.iter().collect();
@@ -143,19 +168,9 @@ pub fn inspect(
             "실험 기록 필요 · {id}"
         );
     }
-    if !files
-        .iter()
-        .any(|p| p.starts_with("research/hypotheses/H-") || p == "research/ranking.md")
-    {
-        return Ok(());
-    }
     let before = store::load(root, &t.base)?;
     let docs = store::load(work, sha)?;
-    ensure!(
-        docs.ranking_error.is_none(),
-        "두 순위표에 정확히 한 번 필요"
-    );
-    ordering(&before, &docs, study)?;
+    check_records(t, &before, &docs, &files, study)?;
     for (id, r) in docs
         .iter()
         .filter(|(_, r)| r.kind() == "Hypothesis" && files.contains(&r.path))

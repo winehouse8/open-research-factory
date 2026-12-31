@@ -209,14 +209,20 @@ else:
         self.seed()
         self.doc('EXP-001')
         original=self.commit()
-        self.worker("""
+        self.worker((ROOT/'tests/study.py').read_text()+"""
 if author:
-    paths=['research/questions/code/notes.md',
+    paths=['research/questions/code/notes.py',
            'research/experiments/EXP-999/code/main.py',
            'research/experiments/EXP-001/code/train.py']
     prior=sum(e['event']=='registered' for e in task['history'])
     if prior:
         git('rm',paths[prior-1])
+    else:
+        note=Path('research/questions/code/notes.md')
+        note.parent.mkdir(parents=True,exist_ok=True)
+        note.write_text('# 표본 수 집계')
+        assert str(note) in offer(draft(),fail=True)
+        git('rm',str(note))
     p=Path(paths[prior])
     p.parent.mkdir(parents=True,exist_ok=True)
     submit('# 표본 수 집계',str(p))
