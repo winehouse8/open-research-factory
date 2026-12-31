@@ -295,3 +295,21 @@ else:
         self.commit()
         self.assertTrue(self.cli('show','H-001')['recheck'])
         self.assertEqual(self.task()['action'],'verify')
+
+    @case("4.06c","ARC-CYCLE-028 ARC-CYCLE-039 ARC-RUN-016")
+    def test_waiting_verification_has_no_slot(self):
+        self.seed(2)
+        self.source()
+        self.record('H-001',[('LIT-001@1#R1','전제')],state='미판별')
+        self.commit()
+        self.cli('set','limits','--researchers',1)
+        self.worker("""
+call('agent','request','--text','판단','--reason','한도','--resume','조정 후')
+call('agent','report','--text','응답 대기')
+""")
+        self.study()
+        self.run_agent('ask','assigned')
+        self.retract()
+        self.assertEqual(self.task('T-2')['action'],'verify')
+        self.assertEqual(self.pulse('other')['task'],'T-3')
+        self.assertEqual(self.task('T-3')['target'],'H-002')

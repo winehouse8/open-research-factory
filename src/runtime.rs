@@ -143,11 +143,7 @@ impl Runtime {
             lab.refresh_targets(&store::load(root, &store::head(root)?)?);
             let mut chosen = None;
             for (idx, t) in lab.tasks.iter().enumerate() {
-                if t.action == "verify"
-                    && lab.tasks[..idx]
-                        .iter()
-                        .any(|earlier| !earlier.done() && earlier.target == t.target)
-                {
+                if lab.waiting_for_target(idx) {
                     continue;
                 }
                 if t.stage != Stage::Assigned

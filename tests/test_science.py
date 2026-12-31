@@ -346,3 +346,22 @@ else:
         t=self.await_task(lambda t:t['role']=='researcher')
         self.assertIn('비교',str(t['history'][-1]))
         self.assertEqual(self.git('rev-parse','main'),old)
+
+    @case("3.17c","SYS-PICK-035")
+    def test_no_usable_pair(self):
+        self.seed()
+        self.cli('set','active','H-001','false')
+        self.one("""
+if author:
+    uid='H-1-1'
+    h=create_hyp(uid)
+    pairs={k:'비교 상대 없음' for k in ['importance','novelty']}
+    d=draft(hypotheses={uid:h},pairs={uid:pairs})
+    ranking(['H-001',uid],['H-001',uid])
+    offer(d,fail=True)
+    ranking([uid,'H-001'],[uid,'H-001'])
+    offer(d)
+else:
+    approve('맨 앞 배치 확인','--rank-checked')
+""",(0,0,100,0))
+        self.assertEqual(self.cli('show','H-1-1')['importance'],1)

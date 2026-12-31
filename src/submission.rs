@@ -45,7 +45,10 @@ pub fn pair(settings: &Settings, docs: &Records, id: &str, axis: &str, s: &str) 
         .iter()
         .any(|(k, r)| r.kind() == "Hypothesis" && k != id && !blocked.contains_key(k))
     {
-        ensure!(s == "비교 상대 없음", "비교 상대가 없는 사실 필요");
+        ensure!(
+            s == "비교 상대 없음" && rank(id)? == 1,
+            "비교 상대가 없으면 두 목록 맨 앞에 삽입"
+        );
     } else {
         let (parts, why) = s.split_once('|').context("비교 쌍과 이유 필요")?;
         let (a, b) = parts.split_once('>').context("상위 > 하위 필요")?;

@@ -68,12 +68,25 @@ impl Lab {
     pub fn plan(&self, records: &Records, commit: &str) -> Plan {
         selection::plan(records, &self.settings, commit, &self.tasks)
     }
+    pub fn waiting_for_target(&self, idx: usize) -> bool {
+        let t = &self.tasks[idx];
+        t.action == "verify"
+            && self.tasks[..idx]
+                .iter()
+                .any(|earlier| !earlier.done() && earlier.target == t.target)
+    }
     pub fn reserve(&mut self, root: &Path) -> Result<Option<String>> {
         if self.settings.mode != "running"
             || self
                 .tasks
                 .iter()
-                .filter(|t| !t.done() && t.role == RESEARCHER && t.problem.is_none())
+                .enumerate()
+                .filter(|(idx, t)| {
+                    !t.done()
+                        && t.role == RESEARCHER
+                        && t.problem.is_none()
+                        && !self.waiting_for_target(*idx)
+                })
                 .count()
                 >= self.settings.researchers
         {
