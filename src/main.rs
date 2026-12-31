@@ -1,6 +1,8 @@
 mod api;
 mod control;
+mod evidence;
 mod merge;
+mod resources;
 mod runtime;
 mod selection;
 mod store;

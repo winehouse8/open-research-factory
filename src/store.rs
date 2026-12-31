@@ -168,7 +168,6 @@ pub struct Record {
     pub meta: Value,
     pub text: String,
     pub related: BTreeSet<String>,
-    pub uses: BTreeSet<String>,
     pub importance: usize,
     pub novelty: usize,
 }
@@ -195,6 +194,7 @@ pub struct Records {
     pub rows: BTreeMap<String, Record>,
     pub problems: BTreeMap<String, String>,
     pub ranking_error: Option<String>,
+    pub provenance: BTreeMap<String, crate::evidence::Trace>,
 }
 impl std::ops::Deref for Records {
     type Target = BTreeMap<String, Record>;
@@ -289,7 +289,6 @@ fn parse_record(path: &str, text: &str) -> Result<(String, Record)> {
             meta,
             text: text.to_string(),
             related,
-            uses: BTreeSet::new(),
             importance: 0,
             novelty: 0,
         },
@@ -434,7 +433,7 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
                     "{} x-rf-questions {q}",
                     r.path
                 );
-                edges.push((id.clone(), q.to_owned(), false));
+                edges.push((id.clone(), q.to_owned()));
             }
             for k in ["x-rf-uses", "x-rf-changes"] {
                 let Some(v) = r.meta.get(k) else { continue };
@@ -460,7 +459,7 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
                             "{} 상대 링크 필요",
                             msg()
                         );
-                        edges.push((id.clone(), other.to_owned(), true))
+                        edges.push((id.clone(), other.to_owned()))
                     } else {
                         ensure!(
                             matches!(item["kind"].as_str(), Some("정정" | "철회" | "무효"))
@@ -484,15 +483,7 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
             records.problems.insert(id.clone(), e.to_string());
         }
     }
-    for (id, other, used) in edges {
-        if used {
-            records
-                .rows
-                .get_mut(&id)
-                .unwrap()
-                .uses
-                .insert(other.clone());
-        }
+    for (id, other) in edges {
         records
             .rows
             .get_mut(&id)
@@ -501,5 +492,6 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
             .insert(other.clone());
         records.rows.get_mut(&other).unwrap().related.insert(id);
     }
+    crate::evidence::trace(root, rev, &mut records)?;
     Ok(records)
 }

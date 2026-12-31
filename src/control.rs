@@ -221,6 +221,23 @@ impl Lab {
             let after = crate::selection::plan(&records, &next, commit, &self.tasks).exploit(id);
             result["exploit_probability_percent"] = json!({"before":before,"after":after});
         }
+        if let ["active", _, _] = what {
+            let records = store::load(root, commit)?;
+            let before = crate::selection::restricted(&records, &self.settings);
+            let after = crate::selection::restricted(&records, &next);
+            let changed: BTreeSet<_> = records
+                .keys()
+                .filter(|id| before.get(*id) != after.get(*id))
+                .collect();
+            result["affected_records"] = json!(changed);
+            result["affected_tasks"] = json!(
+                self.tasks
+                    .iter()
+                    .filter(|t| !t.done() && t.related.iter().any(|r| changed.contains(r)))
+                    .map(|t| &t.id)
+                    .collect::<Vec<_>>()
+            );
+        }
         if !preview {
             self.settings = next;
             if self.settings.mode == "paused"
@@ -343,6 +360,20 @@ impl Lab {
             value["ranking_problem"] = json!(e);
         }
         value["restricted_by"] = json!(crate::selection::restricted(records, settings).get(id));
+        if let Some(cause) = value["restricted_by"].as_str() {
+            value["restriction"] = json!(format!("사용 제한 · 비활성 또는 기록 오류 · {cause}"));
+        }
+        let trace = &records.provenance[id];
+        value["observations"] = json!(trace.observations);
+        value["recheck"] = json!(trace.changes);
+        value["affected"] = json!(
+            records
+                .provenance
+                .iter()
+                .filter(|(_, t)| t.changes.iter().any(|k| k.split('@').next() == Some(id)))
+                .map(|(k, _)| k)
+                .collect::<Vec<_>>()
+        );
         value["active"] = json!(!settings.inactive.contains(id));
         value["allowed"] = if owner && r.kind() != "Experiment" {
             json!(["set active"])
@@ -384,8 +415,9 @@ impl Lab {
             ),
             "inbox" => {
                 rows.extend(self.requests.values().map(|r| json!(r)));
-                rows.extend(self.notice.iter().cloned());
+                rows.extend(self.notices());
             }
+            "attempts" => rows.extend(self.attempts()),
             "tasks" => rows.extend(self.tasks.iter().map(|t| t.view(false))),
             _ => {
                 let kind = match group {

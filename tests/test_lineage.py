@@ -1,0 +1,211 @@
+"""인용 판본과 설정을 바꿔 과거와 현재의 연구 가능 여부를 대조한다."""
+from lab import Lab, case
+import json
+
+class Lineage(Lab):
+    stage='근거'
+
+    def source(self,change=False):
+        self.doc('LIT-001','x-rf-results: [R1, R2]\n'+
+                 ('x-rf-changes: [{ref: "LIT-001@1#R1", kind: 철회}]\n' if change else ''),
+                 '원인 · 원자료 누락' if change else '결과 R1과 R2',2 if change else 1)
+
+    def record(self,uid,uses,rev=1,state='반증',body='근거 비교',questions='[Q-001]'):
+        meta=''
+        if uid.startswith('H-'):
+            meta=f'x-rf-questions: {questions}\nx-rf-evidence: {state}\nx-rf-hold: false\n'
+            body+='\n[질문](../questions/Q-001.md)'
+        meta+='x-rf-uses: '+json.dumps([dict(ref=k,role=v) for k,v in uses],ensure_ascii=False)+'\n'
+        for ref,_ in uses:
+            folder={'EXP':'experiments','H':'hypotheses','LIT':'literature'}[ref.split('-')[0]]
+            rid=ref.split('@')[0]
+            path=rid+'/experiment.md' if folder=='experiments' else rid+'.md'
+            body+=f'\n[{ref}]({"../" if uid.startswith("EXP") else ""}../{folder}/{path})'
+        self.doc(uid,meta,body,rev)
+
+    def build(self):
+        self.seed(5,questions=2)
+        self.source()
+        self.record('H-001',[('LIT-001@1#R1','반례')])
+        self.record('H-002',[('LIT-001@1#R1','전제'),('EXP-001@1','반례')])
+        self.doc('EXP-001','','독립 반례')
+        self.record('H-003',[('H-001@1','전제'),('H-002@1','전제')],state='조건부 지지')
+        self.record('H-004',[('LIT-001@1#R1','발상')],state='미판별')
+        self.record('H-005',[('LIT-001@1#R2','전제')],state='미판별')
+        self.record('Q-001',[('H-001@1','전제')])
+        self.record('Q-002',[('LIT-001@1#R1','전제')])
+        self.commit()
+        self.assertFalse(self.cli('status')['problem'])
+
+    def retract(self):
+        self.source(True)
+        self.commit()
+        self.assertFalse(self.cli('status')['problem'])
+
+    @case("4.08", "SYS-CLI-028 ARC-CLI-029 SYS-CLI-030 ARC-STORE-021 ARC-STORE-022")
+    def test_preview(self):
+        self.build()
+        self.study()
+        # 기존 성과를 삭제하거나 덮어쓰는 대신 사용 가능 여부만 전환한다.
+        main=self.git('rev-parse','main')
+        focus=self.task()['target']
+        for doc in ('Q-001',focus,'LIT-001'):
+            for op in ('edit','delete'):
+                self.assertIn('set active',self.cli(op,doc,fail=True))
+            p=self.cli('set','active',doc,'false','--preview')
+            self.assertIn(doc,p['affected_records'])
+            if doc==focus:
+                self.assertIn('T-1',p['affected_tasks'])
+            self.assertTrue(self.cli('show',doc)['active'])
+            self.cli('set','active',doc,'false')
+            self.start()
+            self.assertFalse(self.cli('show',doc)['active'])
+            self.assertEqual(self.git('rev-parse','main'),main)
+            self.cli('set','active',doc,'true')
+
+    @case("4.09", "ARC-STORE-022 ARC-STORE-023 SYS-STORE-024 ARC-HYP-002 ARC-HYP-003")
+    def test_previous_edition(self):
+        self.build()
+        self.cli('set','active','LIT-001','false')
+        self.record('H-001',[],2,state='미판별')
+        self.record('H-002',[],2,state='미판별')
+        self.commit()
+        self.cli('propose','literature','--source','https://example.org/paper','--related','LIT-001')
+        self.start()
+        for item in ('H-003','H-001@1','LIT-001@1#R1'):
+            v=self.cli('show',item)
+            self.assertEqual(v['restricted_by'],'LIT-001')
+            self.assertIn('비활성',v['restriction'])
+            self.assertIn('text',v)
+        for uid in ['H-001','H-002','H-004']:
+            self.assertIsNone(self.cli('show',uid)['restricted_by'])
+        self.assertNotIn(('revisit','H-003'),self.probabilities())
+        self.cli('set','active','LIT-001','true')
+        self.assertIn(('revisit','H-003'),self.probabilities())
+
+    @case("4.10", "ARC-PICK-055 ARC-PICK-008 ARC-STORE-025 ARC-STORE-021 SYS-CYCLE-019 ARC-CYCLE-020")
+    def test_multiple_questions(self):
+        self.seed(3,2,multi=True,evidence={2:'반증'},hold=[3])
+        self.study()
+        self.cli('set','active','Q-001','false')
+        self.assertFalse(self.task()['problem'])
+        self.cli('set','active','Q-002','false')
+        self.assertIn('Q-002',self.task()['problem'])
+        self.assertIn('재개',self.task()['problem'])
+        self.assertFalse(self.probabilities())
+        self.cli('set','active','Q-002','true')
+        self.assertFalse(self.task()['problem'])
+        self.assertEqual(self.task()['target'],'H-001')
+        self.assertFalse(self.probabilities())
+
+    @case("4.11", "ARC-MERGE-013 ARC-MERGE-002 ARC-STORE-022 ARC-STORE-023 ARC-CYCLE-006")
+    def test_recheck_before_merge(self):
+        self.seed()
+        self.source()
+        self.commit()
+        self.worker(r"""
+if author:
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]')+'\n[근거](../literature/LIT-001.md)\n')
+    git('add',str(p))
+    submit()
+else:
+    observe('대조 완료')
+    while not call('show','LIT-001')['restricted_by']:
+        time.sleep(.03)
+    call('agent','approve',*pair,'--checked','--text','기존 판본 승인')
+""")
+        self.study()
+        old=self.git('rev-parse','main')
+        self.run_agent('write','assigned')
+        self.pulse('review')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.cli('set','active','LIT-001','false')
+        end=self.await_task(lambda t:t['role']=='researcher')
+        self.assertIn('제한',end['history'][-1]['detail']['reason'])
+        self.assertEqual(self.git('rev-parse','main'),old)
+
+    @case("4.04", "SYS-EVID-005 ARC-EVID-009 SYS-METHOD-004 SYS-HYP-006 ARC-STORE-007")
+    def test_common_inputs(self):
+        self.seed()
+        self.source()
+        for uid in ('EXP-001','EXP-002'):
+            self.record(uid,[('LIT-001@1#R1','원자료')])
+        self.record('H-001',[('EXP-001@1','전제'),('EXP-002@1','반례'),('LIT-001@1#R2','발상')],2,
+                    body='반복 분석으로 독립 표본이 늘지 않아 판정 변경')
+        self.commit()
+        h=self.cli('show','H-001')
+        self.assertEqual(h['observations'],['LIT-001@1#R1'])
+        self.assertEqual([x['role'] for x in h['uses']],['전제','반례','발상'])
+        self.assertIn('판정 변경',h['text'])
+        self.assertIn('R2',self.cli('show',h['uses'][-1]['ref'])['text'])
+
+    @case("4.05", "ARC-EVID-006 ARC-EVID-007 SYS-EVID-010 ARC-MERGE-010")
+    def test_retraction(self):
+        self.build()
+        self.retract()
+        self.assertIn('원자료 누락',self.cli('show','LIT-001')['text'])
+        self.assertIn('결과 R1',self.cli('show','LIT-001@1#R1')['text'])
+        for i in range(1,6):
+            self.assertEqual(bool(self.cli('show',f'H-{i:03}')['recheck']),i<=3)
+        self.assertEqual(self.cli('show','H-001')['evidence'],'반증')
+        self.assertNotIn(('revisit','H-003'),self.probabilities())
+        self.assertEqual(set(self.cli('show','LIT-001')['affected']),
+                         {'H-001','H-002','H-003','Q-001','Q-002'})
+
+    @case("4.06", "ARC-EVID-013 ARC-EVID-014 ARC-EVID-015 ARC-EVID-016 ARC-PICK-037 SYS-CYCLE-012")
+    def test_target_dedup(self):
+        self.build()
+        self.retract()
+        for _ in range(2):
+            self.start()
+            tasks=self.cli('list','tasks')['items']
+            self.assertEqual(len(tasks),4)
+            self.assertEqual({t['focus'] for t in tasks},{'H-001','H-002','H-003',None})
+            self.assertTrue(all(t['action']=='verify' and t['sample'] is None for t in tasks))
+            self.assertEqual([t['target'] for t in tasks if 'Q-001' in t['related']],['H-001'])
+            self.assertEqual([t['target'] for t in tasks if t['focus'] is None],['Q-002'])
+            self.assertEqual(self.cli('show','H-001')['cycles'],0)
+
+    @case("4.07", "ARC-EVID-008 ARC-EVID-003 ARC-EVID-004 SYS-EVID-010 SYS-HYP-006")
+    def test_changed_counterexample(self):
+        self.build()
+        self.retract()
+        self.worker(r"""
+if author:
+    assert task['action']=='verify'
+    uid=task['target']
+    from re import sub
+    p=Path(f'research/hypotheses/{uid}.md')
+    keep='EXP-001' in p.read_text() and '독립 반례' in call('show','EXP-001')['text']
+    evidence='반증' if keep else '미판별'
+    reason='별도 실험의 반례가 남았다' if keep else '유일한 반례가 철회됐다'
+    s=p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2')
+    s=s.replace('x-rf-evidence: 반증','x-rf-evidence: '+evidence)
+    s=sub('x-rf-uses: .*','x-rf-uses: '+('[{ref: "EXP-001@1", role: 반례}]' if keep else '[]'),s)
+    p.write_text(s+'\nLIT-001@1#R1 철회 · '+reason)
+    if 'Q-001' in task['related']:
+        p=Path('research/questions/Q-001.md')
+        p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('H-001@1','H-001@2')+'\n기존 답 보류')
+    git('add','research')
+    submit(reason)
+else:
+    uid=task['target']
+    proof=call('show',uid,'--at',task['submitted'])
+    assert proof['evidence']==('반증' if uid=='H-002' else '미판별')
+    assert '원자료 누락' in call('show','LIT-001')['text']
+    call('agent','approve',*pair,'--text','남은 독립 근거를 원문과 대조했다','--checked')
+""")
+        self.cli('set','mode','running')
+        for i in (1,2):
+            t=f'T-{i}'
+            self.run_agent('write'+t,'assigned',t)
+            self.assertEqual(self.cli('show',f'H-{i:03}')['evidence'],'반증')
+            self.run_agent('check'+t,'done',t)
+            h=self.cli('show',f'H-{i:03}')
+            self.assertEqual(h['evidence'],'반증' if i==2 else '미판별')
+            self.assertFalse(h['recheck'])
+            self.assertEqual(h['cycles'],1)
+        self.assertTrue(self.cli('show','H-003')['recheck'])
+        self.assertFalse(self.cli('show','Q-001')['recheck'])
+        self.assertEqual(self.cli('status')['tasks'],4)

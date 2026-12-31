@@ -105,6 +105,20 @@ impl Task {
         );
         for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
             ensure!(!denied.contains_key(id), "사용 제한 기록 · {id}");
+            ensure!(docs.provenance[id].changes.is_empty(), "철회된 근거 · {id}");
+            for u in r.meta["x-rf-uses"].as_array().into_iter().flatten() {
+                let (other, _, _) = store::reference(u["ref"].as_str().context("인용 오류")?)?;
+                if settings.inactive.contains(other) {
+                    ensure!(
+                        u["role"] == "발상"
+                            && old
+                                .get(id)
+                                .and_then(|v| v.meta["x-rf-uses"].as_array())
+                                .is_some_and(|a| a.contains(u)),
+                        "사용 제한 기록 · {other}"
+                    );
+                }
+            }
             let n = r.meta["x-rf-rev"].as_u64().unwrap();
             if let Some(previous) = old.get(id) {
                 ensure!(

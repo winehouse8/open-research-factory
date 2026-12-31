@@ -29,7 +29,7 @@ pub struct Task {
     pub target: Option<String>,
     pub focus: Option<String>,
     pub choice: Plan,
-    pub sample: f64,
+    pub sample: Option<f64>,
     pub condition: String,
     pub role: String,
     pub stage: Stage,
@@ -116,7 +116,7 @@ impl Lab {
             stage: Stage::Assigned,
             related: hit.target.iter().cloned().collect(),
             choice: plan,
-            sample,
+            sample: Some(sample),
             history: vec![],
             run: None,
             problem: None,
@@ -267,12 +267,23 @@ impl Lab {
             .filter(|t| t.run.is_some() && t.role == role)
             .count()
     }
+    pub fn notices(&self) -> Vec<Value> {
+        let mut notes: Vec<_> = self.notice.iter().cloned().collect();
+        for a in self
+            .active_experiments()
+            .iter()
+            .filter(|a| a["unknown"] == true)
+        {
+            notes.push(json!({"id":a["id"],"task":a["task"],"text":"실험 종료 미확인 · 자원 점유 유지","reason":format!("{} · {} 종료 확인 후 같은 과제에서 보고",a["resource"],a["experiment"])}))
+        }
+        notes
+    }
     pub fn inbox(&self) -> Vec<Value> {
         self.requests
             .values()
             .filter(|r| r.answer.is_none())
             .map(|r| json!(r))
-            .chain(self.notice.iter().cloned())
+            .chain(self.notices())
             .collect()
     }
     pub fn reply(&mut self, id: &str, tail: &[&str]) -> Result<Value> {
@@ -315,6 +326,22 @@ impl Lab {
             .is_some_and(|x| x == "list" || x == "show" || x == "status")
         {
             return self.apply(lab, root, args, false);
+        }
+        if let [agent, op, id, rest @ ..] = args
+            && agent == "agent"
+            && matches!(op.as_str(), "start" | "finish")
+        {
+            let tail: Vec<_> = rest.iter().map(String::as_str).collect();
+            return self.experiment(idx, op, id, &tail);
+        }
+        if args.get(1).is_some_and(|a| a == "submit") {
+            ensure!(
+                !self
+                    .active_experiments()
+                    .iter()
+                    .any(|a| a["task"] == self.tasks[idx].id),
+                "실험 종료 미확인"
+            );
         }
         let task = &mut self.tasks[idx];
         let author = task.role == RESEARCHER;
@@ -481,7 +508,7 @@ impl Lab {
 
 impl Lab {
     pub fn refresh_targets(&mut self, records: &Records) {
-        let blocked = selection::restricted(records, &self.settings);
+        let blocked = selection::targets(records, &self.settings);
         for t in &mut self.tasks {
             if t.done()
                 || t.problem

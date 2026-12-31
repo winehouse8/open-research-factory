@@ -40,29 +40,38 @@ impl Plan {
             .map_or(0., |x| x.probability * 100.)
     }
 }
-pub fn restricted(records: &Records, settings: &Settings) -> BTreeMap<String, String> {
+pub fn targets(records: &Records, settings: &Settings) -> BTreeMap<String, String> {
     let mut blocked: BTreeMap<_, _> = settings
         .inactive
         .iter()
         .map(|id| (id.clone(), id.clone()))
         .collect();
     blocked.extend(records.problems.clone());
-    loop {
-        let n = blocked.len();
-        for (id, r) in records.iter() {
-            if blocked.contains_key(id) {
-                continue;
-            }
-            if let Some(cause) = r.uses.iter().find_map(|k| blocked.get(k)) {
-                blocked.insert(id.clone(), cause.clone());
-            } else if r.kind() == "Hypothesis" && r.questions().all(|q| blocked.contains_key(q)) {
-                blocked.insert(id.clone(), r.questions().collect::<Vec<_>>().join(","));
-            }
-        }
-        if n == blocked.len() {
-            return blocked;
+    for (id, r) in records.iter() {
+        if !blocked.contains_key(id)
+            && r.kind() == "Hypothesis"
+            && r.questions()
+                .all(|q| settings.inactive.contains(q) || records.problems.contains_key(q))
+        {
+            blocked.insert(id.clone(), r.questions().collect::<Vec<_>>().join(","));
         }
     }
+    blocked
+}
+
+pub fn restricted(records: &Records, settings: &Settings) -> BTreeMap<String, String> {
+    let mut blocked = targets(records, settings);
+    for (id, tr) in &records.provenance {
+        if let Some(cause) = tr
+            .dependencies
+            .iter()
+            .filter_map(|k| k.split_once('@').map(|p| p.0))
+            .find(|k| settings.inactive.contains(*k) || records.problems.contains_key(*k))
+        {
+            blocked.entry(id.clone()).or_insert(cause.to_owned());
+        }
+    }
+    blocked
 }
 pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]) -> Plan {
     let mut result = Plan {
@@ -89,6 +98,12 @@ pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]
             result
                 .excluded
                 .insert(id.clone(), format!("사용 제한 · {cause}"));
+            continue;
+        }
+        if !records.provenance[id].changes.is_empty() {
+            result
+                .excluded
+                .insert(id.clone(), "근거 재검토 필요".into());
             continue;
         }
         if occupied.contains(id) {

@@ -34,6 +34,7 @@ pub struct Lab {
     pub tasks: Vec<crate::task::Task>,
     pub receipts: BTreeMap<String, Value>,
     pub notice: Option<Value>,
+    pub scanned: String,
     pub proposals: BTreeMap<String, Proposal>,
 }
 
@@ -144,6 +145,7 @@ impl ServerState {
             let mut lab = read(&tx, name)?;
             self.runtime.reap(name, &mut lab)?;
             let hand = lab.reconcile(root, &self.runtime.workspace(name));
+            lab.check_changes(root)?;
             if hand {
                 crate::task::crash("before_handoff");
             }
@@ -215,7 +217,7 @@ impl Lab {
             words.first().is_some_and(|s| allowed.contains(s)),
             "허용되지 않은 명령"
         );
-        let usage = json!({"researchers":self.usage(RESEARCHER),"experiments":0,"reviewers":self.usage(REVIEWER)});
+        let usage = json!({"researchers":self.usage(RESEARCHER),"experiments":self.active_experiments().len(),"reviewers":self.usage(REVIEWER)});
         match words.as_slice() {
             ["status"] => Ok(
                 json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
@@ -244,7 +246,11 @@ impl Lab {
             ["show", id] if id.starts_with("R-") => {
                 Ok(json!(self.requests.get(*id).context("요청 없음")?))
             }
-            ["reply", id, tail @ ..] => self.reply(id, tail),
+            ["reply", id, tail @ ..] => {
+                let r = self.reply(id, tail)?;
+                self.refresh_targets(&store::load(root, &commit)?);
+                Ok(r)
+            }
             ["show", "settings"] => {
                 let mut data = json!(self.settings);
                 data["usage"] = usage;

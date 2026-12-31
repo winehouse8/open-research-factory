@@ -179,7 +179,7 @@ impl Runtime {
         if let Some(target) = &t.target {
             ensure!(
                 records.contains_key(target)
-                    && !crate::selection::restricted(&records, &lab.settings).contains_key(target),
+                    && !crate::selection::targets(&records, &lab.settings).contains_key(target),
                 "대상 사용 제한 · 복구 후 재개"
             )
         }
