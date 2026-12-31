@@ -24,16 +24,12 @@ pub struct Command {
     args: Vec<String>,
 }
 
-#[derive(Serialize, Deserialize)]
+use crate::control::{Proposal, Settings};
+#[derive(Serialize, Deserialize, Default)]
+#[serde(default)]
 pub struct Lab {
-    mode: String,
-}
-impl Default for Lab {
-    fn default() -> Self {
-        Self {
-            mode: "paused".into(),
-        }
-    }
+    pub settings: Settings,
+    pub proposals: BTreeMap<String, Proposal>,
 }
 
 pub struct ServerState {
@@ -89,7 +85,11 @@ impl ServerState {
         })
     }
     pub fn execute(&mut self, token: &str, input: Command) -> Result<Value> {
-        ensure!(token == self.operator, "인증 실패");
+        let owner = token == self.operator;
+        ensure!(
+            owner || (!token.is_empty() && env::var("ORF_READER").as_deref() == Ok(token)),
+            "인증 실패"
+        );
         let name = input
             .lab
             .or_else(|| (self.labs.len() == 1).then(|| self.labs.keys().next().unwrap().clone()))
@@ -102,7 +102,7 @@ impl ServerState {
             r.get::<_, String>(0)
         })?;
         let mut lab: Lab = serde_json::from_str(&raw)?;
-        let result = lab.apply(&name, root, &input.args)?;
+        let result = lab.apply(&name, root, &input.args, owner)?;
         let new = serde_json::to_string(&lab)?;
         if new != raw {
             tx.execute("UPDATE lab SET data=? WHERE name=?", [&new, &name])?;
@@ -112,7 +112,7 @@ impl ServerState {
     }
 }
 impl Lab {
-    fn apply(&mut self, name: &str, root: &Path, args: &[String]) -> Result<Value> {
+    fn apply(&mut self, name: &str, root: &Path, args: &[String], owner: bool) -> Result<Value> {
         let mut commit = head(root)?;
         let args = if args.len() >= 2 && args[args.len() - 2] == "--at" {
             let id = args.last().unwrap();
@@ -128,14 +128,42 @@ impl Lab {
             args
         };
         let words: Vec<_> = args.iter().map(String::as_str).collect();
+
+        let allowed = if owner {
+            vec![
+                "status", "show", "list", "set", "propose", "edit", "delete", "reply",
+            ]
+        } else {
+            vec!["status", "show", "list"]
+        };
+        ensure!(
+            words.first().is_some_and(|s| allowed.contains(s)),
+            "허용되지 않은 명령"
+        );
+        let usage = json!({"researchers":0,"experiments":0,"reviewers":0});
         match words.as_slice() {
             ["status"] => Ok(
-                json!({"lab":name,"mode":self.mode,"tasks":0,"runs":0,"commit":commit,"root":root,"problem":store::load(root,&commit).err().map(|e|e.to_string())}),
+                json!({"lab":name,"mode":self.settings.mode,"tasks":0,"runs":0,"commit":commit,"root":root,
+ "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":0,"waiting":0,"inbox":[],
+ "problem":store::load(root,&commit).err().map(|e|e.to_string())}),
             ),
-            ["show", "instructions", role] => Ok(json!({"common":prompt(role)?})),
+            ["show", "settings"] => {
+                let mut data = json!(self.settings);
+                data["usage"] = usage;
+                Ok(data)
+            }
+            ["show", "instructions", role] => self.settings.instructions(role),
             ["show", "intent"] => Ok(json!({"text":store::intent(root,&commit)?,"commit":commit})),
             ["show", "index"] => {
                 Ok(json!({"text":store::at(root,&commit,"index.md")?,"commit":commit}))
+            }
+            ["list", kind, rest @ ..] => self.list(kind, rest, name, root, &commit, owner),
+            ["set", rest @ ..] => self.configure(rest, root, &commit),
+            [op @ ("propose" | "edit" | "delete"), id, rest @ ..] => {
+                self.change_proposal(op, id, rest, root, &commit)
+            }
+            ["show", id] if id.starts_with("P-") => {
+                Ok(self.proposals.get(*id).context("단서 없음")?.view(owner))
             }
             ["show", id] => {
                 let id = if id.contains('@') {
@@ -145,9 +173,8 @@ impl Lab {
                     *id
                 };
                 let records = store::load(root, &commit)?;
-                let r = records.get(id).context("기록 없음")?;
-                let mut v = r.describe(id, &commit, name);
-                v["text"] = json!(r.text);
+                let mut v = self.document(id, &records, &commit, name, owner)?;
+                v["text"] = json!(records[id].text);
                 Ok(v)
             }
             _ => bail!("잘못된 명령"),

@@ -1,4 +1,5 @@
 mod api;
+mod control;
 mod store;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};

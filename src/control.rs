@@ -1,0 +1,406 @@
+use crate::{
+    api::{Lab, prompt},
+    store::{self, Records},
+};
+use anyhow::{Context, Result, bail, ensure};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
+
+pub const ACTIONS: [&str; 4] = [
+    "exploit",
+    "discover-question",
+    "discover-hypothesis",
+    "revisit",
+];
+pub type Options<'a> = BTreeMap<&'a str, &'a str>;
+pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
+    let mut result = Options::new();
+    let mut i = 0;
+    while i < args.len() {
+        let k = args[i].strip_prefix("--").context("옵션 이름 필요")?;
+        ensure!(
+            allowed.contains(&k) && !result.contains_key(k),
+            "알 수 없거나 중복된 옵션"
+        );
+        i += 1;
+        let v = if matches!(k, "preview" | "clear" | "decline" | "history" | "checked") {
+            "true"
+        } else {
+            let value = *args.get(i).context("입력값 필요")?;
+            i += 1;
+            ensure!(
+                !value.trim().is_empty() && !value.starts_with("--"),
+                "유효한 입력값 필요"
+            );
+            value
+        };
+        result.insert(k, v);
+    }
+    Ok(result)
+}
+#[derive(Serialize, Deserialize, Clone)]
+pub struct Settings {
+    pub version: u64,
+    pub mode: String,
+    pub scope: String,
+    pub researchers: usize,
+    pub experiments: usize,
+    pub instructions: BTreeMap<String, String>,
+    pub priority: BTreeMap<String, i64>,
+    pub inactive: BTreeSet<String>,
+    pub selection: BTreeMap<String, f64>,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            version: 1,
+            mode: "paused".into(),
+            scope: String::new(),
+            researchers: 2,
+            experiments: 1,
+            instructions: BTreeMap::new(),
+            priority: BTreeMap::new(),
+            inactive: BTreeSet::new(),
+            selection: ACTIONS
+                .into_iter()
+                .zip([70., 10., 10., 10.])
+                .map(|(k, v)| (k.into(), v))
+                .collect(),
+        }
+    }
+}
+impl Settings {
+    pub fn instructions(&self, role: &str) -> Result<Value> {
+        Ok(
+            json!({"source":format!("content/prompts/{role}.md"),"common":prompt(role)?,
+    "extra":self.instructions.get(role).map(String::as_str).unwrap_or_default(),"version":self.version}),
+        )
+    }
+    fn change(
+        &mut self,
+        args: &[&str],
+        opts: &Options,
+        root: &Path,
+        commit: &str,
+    ) -> Result<&'static str> {
+        match args {
+            ["mode", mode @ ("running" | "paused")] => {
+                self.mode = mode.to_string();
+                return Ok("현재 실행은 보고까지 허용, 이후 배정부터 적용");
+            }
+            ["scope"] => self.scope = opts.get("text").context("연구 범위 필요")?.to_string(),
+            ["limits"] => {
+                ensure!(
+                    opts.contains_key("researchers") || opts.contains_key("experiments"),
+                    "자원 한도 필요"
+                );
+                if let Some(n) = opts.get("researchers") {
+                    self.researchers = n.parse()?;
+                }
+                if let Some(n) = opts.get("experiments") {
+                    self.experiments = n.parse()?;
+                }
+                ensure!(
+                    self.researchers > 0 && self.experiments > 0,
+                    "양의 정수 필요"
+                )
+            }
+            ["instructions", role] => {
+                prompt(role)?;
+                ensure!(
+                    opts.contains_key("text") != opts.contains_key("clear"),
+                    "추가 지침 또는 --clear 필요"
+                );
+                if let Some(text) = opts.get("text") {
+                    self.instructions.insert(role.to_string(), text.to_string());
+                } else {
+                    self.instructions.remove(*role);
+                }
+            }
+            ["selection"] => {
+                for key in ACTIONS {
+                    let n: f64 = opts.get(key).context("네 가지 비율 필요")?.parse()?;
+                    ensure!((0.0..=100.0).contains(&n), "각 비율은 0~100");
+                    self.selection.insert(key.into(), n);
+                }
+                let sum = self.selection.values().sum::<f64>();
+                ensure!(
+                    sum == 0. || (sum - 100.).abs() < 1e-9,
+                    "총합 100 또는 전부 0 필요"
+                )
+            }
+            ["priority", id, n] => {
+                ensure!(
+                    store::load(root, commit)?
+                        .get(*id)
+                        .is_some_and(|r| r.kind() == "Hypothesis"),
+                    "가설 ID 필요"
+                );
+                self.priority.insert(id.to_string(), n.parse()?);
+                return Ok("다음 활용 추첨부터");
+            }
+            ["active", id, flag] => {
+                ensure!(
+                    store::load(root, commit)?
+                        .get(*id)
+                        .is_some_and(|r| r.kind() != "Experiment"),
+                    "질문·가설·문헌 ID 필요"
+                );
+                if flag.parse::<bool>()? {
+                    self.inactive.remove(*id);
+                } else {
+                    self.inactive.insert(id.to_string());
+                }
+                return Ok("모든 판본에 즉시 적용");
+            }
+            _ => bail!("설정 형식 오류"),
+        }
+        Ok("다음 실행부터")
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Proposal {
+    pub id: String,
+    pub kind: String,
+    pub version: u64,
+    pub source: String,
+    pub text: String,
+    pub related: Option<String>,
+    pub cancelled: bool,
+    pub task: Option<String>,
+    pub decision: Option<Value>,
+}
+impl Proposal {
+    pub fn view(&self, owner: bool) -> Value {
+        let mut v = json!(self);
+        v["allowed"] = if self.task.is_none() && !self.cancelled && owner {
+            json!(["edit", "delete"])
+        } else {
+            json!([])
+        };
+        v
+    }
+}
+impl Lab {
+    pub fn configure(&mut self, args: &[&str], root: &Path, commit: &str) -> Result<Value> {
+        let i = args
+            .iter()
+            .position(|x| x.starts_with("--"))
+            .unwrap_or(args.len());
+        let (what, rest) = args.split_at(i);
+        let mut allowed = vec!["preview", "if-version"];
+        match what.first().copied() {
+            Some("instructions") => allowed.extend(["text", "clear"]),
+            Some("scope") => allowed.push("text"),
+            Some("limits") => allowed.extend(["researchers", "experiments"]),
+            Some("selection") => allowed.extend(ACTIONS),
+            _ => {}
+        }
+        let opts = options(rest, &allowed)?;
+        if let Some(v) = opts.get("if-version") {
+            ensure!(
+                v.parse::<u64>()? == self.settings.version,
+                "설정 판본 변경됨"
+            )
+        }
+        let mut next = self.settings.clone();
+        let effective = next.change(what, &opts, root, commit)?;
+        next.version += 1;
+        let preview = opts.contains_key("preview");
+        let result =
+            json!({"before":self.settings,"after":next,"preview":preview,"effective":effective});
+        if !preview {
+            self.settings = next;
+        }
+        Ok(result)
+    }
+    pub fn change_proposal(
+        &mut self,
+        op: &str,
+        id: &str,
+        rest: &[&str],
+        root: &Path,
+        commit: &str,
+    ) -> Result<Value> {
+        let allowed: &[&str] = match op {
+            "delete" => &["preview", "if-version"],
+            "edit" => &["preview", "if-version", "text", "source", "related"],
+            _ => &["text", "source", "related"],
+        };
+        let opts = options(rest, allowed)?;
+        let mut p = if op == "propose" {
+            ensure!(
+                matches!(id, "question" | "literature" | "hypothesis"),
+                "질문·가설·문헌만 제출 가능"
+            );
+            Proposal {
+                id: format!("P-{}", self.proposals.len() + 1),
+                kind: id.into(),
+                ..Default::default()
+            }
+        } else {
+            let p = self
+                .proposals
+                .get(id)
+                .context("접수 ID 필요 · 확정 기록은 set active 사용")?;
+            if let Some(t) = &p.task {
+                bail!("{t}에 전달되어 수정할 수 없습니다")
+            }
+            ensure!(!p.cancelled, "이미 취소됨");
+            if !opts.contains_key("preview") || opts.contains_key("if-version") {
+                ensure!(
+                    p.version
+                        == opts
+                            .get("if-version")
+                            .context("--if-version 필요")?
+                            .parse::<u64>()?,
+                    "접수 판본 변경됨"
+                );
+            }
+            p.clone()
+        };
+        if op == "delete" {
+            p.cancelled = true;
+        } else {
+            ensure!(
+                ["source", "text", "related"]
+                    .iter()
+                    .any(|x| opts.contains_key(x)),
+                "변경할 내용 필요"
+            );
+            if let Some(v) = opts.get("source") {
+                p.source = v.to_string()
+            }
+            if let Some(v) = opts.get("text") {
+                p.text = v.to_string()
+            }
+            if let Some(v) = opts.get("related") {
+                ensure!(
+                    store::load(root, commit)?.contains_key(*v),
+                    "연결할 기록 없음"
+                );
+                p.related = Some(v.to_string())
+            }
+            if p.kind == "literature" {
+                ensure!(
+                    p.source.starts_with("10.") && p.source.contains('/')
+                        || p.source.starts_with("https://")
+                        || p.source.starts_with("http://"),
+                    "문헌 URL 또는 DOI 필요"
+                )
+            } else {
+                ensure!(!p.text.is_empty(), "본문 필요")
+            }
+        }
+        p.version += 1;
+        if opts.contains_key("preview") {
+            return Ok(
+                json!({"before":self.proposals.get(id),"after":p,"effective":"전달 전 즉시"}),
+            );
+        }
+        let view = p.view(true);
+        self.proposals.insert(p.id.clone(), p);
+        Ok(view)
+    }
+    pub fn document(
+        &self,
+        id: &str,
+        records: &Records,
+        commit: &str,
+        lab: &str,
+        owner: bool,
+    ) -> Result<Value> {
+        let r = records.get(id).context("기록 없음")?;
+        let mut value = r.describe(id, commit, lab);
+        let settings = &self.settings;
+        value["active"] = json!(!settings.inactive.contains(id));
+        value["allowed"] = if owner && r.kind() != "Experiment" {
+            json!(["set active"])
+        } else {
+            json!([])
+        };
+        if r.kind() == "Hypothesis" {
+            value["priority"] = json!(settings.priority.get(id).copied().unwrap_or(0));
+            if owner {
+                value["allowed"] = json!(["set active", "set priority"]);
+            }
+        }
+        Ok(value)
+    }
+    pub fn list(
+        &self,
+        group: &str,
+        args: &[&str],
+        name: &str,
+        root: &Path,
+        commit: &str,
+        owner: bool,
+    ) -> Result<Value> {
+        let opts = options(args, &["related", "query", "cursor", "limit"])?;
+        let mut rows = vec![];
+        let mut bodies = BTreeMap::new();
+        match group {
+            "proposals" => rows.extend(
+                self.proposals
+                    .values()
+                    .filter(|p| !p.cancelled)
+                    .map(|p| p.view(owner)),
+            ),
+            "inbox" | "tasks" => {}
+            _ => {
+                let kind = match group {
+                    "questions" => "Question",
+                    "hypotheses" => "Hypothesis",
+                    "experiments" => "Experiment",
+                    "literature" => "Literature",
+                    _ => bail!("목록 종류 확인"),
+                };
+                let records = store::load(root, commit)?;
+                for (id, r) in &records {
+                    if r.kind() == kind {
+                        rows.push(self.document(id, &records, commit, name, owner)?);
+                        bodies.insert(id.clone(), r.text.to_lowercase());
+                    }
+                }
+            }
+        }
+        if let Some(&id) = opts.get("related") {
+            rows.retain(|x| {
+                x["related"] == id
+                    || x["related"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|k| k == id))
+            });
+        }
+        if let Some(q) = opts.get("query") {
+            let q = q.to_lowercase();
+            rows.retain(|x| {
+                [
+                    &x["id"],
+                    &x["title"],
+                    &x["description"],
+                    &x["text"],
+                    &x["source"],
+                ]
+                .iter()
+                .any(|v| v.as_str().is_some_and(|s| s.to_lowercase().contains(&q)))
+                    || bodies
+                        .get(x["id"].as_str().unwrap_or(""))
+                        .is_some_and(|b| b.contains(&q))
+            });
+        }
+        page(rows, &opts)
+    }
+}
+pub fn page(rows: Vec<Value>, opts: &Options) -> Result<Value> {
+    let start = opts.get("cursor").unwrap_or(&"0").parse::<usize>()?;
+    let limit = opts.get("limit").unwrap_or(&"100").parse::<usize>()?;
+    ensure!(limit > 0 && start <= rows.len(), "목록 위치 오류");
+    let end = start.saturating_add(limit).min(rows.len());
+    Ok(json!({"items":&rows[start..end],"next":(end<rows.len()).then_some(end),"total":rows.len()}))
+}
