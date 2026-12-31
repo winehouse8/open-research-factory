@@ -298,7 +298,10 @@ pub fn reference(s: &str) -> Result<(&str, u64, Option<&str>)> {
     let (name, result) = s.split_once('#').map_or((s, None), |(a, b)| (a, Some(b)));
     let (id, rev) = name.split_once('@').context("ID@판본 필요")?;
     let r = rev.parse::<u64>()?;
-    ensure!(r > 0 && IDENT.is_match(id), "유효하지 않은 판본");
+    ensure!(
+        r > 0 && rev == r.to_string() && IDENT.is_match(id),
+        "유효하지 않은 판본"
+    );
     Ok((id, r, result))
 }
 fn check_result(meta: &Value, result: Option<&str>) -> Result<()> {

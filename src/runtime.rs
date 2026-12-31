@@ -143,6 +143,13 @@ impl Runtime {
             lab.refresh_targets(&store::load(root, &store::head(root)?)?);
             let mut chosen = None;
             for (idx, t) in lab.tasks.iter().enumerate() {
+                if t.action == "verify"
+                    && lab.tasks[..idx]
+                        .iter()
+                        .any(|earlier| !earlier.done() && earlier.target == t.target)
+                {
+                    continue;
+                }
                 if t.stage != Stage::Assigned
                     || t.problem.is_some()
                     || self.sessions.iter().any(|s| s.name == name && s.idx == idx)
@@ -151,7 +158,10 @@ impl Runtime {
                 }
                 if t.role == REVIEWER {
                     if lab.usage(REVIEWER) > 0
-                        || lab.tasks.iter().any(|t| t.stage == Stage::Approved)
+                        || lab
+                            .tasks
+                            .iter()
+                            .any(|t| t.stage == Stage::Approved && !t.target_blocked())
                     {
                         continue;
                     }

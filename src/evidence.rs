@@ -61,7 +61,13 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
                 }
                 let rev = format!("{}@{}", id, old["x-rf-rev"]);
                 for c in old["x-rf-changes"].as_array().into_iter().flatten() {
-                    if let Some(s) = c["ref"].as_str() {
+                    if let Some(s) = c["ref"].as_str()
+                        && matches!(c["kind"].as_str(), Some("철회" | "무효" | "정정"))
+                        && let Ok((owner, n, _)) = reference(s)
+                        && owner == id
+                        && n < old["x-rf-rev"].as_u64().unwrap_or(0)
+                        && store::historical(root, sha, s).is_ok()
+                    {
                         withdrawn.entry(s.into()).or_insert(rev.clone());
                     }
                 }
@@ -81,6 +87,15 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
             let key = format!("{other}@{rev}");
             if let Some(changed) = withdrawn.get(&key).or_else(|| withdrawn.get(&link)) {
                 trace.changes.insert(changed.clone());
+            }
+            if link == key {
+                let prefix = format!("{key}#");
+                trace.changes.extend(
+                    withdrawn
+                        .range(prefix.clone()..)
+                        .take_while(|(k, _)| k.starts_with(&prefix))
+                        .map(|(_, v)| v.clone()),
+                );
             }
             if !versions.contains_key(&key) {
                 let Some(v) = store::historical(root, commit, &link)
@@ -151,22 +166,6 @@ impl Lab {
                             .is_some_and(|e| e["detail"]["source"] == source)
                         && t.related.contains(&id)
                 }) {
-                    continue;
-                }
-                if let Some(t) = self
-                    .tasks
-                    .iter_mut()
-                    .find(|t| !t.done() && t.target.as_ref() == Some(&id))
-                {
-                    for key in &related {
-                        if !t.related.contains(key) {
-                            t.related.push(key.clone())
-                        }
-                    }
-                    t.event(
-                        "recheck",
-                        json!({"source":source,"commit":head,"records":related}),
-                    );
                     continue;
                 }
                 let mut t = Task {

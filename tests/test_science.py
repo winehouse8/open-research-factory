@@ -292,3 +292,57 @@ else:
         self.assertLess(new['text'].index('답 1'),new['text'].index('답 2'))
         self.assertEqual(new['uses'][0]['ref'],'LIT-002@1#R1')
         self.assertEqual(self.cli('list','hypotheses')['total'],0)
+
+    @case("3.16b","ARC-HYP-002 ARC-HYP-003 ARC-EVID-003 SYS-LIT-003")
+    def test_invalid_records(self):
+        self.seed()
+        self.doc('LIT-001','x-rf-results: [R1]\n','표본 하나')
+        self.commit()
+        self.worker(STUDY+r"""
+p=Path('research/literature/LIT-001.md')
+p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('[R1]','[R1, R2]'))
+offer(draft(),fail=True)
+git('reset','--hard',task['base'])
+p=Path('research/hypotheses/H-001.md')
+p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('미판별','반증'))
+git('commit','-qam','근거 누락')
+call('agent','submit',git('rev-parse','HEAD'),'--text','판정 변경',fail=True)
+git('reset','--hard',task['base'])
+u,v='H-1-1','H-1-2'
+a,b=create_hyp(u),create_hyp(v)
+ids=['H-001',u,v]
+ranking(ids,ids)
+pair={'importance':u+' > '+v+' | 비교','novelty':u+' > '+v+' | 비교'}
+offer(draft(hypotheses={u:a,v:b},pairs={u:pair,v:pair}),fail=True)
+call('agent','report','--text','누락과 중복 거절 확인')
+""")
+        self.study()
+        t=self.run_agent('invalid','assigned')
+        self.assertIn('누락과 중복',str(t['history'][-1]))
+
+    @case("3.17b","ARC-PICK-055 ARC-MERGE-013")
+    def test_restricted_question_and_pair(self):
+        self.seed(1,2)
+        self.worker(STUDY+"""
+if author:
+    uid='H-1-1'
+    h=create_hyp(uid)
+    ranking(['H-001',uid],['H-001',uid])
+    pairs={k:'H-001 > '+uid+' | 비교' for k in ['importance','novelty']}
+    offer(draft(hypotheses={uid:h},pairs={uid:pairs}))
+else:
+    observe('검토중')
+    while call('show','H-001')['active']:time.sleep(.04)
+    approve('비교 대조','--rank-checked')
+""")
+        self.weights(0,0,100,0)
+        self.cli('set','mode','running')
+        self.pulse('assign')
+        old=self.git('rev-parse','main')
+        self.run_agent('write','assigned')
+        self.pulse('review')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.cli('set','active','H-001','false')
+        t=self.await_task(lambda t:t['role']=='researcher')
+        self.assertIn('비교',str(t['history'][-1]))
+        self.assertEqual(self.git('rev-parse','main'),old)

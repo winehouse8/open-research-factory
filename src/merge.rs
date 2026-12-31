@@ -93,6 +93,21 @@ impl Task {
             bail!("{reason}")
         }
         let denied = restricted(&docs, settings);
+        if self.action == "verify" {
+            for id in self.history[0]["detail"]["records"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|v| v.as_str())
+            {
+                ensure!(
+                    docs.provenance
+                        .get(id)
+                        .is_some_and(|tr| tr.changes.is_empty()),
+                    "재검토 필요 · {id}의 철회된 근거가 아직 판정에 쓰임"
+                );
+            }
+        }
         for id in paths.iter().filter_map(|path| store::code_owner(path)) {
             ensure!(
                 docs.contains_key(id) && !denied.contains_key(id),
@@ -119,6 +134,27 @@ impl Task {
                     );
                 }
             }
+            if r.kind() == "Hypothesis" {
+                for q in r.questions() {
+                    ensure!(
+                        !settings.inactive.contains(q)
+                            || old.get(id).is_some_and(|r| r.questions().any(|v| v == q)),
+                        "비활성 질문에 새 연결 · {q}"
+                    );
+                }
+                if !old.contains_key(id) {
+                    let study = crate::submission::latest(self).context("가설 보고 필요")?;
+                    for axis in ["importance", "novelty"] {
+                        crate::submission::pair(
+                            settings,
+                            &docs,
+                            id,
+                            axis,
+                            study["pairs"][id][axis].as_str().context("비교 누락")?,
+                        )?;
+                    }
+                }
+            }
             let n = r.meta["x-rf-rev"].as_u64().unwrap();
             if let Some(previous) = old.get(id) {
                 ensure!(
@@ -126,14 +162,7 @@ impl Task {
                     "{id} · x-rf-rev 증가 필요"
                 );
             } else {
-                let prefix = format!("-{}-", self.id.trim_start_matches("T-"));
-                ensure!(
-                    id.split_once('-')
-                        .and_then(|(_, tail)| tail.strip_prefix(&prefix[1..]))
-                        .and_then(|s| s.parse::<u64>().ok())
-                        .is_some_and(|x| x > 0),
-                    "{id} 과제 ID와 일련번호 필요"
-                );
+                ensure!(self.owns(id), "{id} 과제 ID와 일련번호 필요");
                 ensure!(n == 1, "{id} 새 기록 판본은 1");
             }
             for u in r.meta["x-rf-uses"].as_array().into_iter().flatten() {
@@ -196,6 +225,13 @@ impl Task {
                 self.stage = Stage::Review;
                 return Ok(());
             }
+            if let Some(id) = &self.target
+                && let Some(cause) =
+                    crate::selection::targets(&store::load(root, &current)?, settings).get(id)
+            {
+                self.problem = Some(format!("대상 제한 · {cause} 확인 후 재개"));
+                return Ok(());
+            }
             if let Err(e) = self.check(root, &approved, settings) {
                 self.candidate = None;
                 self.problem = Some(format!("통합 검사 실패 · {e}"));
@@ -250,7 +286,10 @@ impl Task {
 }
 impl Lab {
     pub fn integrate(&mut self, root: &Path) {
-        if let Some(t) = self.tasks.iter_mut().find(|t| t.stage == Stage::Approved)
+        if let Some(t) = self
+            .tasks
+            .iter_mut()
+            .find(|t| t.stage == Stage::Approved && !t.target_blocked())
             && let Err(e) = t.finish_merge(root, &self.settings)
         {
             let message = e.to_string();

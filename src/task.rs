@@ -332,6 +332,22 @@ impl Lab {
             && matches!(op.as_str(), "start" | "finish")
         {
             let tail: Vec<_> = rest.iter().map(String::as_str).collect();
+            if op == "start" {
+                let records = store::load(root, &store::head(root)?)?;
+                let task = &self.tasks[idx];
+                let blocked = selection::targets(&records, &self.settings);
+                ensure!(
+                    !task
+                        .target
+                        .as_ref()
+                        .is_some_and(|k| blocked.contains_key(k)),
+                    "대상 제한"
+                );
+                ensure!(
+                    !blocked.contains_key(id) && (records.contains_key(id) || task.owns(id)),
+                    "현재 과제의 실험 ID 필요"
+                );
+            }
             return self.experiment(idx, op, id, &tail);
         }
         if args.get(1).is_some_and(|a| a == "submit") {
@@ -562,6 +578,19 @@ impl Lab {
 }
 
 impl Task {
+    pub fn owns(&self, id: &str) -> bool {
+        id.split_once('-')
+            .and_then(|(_, tail)| tail.split_once('-'))
+            .is_some_and(|(task, n)| {
+                task == self.id.trim_start_matches("T-")
+                    && n.parse::<u64>().is_ok_and(|x| x > 0 && x.to_string() == n)
+            })
+    }
+    pub fn target_blocked(&self) -> bool {
+        self.problem
+            .as_deref()
+            .is_some_and(|v| v.starts_with("대상 제한"))
+    }
     pub fn registered(&self, oid: &str) -> bool {
         self.history
             .iter()

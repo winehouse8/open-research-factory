@@ -1,6 +1,7 @@
 //! 등록 전에 판본에서 확인할 수 있는 사실을 대조한다. 과학적 판단은 검토자에게 남긴다.
 use crate::{
     api::Lab,
+    control::Settings,
     control::options,
     store::{self, Records},
     task::Task,
@@ -26,11 +27,12 @@ fn same(a: &Value, b: &Value) -> bool {
         .iter()
         .all(|k| a[k] == b[k])
 }
-fn pair(lab: &Lab, docs: &Records, id: &str, axis: &str, s: &str) -> Result<()> {
+pub fn pair(settings: &Settings, docs: &Records, id: &str, axis: &str, s: &str) -> Result<()> {
+    let blocked = crate::selection::restricted(docs, settings);
     let rank = |h: &str| -> Result<usize> {
         let r = docs.get(h).context("비교할 가설 없음")?;
         ensure!(
-            r.kind() == "Hypothesis" && !lab.settings.inactive.contains(h),
+            r.kind() == "Hypothesis" && !blocked.contains_key(h),
             "비교 대상 제한"
         );
         Ok(if axis == "importance" {
@@ -41,7 +43,7 @@ fn pair(lab: &Lab, docs: &Records, id: &str, axis: &str, s: &str) -> Result<()> 
     };
     if !docs
         .iter()
-        .any(|(k, r)| r.kind() == "Hypothesis" && k != id && !lab.settings.inactive.contains(k))
+        .any(|(k, r)| r.kind() == "Hypothesis" && k != id && !blocked.contains_key(k))
     {
         ensure!(s == "비교 상대 없음", "비교 상대가 없는 사실 필요");
     } else {
@@ -120,6 +122,15 @@ pub fn inspect(
             store::path_for(k).is_ok_and(|path| path == p).then_some(k)
         })
         .collect();
+    for event in t.history.iter().filter(|e| e["event"] == "experiment") {
+        let experiment = event["detail"]["experiment"]
+            .as_str()
+            .context("실험 ID 없음")?;
+        ensure!(
+            changed.contains(&experiment),
+            "실험 기록 필요 · {experiment}"
+        );
+    }
     if changed.is_empty() {
         return Ok(());
     }
@@ -130,6 +141,9 @@ pub fn inspect(
         let old = before.get(id);
         if r.kind() == "Hypothesis" {
             if let Some(old) = old {
+                if old.meta["x-rf-evidence"] != r.meta["x-rf-evidence"] {
+                    require(&study, "evidence counter limit observation")?;
+                }
                 if old.meta["x-rf-hold"] != r.meta["x-rf-hold"] {
                     require(&study, "evidence counter hold_reason resume")?;
                     ensure!(
@@ -170,6 +184,12 @@ pub fn inspect(
                     "가설 원문에 {field} 필요"
                 )
             }
+            if let Some(map) = study["hypotheses"].as_object() {
+                ensure!(
+                    !map.iter().any(|(key, value)| key != id && same(value, h)),
+                    "한 제출본 내 동일 명제"
+                );
+            }
             for (i, other) in lab.tasks.iter().enumerate().filter(|(i, _)| *i != idx) {
                 if let Some(map) = latest(other).and_then(|s| s["hypotheses"].as_object()) {
                     for (other_id, o) in map {
@@ -189,13 +209,19 @@ pub fn inspect(
                 );
             }
             for axis in ["importance", "novelty"] {
-                pair(lab, &docs, id, axis, field(&study["pairs"][id], axis)?)?;
+                pair(
+                    &lab.settings,
+                    &docs,
+                    id,
+                    axis,
+                    field(&study["pairs"][id], axis)?,
+                )?;
             }
         } else if r.kind() == "Question" && old.is_none() {
             let q = &study["questions"][id];
             require(q, "problem scope decision gap")?;
             ensure!(q["independent"] == true, "기존 질문의 후속 과제로 연결");
-        } else if r.kind() == "Literature" && old.is_none() {
+        } else if r.kind() == "Literature" {
             literature(&r.meta, &study["literature"][id])?;
         }
     }

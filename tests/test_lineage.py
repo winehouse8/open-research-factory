@@ -188,7 +188,9 @@ if author:
         p=Path('research/questions/Q-001.md')
         p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('H-001@1','H-001@2')+'\n기존 답 보류')
     git('add','research')
-    submit(reason)
+    git('commit','-qm',reason)
+    d=dict(method='재분석',reason=reason,cost='기록 대조',evidence='남은 근거 확인',counter=reason,observation=evidence,limit='한 표본',next='추가 관측')
+    call('agent','submit',git('rev-parse','HEAD'),'--text',reason,'--study',json.dumps(d))
 else:
     uid=task['target']
     proof=call('show',uid,'--at',task['submitted'])
@@ -232,3 +234,64 @@ else:
         self.assertEqual(end['role'],'researcher')
         self.assertIn('철회',end['history'][-1]['detail']['reason'])
         self.assertEqual(self.git('rev-parse','main'),old)
+
+    @case("4.06b","ARC-EVID-013 ARC-EVID-014 ARC-CYCLE-038 ARC-MERGE-013")
+    def test_verify_waits_for_original(self):
+        self.seed()
+        self.source()
+        self.record('H-001',[('LIT-001@1#R1','전제')],state='미판별')
+        self.commit()
+        self.worker("""
+if author:
+    submit('색인만 바뀜')
+else:
+    call('agent','approve',*pair,'--checked','--text','제출본 확인')
+""")
+        self.study()
+        self.retract()
+        self.assertEqual(self.task('T-2')['action'],'verify')
+        self.assertEqual(self.task('T-2')['focus'],'H-001')
+        self.run_agent('update','assigned')
+        self.run_agent('review','done')
+        self.run_agent('verify','assigned','T-2')
+        old=self.git('rev-parse','main')
+        t=self.run_agent('cannot-approve','assigned','T-2')
+        self.assertEqual(t['role'],'researcher')
+        self.assertIn('재검토',str(t['history'][-1]))
+        self.start()
+        self.assertEqual(self.git('rev-parse','main'),old)
+        self.assertEqual(self.cli('status')['tasks'],2)
+        self.assertEqual(self.cli('show','H-001')['cycles'],1)
+
+    @case("4.11b","ARC-STORE-025 ARC-MERGE-013")
+    def test_inactive_focus_cannot_merge(self):
+        self.seed()
+        self.worker("""
+if author:submit()
+else:
+    observe('판정 중')
+    while call('show','H-001')['active']:time.sleep(.05)
+    call('agent','approve',*pair,'--checked','--text','확인')
+""")
+        self.study()
+        old=self.git('rev-parse','main')
+        self.run_agent('write','assigned')
+        self.pulse('review')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.cli('set','active','H-001','false')
+        self.await_task(lambda t:not t['run'] and t['problem'])
+        self.assertEqual(self.git('rev-parse','main'),old)
+        self.assertEqual(self.cli('show','H-001')['cycles'],0)
+        self.cli('set','active','H-001','true')
+        self.await_task(lambda t:t['stage']=='done')
+
+    @case("4.05c","ARC-EVID-007 SYS-EVID-010")
+    def test_whole_citation_retracted_part(self):
+        self.seed()
+        self.doc('EXP-001','x-rf-results: [R1, R2]\n')
+        self.record('H-001',[('EXP-001@1','전제')])
+        self.commit()
+        self.doc('EXP-001','x-rf-results: [R1, R2]\nx-rf-changes: [{ref: "EXP-001@1#R1", kind: 무효}]\n','입력 오류',2)
+        self.commit()
+        self.assertTrue(self.cli('show','H-001')['recheck'])
+        self.assertEqual(self.task()['action'],'verify')
