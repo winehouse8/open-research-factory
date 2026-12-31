@@ -1,0 +1,427 @@
+use crate::{
+    api::{Lab, RESEARCHER},
+    selection::{self, Plan},
+    store::{self, Records},
+};
+use anyhow::{Result, bail, ensure};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::{env, path::Path};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Stage {
+    #[default]
+    Assigned,
+    Running,
+    Register,
+    Review,
+    Revise,
+    Approved,
+    Done,
+}
+
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Task {
+    pub id: String,
+    pub action: String,
+    pub scope: String,
+    pub target: Option<String>,
+    pub focus: Option<String>,
+    pub choice: Plan,
+    pub sample: f64,
+    pub condition: String,
+    pub role: String,
+    pub stage: Stage,
+    pub history: Vec<Value>,
+    pub run: Option<u64>,
+    pub problem: Option<String>,
+    pub submitted: Option<String>,
+    pub staged: Option<String>,
+    pub base: String,
+    pub related: Vec<String>,
+}
+impl Task {
+    pub fn done(&self) -> bool {
+        self.stage == Stage::Done
+    }
+    pub fn event(&mut self, kind: &str, detail: Value) {
+        let n = self.history.len() + 1;
+        self.history
+            .push(json!({"seq":n,"event":kind,"role":self.role,"run":self.run,"detail":detail}));
+    }
+    pub fn view(&self, history: bool) -> Value {
+        let mut v = json!(self);
+        v["record_prefix"] = json!(self.id.trim_start_matches("T-"));
+        if !history {
+            v.as_object_mut().unwrap().remove("history");
+        }
+        v
+    }
+}
+pub fn fault(name: &str) -> bool {
+    cfg!(debug_assertions) && env::var("ORF_FAULT").as_deref() == Ok(name)
+}
+impl Lab {
+    pub fn plan(&self, records: &Records, commit: &str) -> Plan {
+        selection::plan(records, &self.settings, commit, &self.tasks)
+    }
+    pub fn reserve(&mut self, root: &Path) -> Result<Option<String>> {
+        if self.settings.mode != "running"
+            || self
+                .tasks
+                .iter()
+                .filter(|t| !t.done() && t.role == RESEARCHER && t.problem.is_none())
+                .count()
+                >= self.settings.researchers
+        {
+            return Ok(None);
+        }
+        let commit = store::head(root)?;
+        let plan = self.plan(&store::load(root, &commit)?, &commit);
+        if plan.choices.is_empty() {
+            self.notice = Some(
+                json!({"id":"R-0","text":"선택 가능한 연구가 없습니다. 가능한 대상과 양수 비율이 생기면 재개합니다.","reasons":plan.excluded}),
+            );
+            return Ok(None);
+        }
+        self.notice = None;
+        let mut sample = if cfg!(debug_assertions) {
+            env::var("ORF_SAMPLE")
+                .ok()
+                .map(|s| s.parse::<f64>())
+                .transpose()?
+        } else {
+            None
+        };
+        let sample = *sample.get_or_insert_with(rand::random);
+        ensure!((0.0..1.0).contains(&sample), "잘못된 추첨 입력");
+        let hit = plan.choose(sample).unwrap();
+        let focus = if matches!(hit.action.as_str(), "exploit" | "revisit") {
+            hit.target.clone()
+        } else {
+            None
+        };
+        let id = format!("T-{}", self.tasks.len() + 1);
+        let mut task = Task {
+            id: id.clone(),
+            action: hit.action.clone(),
+            scope: self.settings.scope.clone(),
+            target: hit.target.clone(),
+            focus,
+            condition: "검토를 통과한 연구 변경이 로컬 main에 반영됨".into(),
+            role: RESEARCHER.into(),
+            stage: Stage::Assigned,
+            related: hit.target.iter().cloned().collect(),
+            choice: plan,
+            sample,
+            history: vec![],
+            run: None,
+            problem: None,
+            submitted: None,
+            staged: None,
+            base: commit,
+        };
+        task.event(
+            "assigned",
+            json!({"action":task.action,"target":task.target,"commit":task.base}),
+        );
+        self.tasks.push(task);
+        if fault("before_reservation_commit") {
+            bail!("점유 트랜잭션 중단")
+        }
+        Ok(Some(id))
+    }
+}
+
+use crate::{
+    api::REVIEWER,
+    control::{Options, options},
+};
+use anyhow::Context;
+
+pub fn crash(point: &str) {
+    if fault(point) {
+        std::process::exit(86)
+    }
+}
+#[derive(Serialize, Deserialize)]
+pub struct Request {
+    pub id: String,
+    pub task: String,
+    pub text: String,
+    pub reason: String,
+    pub resume: String,
+    pub answer: Option<String>,
+    pub related: Vec<String>,
+}
+fn need<'a>(o: &Options<'a>, key: &str) -> Result<&'a str> {
+    o.get(key).copied().context("필수 항목 누락")
+}
+
+impl Task {
+    pub fn interrupt(&mut self) {
+        self.event(
+            "interrupted",
+            json!({"reason":"최종 보고 전 중단","resume":"같은 과제에서 재개"}),
+        );
+        self.stage = Stage::Assigned;
+        self.run = None;
+    }
+    pub fn handoff(&mut self, role: &str, why: &str) {
+        let old = std::mem::replace(&mut self.role, role.into());
+        self.event("handoff", json!({"from":old,"to":role,"reason":why}));
+        self.problem = None;
+        self.stage = Stage::Assigned;
+    }
+    pub fn latest_ref(&self) -> String {
+        format!("refs/orf/{}/latest", self.id)
+    }
+    pub fn ref_for(&self, oid: &str) -> String {
+        format!("refs/orf/{}/versions/{oid}", self.id)
+    }
+    pub fn resolve(&self, root: &Path) -> Option<String> {
+        store::git(root, &["rev-parse", "--verify", &self.latest_ref()])
+            .ok()
+            .map(|s| s.trim().to_owned())
+    }
+    // DB에 먼저 저장한 제출 의도와 Git의 최신 등록본을 대조한다.
+    pub fn register(&mut self, root: &Path, work: &Path) -> Result<()> {
+        let sha = self.staged.clone().context("제출 ID 없음")?;
+        let prev = self.resolve(root);
+        if prev.as_ref() != Some(&sha) {
+            ensure!(
+                prev == self.submitted,
+                "등록본 불일치 · 원래 과제의 최신 제출본 복원 필요"
+            );
+            store::git(
+                root,
+                &[
+                    "fetch",
+                    "--no-tags",
+                    "--no-write-fetch-head",
+                    work.to_str().context("작업 경로")?,
+                    &sha,
+                ],
+            )?;
+            ensure!(
+                store::git(root, &["cat-file", "-t", &sha])?.trim() == "commit",
+                "커밋만 등록 가능"
+            );
+            store::git(root, &["update-ref", &self.ref_for(&sha), &sha])?;
+            store::git(
+                root,
+                &[
+                    "update-ref",
+                    &self.latest_ref(),
+                    &sha,
+                    prev.as_deref().unwrap_or(""),
+                ],
+            )?;
+            crash("after_register");
+        }
+        ensure!(
+            self.resolve(root).as_ref() == Some(&sha),
+            "등록본 불일치 · 지정 커밋 확인 필요"
+        );
+        self.submitted = Some(sha.clone());
+        self.staged = None;
+        self.event("registered", json!({"commit":sha}));
+        self.stage = Stage::Review;
+        self.problem = None;
+        Ok(())
+    }
+}
+impl Lab {
+    pub fn usage(&self, role: &str) -> usize {
+        self.tasks
+            .iter()
+            .filter(|t| t.run.is_some() && t.role == role)
+            .count()
+    }
+    pub fn inbox(&self) -> Vec<Value> {
+        self.requests
+            .values()
+            .filter(|r| r.answer.is_none())
+            .map(|r| json!(r))
+            .chain(self.notice.iter().cloned())
+            .collect()
+    }
+    pub fn reply(&mut self, id: &str, tail: &[&str]) -> Result<Value> {
+        let o = options(tail, &["text", "decline"])?;
+        ensure!(o.len() == 1, "답변 또는 거절 한 가지 필요");
+        let r = self.requests.get_mut(id).context("요청 없음")?;
+        ensure!(r.answer.is_none(), "이미 응답함");
+        r.answer = Some(o.get("text").unwrap_or(&"거절").to_string());
+        let t = self
+            .tasks
+            .iter_mut()
+            .find(|t| t.id == r.task)
+            .context("과제 없음")?;
+        t.event("reply", json!(r));
+        if t.problem.as_deref() == Some("답변 대기 · 응답 후 재개")
+            && !self
+                .requests
+                .values()
+                .any(|v| v.task == t.id && v.answer.is_none())
+        {
+            t.problem = None;
+        }
+        Ok(json!(self.requests[id]))
+    }
+    pub fn agent(
+        &mut self,
+        idx: usize,
+        run: u64,
+        ctx: &Value,
+        args: &[String],
+        root: &Path,
+        lab: &str,
+    ) -> Result<Value> {
+        ensure!(
+            self.tasks[idx].run == Some(run) && self.tasks[idx].stage == Stage::Running,
+            "실행의 점유가 끝났습니다"
+        );
+        if args.first().is_some_and(|x| x == "list" || x == "show") {
+            return self.apply(lab, root, args, false);
+        }
+        let task = &mut self.tasks[idx];
+        let author = task.role == RESEARCHER;
+        let words: Vec<_> = args.iter().map(String::as_str).collect();
+        let mut finish = None;
+        match words.as_slice() {
+            ["agent", "context"] => return Ok(ctx.clone()),
+            [
+                "agent",
+                "record-id",
+                kind @ ("Q" | "H" | "LIT" | "EXP"),
+                number,
+            ] if author => {
+                let seq = number.parse::<u64>()?;
+                ensure!(seq > 0, "과제 내 1 이상의 일련번호 필요");
+                let id = format!("{kind}-{}-{seq}", task.id.trim_start_matches("T-"));
+                ensure!(
+                    !store::load(root, &store::head(root)?)?.contains_key(&id),
+                    "이미 사용 중인 ID"
+                );
+                return Ok(json!({"id":id}));
+            }
+            ["agent", "observe", rest @ ..] => {
+                let o = options(rest, &["source", "text"])?;
+                task.event(
+                    "observation",
+                    json!({"text":need(&o,"text")?,"source":need(&o,"source")?,"reviewed":false}),
+                );
+            }
+            ["agent", "request", rest @ ..] => {
+                let o = options(rest, &["text", "reason", "resume"])?;
+                let id = format!("R-{}", self.requests.len() + 1);
+                let r = Request {
+                    id: id.clone(),
+                    task: task.id.clone(),
+                    text: need(&o, "text")?.into(),
+                    reason: need(&o, "reason")?.into(),
+                    resume: need(&o, "resume")?.into(),
+                    answer: None,
+                    related: vec![task.id.clone()],
+                };
+                let data = json!(r);
+                task.event("request", data.clone());
+                self.requests.insert(id, r);
+                return Ok(data);
+            }
+            ["agent", "proposal", id, rest @ ..] if author => {
+                let o = options(rest, &["use", "reason"])?;
+                let p = self.proposals.get_mut(*id).context("단서 없음")?;
+                ensure!(
+                    p.task.as_deref() == Some(&task.id) && p.decision.is_none(),
+                    "이 과제의 미검토 단서 필요"
+                );
+                let use_it = need(&o, "use")?;
+                ensure!(matches!(use_it, "yes" | "no"), "yes 또는 no 필요");
+                let decision =
+                    json!({"use":use_it,"reason":need(&o,"reason")?,"task":task.id,"id":id});
+                task.event("proposal", decision.clone());
+                p.decision = Some(decision);
+            }
+            ["agent", "report", rest @ ..] => {
+                let o = options(rest, &["text"])?;
+                if self
+                    .requests
+                    .values()
+                    .any(|r| r.task == task.id && r.answer.is_none())
+                {
+                    task.problem = Some("답변 대기 · 응답 후 재개".into());
+                }
+                finish = Some((Stage::Assigned, json!({"text":need(&o,"text")?})));
+            }
+            ["agent", "submit", sha, rest @ ..] if author => {
+                let o = options(rest, &["text"])?;
+                ensure!(store::oid(sha), "전체 커밋 ID 필요");
+                task.staged = Some(sha.to_string());
+                finish = Some((
+                    Stage::Register,
+                    json!({"text":need(&o,"text")?,"commit":sha}),
+                ));
+            }
+            ["agent", op @ ("revise" | "approve"), base, sha, rest @ ..] if !author => {
+                let o = options(rest, &["text", "reason", "checked"])?;
+                ensure!(
+                    *base == task.base && Some(*sha) == task.submitted.as_deref(),
+                    "현재 판본 쌍 필요"
+                );
+                let approved = *op == "approve";
+                if approved {
+                    ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
+                } else {
+                    need(&o, "reason")?;
+                }
+                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
+                finish = Some((
+                    if approved {
+                        Stage::Approved
+                    } else {
+                        Stage::Revise
+                    },
+                    detail,
+                ));
+            }
+            _ => bail!("현재 역할에서 허용하지 않는 조작"),
+        }
+        if let Some((stage, detail)) = finish {
+            task.event("report", detail);
+            task.run = None;
+            task.stage = stage;
+        }
+        Ok(json!({"task":task.id,"stage":task.stage}))
+    }
+    pub fn reconcile(&mut self, root: &Path, workspace: &Path) -> bool {
+        let mut handed = false;
+        for task in &mut self.tasks {
+            if task.stage == Stage::Register
+                && let Err(e) = task.register(root, &workspace.join(&task.id))
+            {
+                task.problem = Some(format!("{e} · 제출본 또는 작업 사본 확인 후 재개"));
+                continue;
+            }
+            if self.settings.mode != "running" {
+                continue;
+            }
+            match task.stage {
+                Stage::Review if task.resolve(root) == task.submitted => {
+                    task.handoff(REVIEWER, "제출본 등록 확인");
+                    handed = true;
+                }
+                Stage::Review => {
+                    task.problem = Some("지정 커밋과 등록본 불일치 · 복원 필요".into())
+                }
+                Stage::Revise => {
+                    task.handoff(RESEARCHER, "검토 보완 요청");
+                    handed = true;
+                }
+                _ => {}
+            }
+        }
+        handed
+    }
+}

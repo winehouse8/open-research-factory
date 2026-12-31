@@ -115,3 +115,44 @@ class Lab(unittest.TestCase):
             text = re.sub('x-rf-'+key+': .*','x-rf-'+key+': '+json.dumps(ids),text)
         path.write_text(text)
         return self.commit()
+
+    def weights(self, a,b,c,d, fail=False):
+        return self.cli('set','selection','--exploit',a,'--discover-question',b,
+                        '--discover-hypothesis',c,'--revisit',d,fail=fail)
+
+    def pulse(self, signal, **kw):
+        return self.cli('pulse',signal,token=ENGINE,**kw)
+
+    def probabilities(self):
+        return {(x['action'],x['target']):x['probability']
+                for x in self.cli('show','selection')['choices']}
+
+    def worker(self, code, **overrides):
+        script=self.base/'actor'
+        script.write_text('#!/usr/bin/python3 -IB\n'+(ROOT/'tests/actor.py').read_text()+'\n'+code+'\n')
+        script.chmod(0o700)
+        self.start(ORF_WORKER=str(script),**overrides)
+
+    def task(self,uid='T-1'):
+        return self.cli('show',uid,'--history')
+
+    def await_task(self, condition, uid='T-1', timeout=8):
+        import time
+        deadline=time.monotonic()+timeout
+        while time.monotonic()<deadline:
+            t=self.task(uid)
+            if condition(t):
+                return t
+            time.sleep(.045)
+        self.fail(str(t['history'])[-500:]+' '+str(t.get('problem'))+' '+(self.base/'server.log').read_text()[-480:])
+
+    def study(self):
+        self.weights(100,0,0,0)
+        self.cli('set','mode','running')
+        self.assertEqual(self.pulse('first')['task'],'T-1')
+
+    def run_agent(self,signal,until,task='T-1'):
+        self.assertEqual(self.pulse(signal)['task'],task)
+        result=self.await_task(lambda t:t['stage']==until and t['run'] is None,task)
+        self.assertNotEqual(result['history'][-1]['event'],'interrupted',(self.base/'server.log').read_text()[-480:])
+        return result

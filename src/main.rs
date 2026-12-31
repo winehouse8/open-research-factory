@@ -1,6 +1,9 @@
 mod api;
 mod control;
+mod runtime;
+mod selection;
 mod store;
+mod task;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
@@ -94,9 +97,20 @@ fn serve(args: &[String]) -> Result<()> {
     let mut server_state = api::ServerState::open(&state, &args[2..])?;
     let server = Server::http("127.0.0.1:0").map_err(|_| anyhow::anyhow!("로컬 포트 열기 실패"))?;
     let addr = server.server_addr().to_string();
+    server_state.runtime.url = format!("http://{addr}");
+    server_state.maintain(false)?;
     println!("http://{addr}");
     io::stdout().flush()?;
-    for mut req in server.incoming_requests() {
+    let mut auto = std::time::Instant::now();
+    loop {
+        let tick = auto.elapsed().as_millis() >= 250;
+        if tick {
+            auto = std::time::Instant::now();
+        }
+        server_state.maintain(tick)?;
+        let Some(mut req) = server.recv_timeout(std::time::Duration::from_millis(80))? else {
+            continue;
+        };
         let (mime, body) = if req.method() == &Method::Get && req.url() == "/" {
             ("text/html", WEB.to_owned())
         } else {
@@ -113,7 +127,6 @@ fn serve(args: &[String]) -> Result<()> {
                 .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
         );
     }
-    Ok(())
 }
 fn handle(req: &mut Request, state: &mut api::ServerState, addr: &str) -> Result<Value> {
     if req.method() != &Method::Post || req.url() != "/api" {

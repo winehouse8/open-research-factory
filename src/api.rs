@@ -29,10 +29,16 @@ use crate::control::{Proposal, Settings};
 #[serde(default)]
 pub struct Lab {
     pub settings: Settings,
+    pub runs: u64,
+    pub requests: BTreeMap<String, crate::task::Request>,
+    pub tasks: Vec<crate::task::Task>,
+    pub receipts: BTreeMap<String, Value>,
+    pub notice: Option<Value>,
     pub proposals: BTreeMap<String, Proposal>,
 }
 
 pub struct ServerState {
+    pub runtime: crate::runtime::Runtime,
     db: Connection,
     labs: BTreeMap<String, PathBuf>,
     operator: String,
@@ -78,18 +84,20 @@ impl ServerState {
             );
         }
         Ok(Self {
+            runtime: crate::runtime::Runtime::new(state)?,
             db,
             labs,
             operator,
             _lock: lock,
         })
     }
+
     pub fn execute(&mut self, token: &str, input: Command) -> Result<Value> {
         let owner = token == self.operator;
-        ensure!(
-            owner || (!token.is_empty() && env::var("ORF_READER").as_deref() == Ok(token)),
-            "인증 실패"
-        );
+        let driver = cfg!(debug_assertions)
+            && !token.is_empty()
+            && env::var("ORF_DRIVER").as_deref() == Ok(token);
+        let reader = !token.is_empty() && env::var("ORF_READER").as_deref() == Ok(token);
         let name = input
             .lab
             .or_else(|| (self.labs.len() == 1).then(|| self.labs.keys().next().unwrap().clone()))
@@ -98,21 +106,74 @@ impl ServerState {
         let tx = self
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let raw = tx.query_row("SELECT data FROM lab WHERE name=?", [&name], |r| {
-            r.get::<_, String>(0)
-        })?;
-        let mut lab: Lab = serde_json::from_str(&raw)?;
-        let result = lab.apply(&name, root, &input.args, owner)?;
-        let new = serde_json::to_string(&lab)?;
-        if new != raw {
-            tx.execute("UPDATE lab SET data=? WHERE name=?", [&new, &name])?;
+        let mut lab = read(&tx, &name)?;
+        let result = if driver {
+            self.runtime.pulse(&name, &mut lab, root, &input.args)?
+        } else if owner || reader {
+            lab.apply(&name, root, &input.args, owner)?
+        } else {
+            self.runtime
+                .access(&name, token, &mut lab, root, &input.args)?
+        };
+        if !matches!(
+            input.args.first().map(String::as_str),
+            Some("status" | "show" | "list")
+        ) {
+            save(&tx, &name, &lab)?;
         }
         tx.commit()?;
         Ok(result)
     }
+    pub fn maintain(&mut self, auto: bool) -> Result<()> {
+        for (name, root) in &self.labs {
+            let tx = self
+                .db
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            let mut lab = read(&tx, name)?;
+            self.runtime.reap(name, &mut lab)?;
+            let hand = lab.reconcile(root, &self.runtime.workspace(name));
+            if hand {
+                crate::task::crash("before_handoff");
+            }
+            if auto
+                && self.runtime.automatic()
+                && let Err(e) = self.runtime.schedule(name, &mut lab, root)
+            {
+                eprintln!("실행 대기 · {e}");
+                // 생성 중인 실행이나 단서 이전이 부분 저장되지 않도록 한다.
+                continue;
+            }
+            save(&tx, name, &lab)?;
+            tx.commit()?;
+            if hand {
+                crate::task::crash("after_handoff");
+            }
+        }
+        Ok(())
+    }
+}
+fn read(db: &Connection, name: &str) -> Result<Lab> {
+    let raw = db.query_row("SELECT data FROM lab WHERE name=?", [name], |r| {
+        r.get::<_, String>(0)
+    })?;
+    Ok(serde_json::from_str(&raw)?)
+}
+fn save(db: &Connection, name: &str, lab: &Lab) -> Result<()> {
+    let raw = serde_json::to_string(lab)?;
+    db.execute(
+        "UPDATE lab SET data=?1 WHERE name=?2 AND data<>?1",
+        [&raw, name],
+    )?;
+    Ok(())
 }
 impl Lab {
-    fn apply(&mut self, name: &str, root: &Path, args: &[String], owner: bool) -> Result<Value> {
+    pub fn apply(
+        &mut self,
+        name: &str,
+        root: &Path,
+        args: &[String],
+        owner: bool,
+    ) -> Result<Value> {
         let mut commit = head(root)?;
         let args = if args.len() >= 2 && args[args.len() - 2] == "--at" {
             let id = args.last().unwrap();
@@ -140,13 +201,33 @@ impl Lab {
             words.first().is_some_and(|s| allowed.contains(s)),
             "허용되지 않은 명령"
         );
-        let usage = json!({"researchers":0,"experiments":0,"reviewers":0});
+        let usage = json!({"researchers":self.usage(RESEARCHER),"experiments":0,"reviewers":self.usage(REVIEWER)});
         match words.as_slice() {
             ["status"] => Ok(
-                json!({"lab":name,"mode":self.settings.mode,"tasks":0,"runs":0,"commit":commit,"root":root,
- "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":0,"waiting":0,"inbox":[],
+                json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
+ "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(),
  "problem":store::load(root,&commit).err().map(|e|e.to_string())}),
             ),
+            ["show", "selection"] => Ok(json!(self.plan(&store::load(root, &commit)?, &commit))),
+            ["show", id, tail @ ..] if id.starts_with("T-") => {
+                let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
+                let task = self
+                    .tasks
+                    .iter()
+                    .find(|t| t.id == *id)
+                    .context("과제 없음")?;
+                let mut v = task.view(false);
+                if opts.contains_key("history") {
+                    let page = crate::control::page(task.history.clone(), &opts)?;
+                    v["history"] = page["items"].clone();
+                    v["next"] = page["next"].clone();
+                }
+                Ok(v)
+            }
+            ["show", id] if id.starts_with("R-") => {
+                Ok(json!(self.requests.get(*id).context("요청 없음")?))
+            }
+            ["reply", id, tail @ ..] => self.reply(id, tail),
             ["show", "settings"] => {
                 let mut data = json!(self.settings);
                 data["usage"] = usage;

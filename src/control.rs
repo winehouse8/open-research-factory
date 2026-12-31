@@ -212,8 +212,14 @@ impl Lab {
         let effective = next.change(what, &opts, root, commit)?;
         next.version += 1;
         let preview = opts.contains_key("preview");
-        let result =
+        let mut result =
             json!({"before":self.settings,"after":next,"preview":preview,"effective":effective});
+        if let ["priority", id, _] = what {
+            let records = store::load(root, commit)?;
+            let before = self.plan(&records, commit).exploit(id);
+            let after = crate::selection::plan(&records, &next, commit, &self.tasks).exploit(id);
+            result["exploit_probability_percent"] = json!({"before":before,"after":after});
+        }
         if !preview {
             self.settings = next;
         }
@@ -318,6 +324,7 @@ impl Lab {
         let r = records.get(id).context("기록 없음")?;
         let mut value = r.describe(id, commit, lab);
         let settings = &self.settings;
+        value["restricted_by"] = json!(crate::selection::restricted(records, settings).get(id));
         value["active"] = json!(!settings.inactive.contains(id));
         value["allowed"] = if owner && r.kind() != "Experiment" {
             json!(["set active"])
@@ -325,6 +332,12 @@ impl Lab {
             json!([])
         };
         if r.kind() == "Hypothesis" {
+            value["cycles"] = json!(
+                self.tasks
+                    .iter()
+                    .filter(|t| t.done() && t.focus.as_deref() == Some(id))
+                    .count()
+            );
             value["priority"] = json!(settings.priority.get(id).copied().unwrap_or(0));
             if owner {
                 value["allowed"] = json!(["set active", "set priority"]);
@@ -351,7 +364,11 @@ impl Lab {
                     .filter(|p| !p.cancelled)
                     .map(|p| p.view(owner)),
             ),
-            "inbox" | "tasks" => {}
+            "inbox" => {
+                rows.extend(self.requests.values().map(|r| json!(r)));
+                rows.extend(self.notice.iter().cloned());
+            }
+            "tasks" => rows.extend(self.tasks.iter().map(|t| t.view(false))),
             _ => {
                 let kind = match group {
                     "questions" => "Question",
