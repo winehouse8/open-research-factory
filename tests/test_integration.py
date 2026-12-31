@@ -224,6 +224,13 @@ if author:
     p.write_text(p.read_text()+'표본 단위 정정\n')
     assert 'x-rf-rev' in offer(draft(),fail=True)
     p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2'))
+    table=d/'results.csv'
+    valid=table.read_bytes()
+    for data in (b'x,y\n1,\x00\n',b'x,y\n1,\xff\n'):
+        table.write_bytes(data)
+        error=offer(draft(),fail=True)
+        assert str(table) in error and 'UTF-8 CSV' in error, error
+    table.write_bytes(valid)
     offer(draft())
 else:
     assert '표본 단위 정정' in ctx['diff'] and '+1,999' in ctx['diff']

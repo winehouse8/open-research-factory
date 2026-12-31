@@ -214,12 +214,16 @@ call('agent','report','--text','중단과 무관한 연구 진행')
         self.assertEqual(self.task()['stage'],'assigned')
         self.assertEqual(self.cli('status')['runs'],3)
 
-    @case("5.05b", "ARC-RUN-007 ARC-RUN-008 ARC-RUN-009 ARC-MERGE-005")
+    @case("5.05b", "ARC-RUN-007 ARC-RUN-008 ARC-RUN-009 ARC-MERGE-013")
     def test_pause_during_review_blocks_automatic_return(self):
         self.seed()
-        self.worker("""
+        self.doc('LIT-001','x-rf-results: [R1]\n')
+        self.commit()
+        self.worker(r"""
 if author:
-    submit('잘못된 범위','intent.md')
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]'))
+    submit('[근거](../literature/LIT-001.md)',str(p))
 else:
     observe('검토 중')
     while call('status')['mode']=='running':
@@ -231,6 +235,7 @@ else:
         self.run_agent('submit','assigned')
         self.pulse('review')
         self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.cli('set','active','LIT-001','false')
         self.cli('set','mode','paused')
         paused=self.await_task(lambda t:t['run'] is None)
         self.assertEqual(paused['role'],'research-reviewer')
@@ -242,6 +247,6 @@ else:
         self.cli('set','mode','running')
         back=self.await_task(lambda t:t['role']=='researcher')
         self.assertEqual([e['event'] for e in back['history']].count('handoff'),2)
-        self.assertIn('범위',back['history'][-1]['detail']['reason'])
+        self.assertIn('제한',back['history'][-1]['detail']['reason'])
         self.assertEqual(self.git('rev-parse','main'),base)
         self.assertEqual(self.cli('status')['runs'],2)

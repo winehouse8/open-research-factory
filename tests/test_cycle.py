@@ -218,10 +218,6 @@ if author:
         assert str(p) in offer(draft(),fail=True)
         git('rm',str(p))
     d=Path('research/experiments/EXP-001')
-    csv=d/'results.csv'
-    csv.write_bytes(b'a,b\x00')
-    assert str(csv) in offer(draft(),fail=True)
-    git('rm',str(csv))
     (d/'code').mkdir()
     submit('# 표본 수 집계',str(d/'code/train.py'))
 else:
