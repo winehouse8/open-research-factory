@@ -1,0 +1,135 @@
+mod api;
+mod store;
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    path::PathBuf,
+};
+use tiny_http::{Header, Method, Request, Response, Server};
+
+const WEB: &str = include_str!("../web/index.html");
+const MANUAL: &str = include_str!("../content/personal-ai.md");
+
+fn main() {
+    let mut args: Vec<_> = env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("serve") {
+        if let Err(e) = serve(&args[1..]) {
+            eprintln!("서버 시작 실패 · {e}");
+            std::process::exit(1)
+        }
+        return;
+    }
+    let machine = args.last().is_some_and(|x| x == "--json");
+    if machine {
+        args.pop();
+    }
+    let result = client(args).unwrap_or_else(error);
+    if machine {
+        println!("{result}")
+    } else if let Some(s) = result["data"].as_str() {
+        println!("{s}")
+    } else {
+        println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    }
+    if result["ok"] != true {
+        std::process::exit(1)
+    }
+}
+fn error(err: anyhow::Error) -> Value {
+    json!({"ok":false,"error":err.to_string()})
+}
+fn client(mut args: Vec<String>) -> Result<Value> {
+    if args.is_empty() || args.iter().any(|s| s == "--help") {
+        return Ok(
+            json!({"ok":true,"data":format!("orf serve --state DIR demo=/절대/경로\norf [--lab 이름] status [--json]\n{MANUAL}")}),
+        );
+    }
+    let mut lab = env::var("ORF_LAB").ok();
+    if args.first().is_some_and(|x| x == "--lab") {
+        ensure!(args.len() >= 3, "연구실과 명령 필요");
+        lab = Some(args.remove(1));
+        args.remove(0);
+    }
+    if let Some(i) = args.iter().position(|x| x == "--file") {
+        let file = args.get(i + 1).context("파일 경로 필요")?;
+        let mut buf = String::new();
+        if file == "-" {
+            io::stdin().read_to_string(&mut buf)?;
+        } else {
+            buf = fs::read_to_string(file)?;
+        }
+        args[i] = "--text".into();
+        args[i + 1] = buf;
+    }
+    let url = env::var("ORF_URL").context("ORF_URL 필요")?;
+    let port = url
+        .strip_prefix("http://127.0.0.1:")
+        .context("로컬 서버만 사용")?
+        .parse::<u16>()?;
+    let token = env::var("ORF_TOKEN").context("ORF_TOKEN 필요")?;
+    let config = ureq::Agent::config_builder()
+        .proxy(None)
+        .max_redirects(0)
+        .timeout_global(Some(std::time::Duration::from_secs(60)))
+        .build();
+    let agent: ureq::Agent = config.into();
+    let data = agent
+        .post(format!("http://127.0.0.1:{port}/api"))
+        .header("Authorization", format!("Bearer {token}"))
+        .send_json(json!({"lab":lab,"args":args}))
+        .map_err(|_| anyhow::anyhow!("로컬 API 연결 실패"))?
+        .body_mut()
+        .read_json()?;
+    Ok(data)
+}
+fn serve(args: &[String]) -> Result<()> {
+    ensure!(
+        args.len() >= 3 && args[0] == "--state",
+        "orf serve --state DIR name=/path"
+    );
+    let state = PathBuf::from(&args[1]);
+    let mut server_state = api::ServerState::open(&state, &args[2..])?;
+    let server = Server::http("127.0.0.1:0").map_err(|_| anyhow::anyhow!("로컬 포트 열기 실패"))?;
+    let addr = server.server_addr().to_string();
+    println!("http://{addr}");
+    io::stdout().flush()?;
+    for mut req in server.incoming_requests() {
+        let (mime, body) = if req.method() == &Method::Get && req.url() == "/" {
+            ("text/html", WEB.to_owned())
+        } else {
+            let data = handle(&mut req, &mut server_state, &addr)
+                .map(|v| json!({"ok":true,"data":v}))
+                .unwrap_or_else(error);
+            ("application/json", data.to_string())
+        };
+        let _ = req.respond(
+            Response::from_string(body)
+                .with_header(
+                    Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap(),
+                )
+                .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
+        );
+    }
+    Ok(())
+}
+fn handle(req: &mut Request, state: &mut api::ServerState, addr: &str) -> Result<Value> {
+    if req.method() != &Method::Post || req.url() != "/api" {
+        bail!("지원하지 않는 API")
+    }
+    let header = |name: &'static str| {
+        req.headers()
+            .iter()
+            .find(|h| h.field.equiv(name))
+            .map(|h| h.value.as_str())
+    };
+    ensure!(header("Host") == Some(addr), "로컬 호스트 필요");
+    let token = header("Authorization")
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .context("인증 필요")?
+        .to_owned();
+    let input: api::Command =
+        serde_json::from_reader(req.as_reader().take(1048576)).context("요청 형식 오류")?;
+    state.execute(&token, input)
+}

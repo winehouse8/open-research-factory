@@ -1,0 +1,433 @@
+use anyhow::{Context, Result, ensure};
+use std::{path::Path, process::Command};
+
+pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
+    let out = Command::new("git")
+        .current_dir(dir)
+        .args([
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "commit.gpgSign=false",
+        ])
+        .args(args)
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .output()
+        .context("Git 실행 실패")?;
+    ensure!(out.status.success(), "Git {} 실패", args[0]);
+    Ok(String::from_utf8(out.stdout)?)
+}
+pub fn head(dir: &Path) -> Result<String> {
+    Ok(
+        git(dir, &["rev-parse", "--verify", "refs/heads/main^{commit}"])?
+            .trim()
+            .to_owned(),
+    )
+}
+
+use anyhow::bail;
+use regex::Regex;
+use serde_json::{Value, json};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::{BufRead, BufReader, Read, Write},
+    process::Stdio,
+    sync::LazyLock,
+};
+
+pub const REQUIRED: [&str; 8] = [
+    "intent.md",
+    "index.md",
+    "research/index.md",
+    "research/ranking.md",
+    "research/questions/index.md",
+    "research/hypotheses/index.md",
+    "research/literature/index.md",
+    "research/experiments/index.md",
+];
+
+pub fn oid(s: &str) -> bool {
+    matches!(s.len(), 40 | 64) && s.bytes().all(|c| c.is_ascii_hexdigit())
+}
+pub fn at(dir: &Path, rev: &str, path: &str) -> Result<String> {
+    ensure!(oid(rev), "잘못된 판본");
+    git(dir, &["show", &format!("{rev}:{path}")]).with_context(|| format!("{path} 판본 없음"))
+}
+pub fn header(text: &str) -> Result<(Value, &str)> {
+    let (meta, body) = text
+        .strip_prefix("---\n")
+        .and_then(|s| s.split_once("\n---\n"))
+        .context("YAML 머리말 필요")?;
+    let v: Value = serde_yaml_ng::from_str(meta).context("YAML 형식 오류")?;
+    for key in ["title", "description"] {
+        string(&v, key)?;
+    }
+    ensure!(!body.trim().is_empty(), "본문이 비었습니다");
+    Ok((v, body))
+}
+fn string<'a>(v: &'a Value, key: &str) -> Result<&'a str> {
+    v[key]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .with_context(|| format!("{key} 문자열 필요"))
+}
+fn strings(v: &Value, k: &str) -> Result<Vec<String>> {
+    let list = v[k].as_array().with_context(|| format!("{k} 목록 필요"))?;
+    let mut unique = BTreeSet::new();
+    let mut result = vec![];
+    for entry in list {
+        let id = entry.as_str().context("문자열 ID 필요")?;
+        ensure!(
+            !id.trim().is_empty() && unique.insert(id),
+            "{k} 중복 또는 빈 ID"
+        );
+        result.push(id.to_owned());
+    }
+    Ok(result)
+}
+pub fn intent(root: &Path, rev: &str) -> Result<String> {
+    let text = at(root, rev, "intent.md")?;
+    let (h, _) = header(&text).context("intent.md 원문과 목적 필요")?;
+    ensure!(h["type"] == "Intent", "intent.md type 오류");
+    Ok(text)
+}
+
+fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
+    ensure!(oid(rev), "잘못된 판본");
+    let tree = git(
+        root,
+        &[
+            "ls-tree",
+            "-rz",
+            rev,
+            "--",
+            "intent.md",
+            "index.md",
+            "research",
+        ],
+    )?;
+    let mut result = BTreeMap::new();
+    let mut child = Command::new("git")
+        .args(["cat-file", "--batch"])
+        .current_dir(root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let mut input = child.stdin.take().unwrap();
+    let mut output = BufReader::new(child.stdout.take().unwrap());
+    let read = (|| -> Result<()> {
+        for row in tree.split_terminator('\0') {
+            let (info, path) = row.split_once('\t').context("Git 트리 형식")?;
+            ensure!(
+                info.starts_with("100644 blob ") || info.starts_with("100755 blob "),
+                "{path} 일반 파일 필요"
+            );
+            if !path.ends_with(".md") || path.contains("/code/") {
+                continue;
+            }
+            writeln!(input, "{}", info.split_whitespace().last().unwrap())?;
+            let mut details = String::new();
+            output.read_line(&mut details)?;
+            let n = details
+                .split_whitespace()
+                .last()
+                .context("Git 크기")?
+                .parse::<usize>()?;
+            ensure!(n <= 8 * 1024 * 1024, "{path} 문서 크기 초과");
+            let mut buf = vec![0; n + 1];
+            output.read_exact(&mut buf)?;
+            buf.pop();
+            result.insert(
+                path.to_string(),
+                String::from_utf8(buf)?.replace("\r\n", "\n"),
+            );
+        }
+        Ok(())
+    })();
+    drop(input);
+    drop(output);
+    let status = child.wait()?;
+    read?;
+    ensure!(status.success(), "Git 원문 확인 실패");
+    Ok(result)
+}
+
+#[derive(Debug)]
+pub struct Record {
+    pub path: String,
+    pub meta: Value,
+    pub text: String,
+    pub related: BTreeSet<String>,
+    pub uses: BTreeSet<String>,
+    pub importance: usize,
+    pub novelty: usize,
+}
+impl Record {
+    pub fn kind(&self) -> &str {
+        self.meta["type"].as_str().unwrap()
+    }
+    pub fn questions(&self) -> impl Iterator<Item = &str> {
+        self.meta["x-rf-questions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+    }
+    pub fn describe(&self, id: &str, commit: &str, lab: &str) -> Value {
+        json!({"id":id,"type":self.kind(),"path":self.path,"title":self.meta["title"],"description":self.meta["description"],
+   "version":self.meta["x-rf-rev"],"importance":self.importance,"novelty":self.novelty,
+   "evidence":self.meta["x-rf-evidence"],"hold":self.meta["x-rf-hold"],"related":self.related,
+   "commit":commit,"url":format!("/?lab={lab}&id={id}&at={commit}")})
+    }
+}
+pub type Records = BTreeMap<String, Record>;
+static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\]\(([^)\n]+)\)").unwrap());
+static IDENT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:Q|H|EXP|LIT)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$").unwrap());
+fn resolve(from: &str, target: &str) -> Option<String> {
+    let target = target.split('#').next()?.split('?').next()?;
+    if !target.ends_with(".md") || target.contains("://") {
+        return None;
+    }
+    let mut path: Vec<_> = from.split('/').collect();
+    path.pop();
+    for part in target.split('/') {
+        match part {
+            "." => {}
+            ".." => {
+                path.pop()?;
+            }
+            _ => path.push(part),
+        }
+    }
+    Some(path.join("/"))
+}
+pub fn path_for(id: &str) -> Result<String> {
+    ensure!(IDENT.is_match(id), "잘못된 x-rf-id");
+    Ok(match id.split_once('-').unwrap().0 {
+        "H" => format!("research/hypotheses/{id}.md"),
+        "Q" => format!("research/questions/{id}.md"),
+        "LIT" => format!("research/literature/{id}.md"),
+        _ => format!("research/experiments/{id}/experiment.md"),
+    })
+}
+fn parse_record(path: &str, text: &str) -> Result<(String, Record)> {
+    let (meta, _) = header(text)?;
+    let id = string(&meta, "x-rf-id")?.to_owned();
+    ensure!(path_for(&id)? == path, "x-rf-id와 경로 불일치");
+    ensure!(
+        meta["x-rf-rev"].as_u64().is_some_and(|r| r > 0),
+        "x-rf-rev 양의 정수 필요"
+    );
+    let mut related = BTreeSet::new();
+    let kind = match id.split_once('-').unwrap().0 {
+        "Q" => "Question",
+        "H" => {
+            let q = strings(&meta, "x-rf-questions")?;
+            ensure!(!q.is_empty(), "x-rf-questions 필요");
+            related.extend(q);
+            ensure!(
+                matches!(
+                    string(&meta, "x-rf-evidence")?,
+                    "미판별" | "조건부 지지" | "근거 상충" | "반증"
+                ),
+                "x-rf-evidence 오류"
+            );
+            ensure!(meta["x-rf-hold"].is_boolean(), "x-rf-hold 참거짓 필요");
+            "Hypothesis"
+        }
+        "LIT" => {
+            strings(&meta, "x-rf-results")?;
+            "Literature"
+        }
+        _ => {
+            if meta.get("x-rf-results").is_some() {
+                strings(&meta, "x-rf-results")?;
+            }
+            "Experiment"
+        }
+    };
+    ensure!(meta["type"] == kind, "type과 ID 불일치");
+    Ok((
+        id,
+        Record {
+            path: path.to_owned(),
+            meta,
+            text: text.to_string(),
+            related,
+            uses: BTreeSet::new(),
+            importance: 0,
+            novelty: 0,
+        },
+    ))
+}
+pub fn reference(s: &str) -> Result<(&str, u64, Option<&str>)> {
+    let (name, result) = s.split_once('#').map_or((s, None), |(a, b)| (a, Some(b)));
+    let (id, rev) = name.split_once('@').context("ID@판본 필요")?;
+    let r = rev.parse::<u64>()?;
+    ensure!(r > 0 && IDENT.is_match(id), "유효하지 않은 판본");
+    Ok((id, r, result))
+}
+fn check_result(meta: &Value, result: Option<&str>) -> Result<()> {
+    if let Some(key) = result {
+        ensure!(
+            strings(meta, "x-rf-results")?.iter().any(|r| r == key),
+            "결과 없음"
+        )
+    }
+    Ok(())
+}
+pub fn historical(root: &Path, base: &str, s: &str) -> Result<(String, String)> {
+    let (id, r, result) = reference(s)?;
+    let path = path_for(id)?;
+    let log = git(
+        root,
+        &["log", "--format=%H", "--full-history", base, "--", &path],
+    )?;
+    for commit in log.lines() {
+        if let Ok(doc) = at(root, commit, &path)
+            && let Ok((v, _)) = header(&doc)
+            && v["x-rf-id"] == id
+            && v["x-rf-rev"] == r
+        {
+            check_result(&v, result)?;
+            return Ok((commit.to_owned(), doc));
+        }
+    }
+    bail!("{s} 판본 없음")
+}
+pub fn load(root: &Path, rev: &str) -> Result<Records> {
+    let docs = files(root, rev)?;
+    for p in REQUIRED {
+        ensure!(docs.contains_key(p), "{p} 필수 경로 없음")
+    }
+    let mut links: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut records = Records::new();
+    for (path, text) in &docs {
+        for link in LINK.captures_iter(text) {
+            if let Some(dest) = resolve(path, &link[1]) {
+                ensure!(docs.contains_key(&dest), "{path} 링크 오류 · {}", &link[1]);
+                links.entry(path.clone()).or_default().insert(dest);
+            }
+        }
+        if REQUIRED.contains(&path.as_str()) {
+            continue;
+        }
+        let (id, r) = parse_record(path, text).map_err(|e| anyhow::anyhow!("{path} · {e}"))?;
+        ensure!(records.insert(id, r).is_none(), "{path} 중복 x-rf-id");
+    }
+    let (root_index, _) = header(&docs["index.md"]).context("index.md 머리말")?;
+    ensure!(
+        root_index["okf_version"] == "0.3",
+        "index.md okf_version 필요"
+    );
+    ensure!(
+        header(&docs["intent.md"]).context("intent.md 본문 필요")?.0["type"] == "Intent",
+        "intent.md type 오류"
+    );
+    for p in REQUIRED.into_iter().skip(1).chain(["intent.md"]) {
+        if p == "index.md" {
+            continue;
+        }
+        let idx = if p == "research/index.md" || p == "intent.md" {
+            "index.md"
+        } else {
+            "research/index.md"
+        };
+        ensure!(
+            links.get(idx).is_some_and(|s| s.contains(p)),
+            "{idx} · {p} 링크 필요"
+        )
+    }
+    let ranking = header(&docs["research/ranking.md"])
+        .context("research/ranking.md 형식")?
+        .0;
+    ensure!(ranking["type"] == "Ranking", "research/ranking.md type");
+    let n = records
+        .values()
+        .filter(|r| r.kind() == "Hypothesis")
+        .count();
+    for key in ["x-rf-importance", "x-rf-novelty"] {
+        let ids =
+            strings(&ranking, key).map_err(|e| anyhow::anyhow!("research/ranking.md · {e}"))?;
+        ensure!(ids.len() == n, "research/ranking.md {key} 누락");
+        for (i, id) in ids.iter().enumerate() {
+            let r = records
+                .get_mut(id)
+                .filter(|x| x.kind() == "Hypothesis")
+                .with_context(|| format!("research/ranking.md {key} · {id}"))?;
+            if key == "x-rf-importance" {
+                r.importance = i + 1
+            } else {
+                r.novelty = i + 1
+            }
+        }
+    }
+    let mut edges = vec![];
+    for (id, r) in &records {
+        let index = format!("research/{}/index.md", r.path.split('/').nth(1).unwrap());
+        ensure!(
+            links.get(&index).is_some_and(|s| s.contains(&r.path)),
+            "{index} · {} 링크 필요",
+            r.path
+        );
+        for q in r.questions() {
+            ensure!(
+                records.get(q).is_some_and(|x| x.kind() == "Question"),
+                "{} x-rf-questions {q}",
+                r.path
+            );
+            edges.push((id.clone(), q.to_owned(), false));
+        }
+        for k in ["x-rf-uses", "x-rf-changes"] {
+            let Some(v) = r.meta.get(k) else { continue };
+            for item in v
+                .as_array()
+                .with_context(|| format!("{} {k} 목록", r.path))?
+            {
+                let s = item["ref"].as_str().unwrap_or("");
+                let msg = || format!("{} {k} · {s}", r.path);
+                let (other, num, result) = reference(s).with_context(msg)?;
+                let target = records.get(other).with_context(msg)?;
+                if k == "x-rf-uses" {
+                    ensure!(
+                        matches!(
+                            item["role"].as_str(),
+                            Some("전제" | "반례" | "원자료" | "발상")
+                        ) && (target.kind() != "Literature" || result.is_some()),
+                        "{}",
+                        msg()
+                    );
+                    ensure!(
+                        links.get(&r.path).is_some_and(|l| l.contains(&target.path)),
+                        "{} 상대 링크 필요",
+                        msg()
+                    );
+                    edges.push((id.clone(), other.to_owned(), true))
+                } else {
+                    ensure!(
+                        matches!(item["kind"].as_str(), Some("정정" | "철회" | "무효"))
+                            && other == id
+                            && matches!(r.kind(), "Experiment" | "Literature")
+                            && num < r.meta["x-rf-rev"].as_u64().unwrap(),
+                        "{}",
+                        msg()
+                    );
+                }
+                if target.meta["x-rf-rev"] == num {
+                    check_result(&target.meta, result).with_context(msg)?;
+                } else {
+                    historical(root, rev, s).with_context(msg)?;
+                }
+            }
+        }
+    }
+    for (id, other, used) in edges {
+        if used {
+            records.get_mut(&id).unwrap().uses.insert(other.clone());
+        }
+        records.get_mut(&id).unwrap().related.insert(other.clone());
+        records.get_mut(&other).unwrap().related.insert(id);
+    }
+    Ok(records)
+}
