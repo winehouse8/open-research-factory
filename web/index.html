@@ -42,10 +42,18 @@ summary{color:var(--green);cursor:pointer;margin-top:8px}nav+p[role=alert]:not(:
 <body><header><div><a href="/" id="home"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 22 16 6 25 22ZM16 6v11M7 22l9-5 9 5"/><g fill="#133b35"><circle cx="16" cy="6" r="4"/><circle cx="7" cy="22" r="4"/><circle cx="25" cy="22" r="4"/><circle cx="16" cy="17" r="2"/></g></svg>Open Research Factory</a><button id="refresh" hidden>새로고침</button></div></header>
 <main><!--content--></main>
 <script>
-const main=document.querySelector('main'), form=document.querySelector('form'), refresh=document.querySelector('#refresh');
-let key='';
+const main=document.querySelector('main'), form=main.querySelector('[name=key]')?.form, refresh=document.querySelector('#refresh');
+// 앞단에서 인증한 요청에는 브라우저가 별도 인증 헤더를 넣지 않는다.
+let auth={};
+function showNavigation(){
+  const nav=main.querySelector('nav[data-lab]');
+  if(!nav)return;
+  document.querySelector('#home').href='/?lab='+encodeURIComponent(nav.dataset.lab);
+  refresh.hidden=false;
+}
+showNavigation();
 async function load(url,push){
-  const response=await fetch(url,{headers:{Authorization:'Bearer '+key},cache:'no-store'});
+  const response=await fetch(url,{headers:auth,cache:'no-store'});
   const result=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main');
   if(!result||result.querySelector('[name=key]')){
     if(form)form.querySelector('p').textContent='접속 키와 연구실 이름을 확인해 주세요.';
@@ -53,15 +61,14 @@ async function load(url,push){
   }
   main.replaceChildren(...result.childNodes);
   if(push)history.pushState(null,'',url);
-  document.querySelector('#home').href='/?lab='+encodeURIComponent(new URL(url,location.href).searchParams.get('lab')||'');
-  refresh.hidden=false;
+  showNavigation();
 }
 if(form){
   const query=new URLSearchParams(location.search);
   form.lab.value=query.get('lab')||'';
   form.onsubmit=e=>{
     e.preventDefault();
-    key=form.key.value;
+    auth={Authorization:'Bearer '+form.key.value};
     form.key.value='';
     if(form.lab.value)query.set('lab',form.lab.value);
     load('/?'+query.toString(),true);
@@ -69,7 +76,7 @@ if(form){
 }
 document.addEventListener('click',e=>{
   const a=e.target.closest('a');
-  if(!a||!key||a.origin!==location.origin)return;
+  if(!a||refresh.hidden||a.origin!==location.origin)return;
   e.preventDefault();load(a.href,true).then(()=>scrollTo(0,0));
 });
 main.addEventListener('submit',async e=>{
@@ -87,7 +94,7 @@ main.addEventListener('submit',async e=>{
   if(f.dataset.version)args.push('--if-version',f.dataset.version);
   const origin=location.href;
   try{
-    const response=await fetch('/api',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+    const response=await fetch('/api',{method:'POST',headers:{...auth,'Content-Type':'application/json'},
       body:JSON.stringify({lab:main.querySelector('nav').dataset.lab,args})});
     const data=await response.json();
     if(!data.ok)throw Error(data.error);
@@ -107,5 +114,5 @@ main.addEventListener('submit',async e=>{
   }finally{delete f.dataset.busy}
 });
 refresh.onclick=()=>load(location.href,false);
-onpopstate=()=>{if(key)load(location.href,false)};
+onpopstate=()=>{if(!refresh.hidden)load(location.href,false)};
 </script></body></html>

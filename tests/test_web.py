@@ -59,6 +59,13 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.assertEqual((proposal['text'],proposal['version'],proposal['cancelled']),('보완한 질문?',3,True))
         self.cli('set','scope','--text','변경',token=READ,fail=True)
 
+    @case("6.03d", "SYS-HAI-014 ARC-FRAME-009")
+    def test_authenticated_entry(self):
+        # 앞단이 인증하면 브라우저가 접속 키를 직접 입력하지 않아도 된다.
+        self.seed()
+        browser(self,'authenticated')
+        self.assertEqual(self.cli('show','settings')['scope'],'웹에서 갱신')
+
     @case("6.04", "SYS-HAI-015 SYS-HAI-016 SYS-HAI-017 SYS-HAI-018 ARC-FRAME-010 ARC-CYCLE-029")
     def test_inbox(self):
         self.seed()

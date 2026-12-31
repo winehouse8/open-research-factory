@@ -24,6 +24,32 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(!await p.locator('main').innerText().then(s=>s.includes(x.pi)||s.includes(x.read)));
     assert.equal(await p.locator('[name=chat]').count(),0);
  }
+ if(x.scenario==='authenticated'){
+    const p=await b.newPage({viewport:{width:390,height:844}});
+    p.setDefaultTimeout(4000);
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.route('**/*',r=>{
+       const req=r.request();
+       if(!req.url().startsWith(x.url+'/'))return r.abort();
+       if(req.headers().authorization)errors.push('브라우저에서 불필요한 인증 헤더를 보냈습니다.');
+       return r.continue({headers:{...req.headers(),authorization:'Bearer '+x.pi}});
+    });
+    await p.goto(x.url+'/?lab=demo&id=settings');
+    await fit(p);
+    assert.deepEqual(errors,[]);
+    await p.getByLabel('연구 범위').fill('웹에서 갱신');
+    await p.getByText('범위 저장').click();
+    await p.getByRole('status').waitFor();
+    await link(p,'연구 목적');
+    await text(p,'반복 관측의 독립성');
+    await p.getByRole('button',{name:'새로고침'}).click();
+    await p.reload();
+    await text(p,'반복 관측의 독립성');
+    await link(p,'설정');
+    assert.equal(await p.getByLabel('연구 범위').inputValue(),'웹에서 갱신');
+    assert.deepEqual(errors,[]);
+    return;
+ }
  const p=await open(390);
  if(x.scenario==='dashboard'){
     for(const v of [p,await open(1280,x.read)]){
