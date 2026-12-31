@@ -45,13 +45,16 @@ class Lab(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
         return path
 
-    def start(self, *labs, **overrides):
+    def start(self, *labs, expect_exit=None, **overrides):
         self.stop()
         self.log = open(self.base / 'server.log','a+')
         env = dict(self.env, ORF_TOKEN=PI, ORF_READER=READ, ORF_DRIVER=ENGINE, **overrides)
         self.server = sp.Popen([BIN, 'serve', '--state', self.base/'state', 'demo='+str(self.root), *labs],
                                cwd=self.base, env=env, stdout=sp.PIPE, stderr=self.log, text=True)
         self.url = self.server.stdout.readline().strip()
+        if expect_exit is not None:
+            self.assertEqual(self.server.wait(timeout=6),expect_exit)
+            return
         self.assertTrue(self.url.startswith('http://127.0.0.1:'), (self.base/'server.log').read_text())
 
     def stop(self):

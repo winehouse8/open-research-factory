@@ -192,6 +192,7 @@ impl Task {
     pub fn register(&mut self, root: &Path, work: &Path) -> Result<()> {
         let sha = self.staged.clone().context("제출 ID 없음")?;
         let prev = self.resolve(root);
+        crash("before_register");
         if prev.as_ref() != Some(&sha) {
             ensure!(
                 prev == self.submitted,
@@ -286,7 +287,10 @@ impl Lab {
             self.tasks[idx].run == Some(run) && self.tasks[idx].stage == Stage::Running,
             "실행의 점유가 끝났습니다"
         );
-        if args.first().is_some_and(|x| x == "list" || x == "show") {
+        if args
+            .first()
+            .is_some_and(|x| x == "list" || x == "show" || x == "status")
+        {
             return self.apply(lab, root, args, false);
         }
         let task = &mut self.tasks[idx];
