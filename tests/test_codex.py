@@ -23,6 +23,11 @@ assert 'agent submit' in sys.argv[-1] and 'agent approve' in sys.argv[-1]
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy
 assert ('"."="write"' if author else '"."="read"') in policy
+for name,expected in [('shared tools',True),('author tools',author)]:
+    directory=str(Path(sys.argv[0]).parent/name)
+    assert (directory in os.environ['PATH'].split(os.pathsep))==expected, name
+    assert ((json.dumps(directory)+'="read"') in policy)==expected, name
+    assert (directory in policy)==expected, name
 assert all('danger-full-access' not in v for v in sys.argv)
 call('set','mode','paused',fail=True)
 if author:
@@ -33,7 +38,11 @@ else:
     call('agent','approve',*pair,'--checked','--text','독립 검토')
 """)
         exe.chmod(0o700)
-        self.start(ORF_WORKER='codex', ORF_CODEX=str(exe))
+        common,private=self.base/'shared tools',self.base/'author tools'
+        common.mkdir()
+        private.mkdir()
+        self.start(ORF_WORKER='codex', ORF_CODEX=str(exe),
+                   ORF_TOOLS=str(common), ORF_RESEARCHER_TOOLS=str(private))
         self.cli('set','mode','running',fail=True)
         browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
         for role in ['researcher','research-reviewer']:

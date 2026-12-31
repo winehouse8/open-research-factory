@@ -42,9 +42,17 @@ pub fn codex_session(bin: &Path, author: bool) -> Result<Command> {
         r#"":minimal"="read","/Library/Developer"="read",{}="read",":workspace_roots"={{"."="{access}",".git"="{access}"}}"#,
         serde_json::to_string(bin)?
     );
-    if let Some(path) = env::var_os("ORF_TOOLS") {
-        let dir = std::fs::canonicalize(path)?;
-        ensure!(dir.is_dir(), "도구 디렉터리 필요");
+    let mut tools = vec!["ORF_TOOLS"];
+    if author {
+        tools.push("ORF_RESEARCHER_TOOLS");
+    }
+    for name in tools {
+        let Some(path) = env::var_os(name) else {
+            continue;
+        };
+        let dir = std::fs::canonicalize(path).with_context(|| format!("{name} 경로 확인"))?;
+        ensure!(dir.is_dir(), "{name} 도구 디렉터리 필요");
+        ensure!(!paths.contains(&dir), "{name} 도구 경로 중복");
         files.push_str(&format!(r#",{}="read""#, serde_json::to_string(&dir)?));
         paths.push(dir);
     }
