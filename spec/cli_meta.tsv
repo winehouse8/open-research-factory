@@ -1,0 +1,6 @@
+decision_id	requirement_ids	actor	note
+D-0165	SYS-CLI-004	PI	제정 · 종류를 다시 묻지 않고 ID 하나로 기록을 연다. "논점 1, 너가 제안하는 방식대로 할게."
+D-0166	ARC-CLI-001,SYS-CLI-002,SYS-CLI-003,SYS-CLI-005,SYS-CLI-006,ARC-CLI-007,SYS-CLI-009	PI	제정 · D-0152의 개인 AI에 조회 세 가지와 단서 제출·응답·설정 변경을 제공한다. "좋아, 합의돼. 그럼 스펙에 명세해봐."
+D-0167	SYS-CLI-008	Codex	변경 · D-0033의 단서 제출을 D-0152의 공용 API와 D-0153의 위임 범위에 포함한다. D-0155의 운영 기록에서 접수부터 후속 연구까지 추적한다.
+D-0168	SYS-CLI-010,SYS-CLI-011,SYS-CLI-012,SYS-CLI-018	Codex	제정 · D-0166에 따라 설정 효과를 저장 전에 확인하고 다른 창에서 바꾼 판본을 보호한다.
+D-0169	SYS-CLI-013,SYS-CLI-014,SYS-CLI-015,SYS-CLI-016,ARC-CLI-017	PI	제정 · 대상 연구실과 입력을 확인하고 개인 AI가 성공과 실패를 구분하게 한다. "이런 AI가 쓰기 좋게, 코드X가 어차피 쓸 거니까 CLI를."

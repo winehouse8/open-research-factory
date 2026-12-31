@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -75,7 +75,7 @@ flowchart TD
 
 ### ARC-CYCLE-006
 
-검토자가 보완을 요청하면 시스템은 검토 이력을 유지한 채 같은 과제를 작성자에게 돌려보내야 한다.
+검토자가 보완을 요청하면 시스템은 [인계 가능한 시점](execution.md#arc-run-009)에 검토 이력을 유지한 채 같은 과제를 작성자에게 돌려보내야 한다.
 
 ### ARC-CYCLE-013
 

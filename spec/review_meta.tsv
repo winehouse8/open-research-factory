@@ -13,3 +13,4 @@ D-0114	ARC-REVIEW-001,ARC-REVIEW-002,ARC-REVIEW-003,ARC-REVIEW-004,ARC-REVIEW-00
 D-0119	ARC-MERGE-006	Codex	제정 · D-0117의 마지막 검토 기록이 D-0094의 승인 판본을 바꾸지 않도록 의견을 먼저 기록하고 같은 실행에서 판정.
 D-0141	ARC-REVIEW-010	PI	→ selection_meta.tsv
 D-0142	ARC-REVIEW-009	PI	제정 · 연구 저장소 관리도 검토자에게 맡김. "해당 작업 공간 repo의 디렉토리 룰을 따랐는지를 잘 검사해야 하는 거야."
+D-0170	ARC-REVIEW-005	PI	→ execution_meta.tsv

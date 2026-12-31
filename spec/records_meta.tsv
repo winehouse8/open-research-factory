@@ -10,3 +10,4 @@ D-0110	ARC-STORE-004,ARC-STORE-005	PI	폐기 · D-0042의 연구실 경로와 �
 D-0113	ARC-STORE-003,ARC-STORE-009	PI	변경 · D-0030의 선행 열람 의무를 폐기하고 D-0112에 맞춰 ARC-STORE-009로 대체. "안 쓰고 싶은 사람도 있을 수 있잖아"
 D-0150	ARC-STORE-010	PI	→ framework_meta.tsv
 D-0155	ARC-STORE-010,ARC-STORE-011	Codex	변경 · D-0150의 대화 저장을 폐기. D-0152에 맞춰 세션이 끝나도 과제별 요청과 응답을 이어받도록 함.
+D-0167	ARC-STORE-011	Codex	→ cli_meta.tsv

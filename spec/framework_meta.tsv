@@ -9,3 +9,4 @@ D-0156	ARC-FRAME-010	Codex	제정 · D-0152의 두 창구에서 같은 요청을
 D-0162	ARC-FRAME-003	PI	→ execution_meta.tsv
 D-0163	SYS-FRAME-011,SYS-FRAME-012,ARC-FRAME-013	PI	제정 · D-0108의 공통 지침에 연구실별 안내를 더한다. "그 인스트럭션에 CLI를 통해서 인스트럭션을 수정하는 거지."
 D-0164	ARC-FRAME-014	PI	제정 · D-0162·D-0163에 따라 사용법 안내와 실제 실행 권한을 구분. "미리 환경 설정 해두고 CLI 우리 할 수 있잖아, CLI로."
+D-0167	ARC-FRAME-009	Codex	→ cli_meta.tsv

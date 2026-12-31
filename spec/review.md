@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:22:49Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -30,7 +30,7 @@ sources:
 
 ### ARC-REVIEW-005
 
-Researcher가 검토할 판본을 제출하면 시스템은 같은 과제에서 Research Reviewer에게 자동으로 인계해야 한다.
+Researcher가 검토할 판본을 제출하면 시스템은 [인계 가능한 시점](execution.md#arc-run-009)에 같은 과제를 Research Reviewer에게 자동으로 넘겨야 한다.
 
 ## 승인 전에 확인할 사항
 

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -72,6 +72,6 @@ PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 이를 후
 
 ### ARC-GOAL-018
 
-개인 AI가 답변을 제출하거나 운영 변경을 요청하면 시스템은 PI가 위임한 범위 안에서 [운영 매뉴얼](../content/personal-ai.md)에 있는 조작만 허용해야 한다.
+개인 AI가 [조작](cli.md#arc-cli-001)을 요청하면 시스템은 [공용 API](framework.md#arc-frame-009)에서 PI가 위임한 범위에 속하는 변경만 허용해야 한다.
 
 [연구 선택 비율](selection.md#sys-pick-027)을 바꿔도 이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).

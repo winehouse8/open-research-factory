@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:29:19Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -47,7 +47,7 @@ open-research-factory/
 
 ### ARC-FRAME-009
 
-시스템은 웹 화면과 명령줄 도구(CLI)가 같은 서버 API를 통해 연구 현황 조회, Inbox 처리와 운영 설정을 수행하도록 해야 한다.
+시스템은 웹 화면과 [명령줄 도구(CLI)](cli.md)가 같은 서버 API를 통해 연구 현황 조회, 연구 단서 제출, Inbox 처리와 운영 설정을 수행하도록 해야 한다.
 
 ### ARC-FRAME-010
 
