@@ -1,9 +1,9 @@
 ---
 type: "Specification"
 title: "프레임워크 구성과 설치"
-description: "구현 저장소의 책임 경계와 새 연구실이 사용할 설치 문서의 역할을 정한다."
+description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:29:19Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -12,7 +12,7 @@ sources:
 
 # 프레임워크 구성과 설치
 
-**프레임워크는 실행 방법을 제공한다. 연구실에는 실제 연구가 쌓인다.** 아래는 Open Research Factory를 개발할 때의 목표 구조다. 아직 구현하지 않은 경로도 포함한다.
+**프레임워크는 연구를 선택하고 과제를 인계하며 기록을 관리한다. 실험 환경은 각 연구실에서 준비한다.** 아래는 Open Research Factory를 개발할 때의 목표 구조다. 아직 구현하지 않은 경로도 포함한다.
 
 ## 개발 저장소
 
@@ -61,20 +61,40 @@ flowchart TD
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
     Lab <-->|검토된 연구 기록 · ARC-STORE-001| Git["연구실 GitHub 저장소"]
     Lab <-->|과제와 보고 · ARC-CYCLE-004| Roles["Researcher · Research Reviewer"]
-    Lab <-->|실험 실행과 회수 · SYS-EXP-001| Exp["연구실의 실험 환경"]
+    Roles -.->|필요할 때 사용| Tools["연구실이 준비한 도구"]
 ```
 
 [개인 AI](../content/personal-ai.md)는 CLI로 필요한 정보를 읽는다. [운영 상태와 연구 지식](records.md#arc-store-011)은 구분해 저장한다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
 
+## 공통 지침과 연구실별 지침
+
 ### ARC-FRAME-003
 
-시스템은 공통 역할 지침과 실행 도구를 프레임워크에서 공급해야 한다.
+시스템은 공통 역할 지침과 연구 운영 도구를 프레임워크에서 공급해야 한다.
 
 ### ARC-FRAME-006
 
 Researcher나 Research Reviewer가 작업을 시작하면 시스템은 연구실 루트의 `index.md`부터 읽고 질문·가설·근거·사이클 기록을 찾는 방법을 역할 지침으로 제공해야 한다.
 
 [연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
+
+### SYS-FRAME-011
+
+시스템은 PI가 [공용 API](#arc-frame-009)를 사용하는 CLI로 연구실의 역할별 추가 지침을 조회할 수 있게 해야 한다.
+
+### SYS-FRAME-012
+
+시스템은 PI가 CLI로 지정한 연구실의 해당 역할에 한해 추가 지침을 수정할 수 있게 해야 한다.
+
+### ARC-FRAME-013
+
+새 실행을 시작할 때 시스템은 해당 연구실과 역할에 추가 지침이 있으면 공통 지침과 함께 제공해야 한다.
+
+### ARC-FRAME-014
+
+시스템은 추가 지침을 변경해도 해당 역할의 실행 권한을 그대로 유지해야 한다.
+
+추가 지침은 [연구실 설정](records.md#arc-store-011)에 속한다. 실제 도구와 접근 권한은 사용자가 실행 환경에 준비한다. [운영 매뉴얼](../content/personal-ai.md)에 설정 예시가 있다.
 
 ## 연구실 준비
 

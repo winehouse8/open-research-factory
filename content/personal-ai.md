@@ -40,6 +40,7 @@ orf --lab demo inbox show R-17 --json
 | 연구 문제를 바꾸자 | PI가 동의한 연구 범위 설정 | 적용한 범위 |
 | 탐험을 늘려 줘 | 위임 범위에서 [연구 선택 비율](../spec/selection.md#sys-pick-027) 조정 | 설정 전후의 비율과 적용되는 추첨 |
 | 자원 사용을 조절해 줘 | 위임받은 동시 실행·실험 자원 한도 설정 | 적용된 한도와 현재 사용량 |
+| Researcher 지침에 도구 사용법을 추가해 줘 | [지정한 역할의 추가 지침](../spec/framework.md#sys-frame-012) 변경 | 연구실, 역할과 저장된 내용 |
 
 설명 요청은 조회로 끝낸다. 운영 변경은 [위임 범위](../spec/mandate.md#arc-goal-018)에서 서버가 제공하는 기능만 쓴다. DB나 실행기 코드를 직접 수정하지 않는다. 서버가 확인한 결과만 적용됐다고 말한다.
 
@@ -54,3 +55,28 @@ orf --lab demo hypotheses show H-003 --json
 ```
 
 `priority`를 바꾸면 다음 추첨부터 [재검토 후보](../spec/selection.md#arc-pick-042)가 달라질 수 있다. 설정 변경을 즉시 배정으로 보고하지 않는다. 중요도와 신규성 순위는 그대로다. 값은 배정 뒤에도 유지된다. 기본값으로 되돌릴 때는 0을 지정한다.
+
+## 연구실 도구를 역할별로 안내할 때
+
+**도구는 에이전트가 실제로 일하는 환경에 준비한다.** 실행 계정에서 도구를 사용할 수 있는지 먼저 확인한다. 추가 지침에는 언제 어떤 명령을 쓰고 결과를 어디서 확인하는지 적는다. 인증 정보는 실행 환경에서 관리한다.
+
+아래는 연구실에서 이미 준비한 가상의 명령 `lab-run`을 Researcher에게만 안내하는 예시다. 도구의 설치나 연결 절차는 연구실이 정한다.
+
+```sh
+orf --lab demo instructions show researcher --json
+```
+
+기존 추가 지침을 읽고 유지할 내용과 함께 변경본을 준비한다. CLI를 사용하는 컴퓨터에서 작성할 `researcher.md`의 예시다.
+
+```text
+실험 전 lab-run status로 장비가 비었는지 확인한다.
+lab-run submit <실험 계획 파일>로 제출한 뒤 실행 ID를 과제에 남긴다.
+lab-run results <실행 ID>로 결과와 로그 위치를 확인해 실험 기록에 연결한다.
+```
+
+```sh
+orf --lab demo instructions set researcher --file ./researcher.md
+orf --lab demo instructions show researcher --json
+```
+
+변경은 다음 Researcher 실행부터 적용된다. 검토자 지침과 공통 지침은 그대로다. 저장 확인과 도구 실행 성공은 구분해서 보고한다.

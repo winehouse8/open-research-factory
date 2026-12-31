@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "독립적으로 진행할 수 있는 일과 자원을 기다려야 하는 일을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T04:29:19Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -36,22 +36,8 @@ sources:
 
 어떤 행동이 독립적인지는 대기 중인 판정이나 결과 없이도 수행할 수 있는지로 구분한다. 가능한 행동이 없을 때는 [SYS-PICK-016](selection.md#sys-pick-016)을 따른다.
 
-## 원격 GPU를 사용하는 연구실
+## 실험 환경의 책임
 
-### SYS-GPU-001
+어떤 장비와 도구를 쓰고 어떻게 접속할지는 연구실이 정한다. 실행기는 연구실에 설정한 한도와 확인된 자원 점유를 기준으로 배정한다. 사용자는 준비한 도구의 사용법을 [역할별 지침](framework.md#sys-frame-011)에 적을 수 있다.
 
-원격 GPU가 연결된 경우 시스템은 Researcher가 작성한 코드를 해당 환경에 전송해 학습을 실행할 수 있게 해야 한다.
-
-### SYS-GPU-002
-
-원격 실험이 실행 중이면 시스템은 Researcher가 해당 실행을 지정해 중단할 수 있게 해야 한다.
-
-### SYS-GPU-003
-
-원격 실험이 종료되면 시스템은 Researcher가 코드를 수정해 같은 실험을 다시 수행할 수 있게 해야 한다.
-
-### SYS-GPU-004
-
-원격 실험이 종료되면 시스템은 해당 실행에서 생성된 결과와 로그를 연구실로 회수할 수 있게 해야 한다.
-
-실험의 판본과 결과를 찾는 기준은 [SYS-EXP-001](methods.md#sys-exp-001)에 있다.
+실험 환경에 관계없이 기록 기준은 [SYS-EXP-001](methods.md#sys-exp-001)을 따른다.
