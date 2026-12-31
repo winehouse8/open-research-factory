@@ -23,7 +23,7 @@ class Science(Lab):
         t=self.one("""
 if author:
     guide=ctx['instructions']['common']
-    for term in ('기존 문헌·실험·반례','이전 과제','제안한 실험','판단을 바꿀','정보 가치'):
+    for term in ('기존 문헌·실험·반례','이전 과제','미해결 질문','제안한 실험','판단을 바꿀','예상 비용','정보 가치'):
         assert term in guide,term
     assert '효과 없음' in call('show','EXP-001')['text']
     d=draft(method='문헌 조사 후 재분석',reason='기존 대조군으로 방향을 구분할 수 있어 실험 생략')

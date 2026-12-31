@@ -56,6 +56,11 @@ pub fn check_paths(
                 "{path} · 사용 가능한 실험 기록 {id} 필요"
             );
             if !path.contains("/code/") {
+                let record = &docs[id].path;
+                ensure!(
+                    paths.contains(record),
+                    "{path} · 결과 변경 시 {record}도 새 판본으로 제출하세요"
+                );
                 let table = store::at(root, rev, path)
                     .with_context(|| format!("{path} · UTF-8 CSV 필요"))?;
                 ensure!(!table.contains('\0'), "{path} · UTF-8 CSV 필요");

@@ -23,22 +23,36 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
     let mut parts = result.split_terminator('\0');
     let mut tree = parts.next().context("병합 트리 누락")?.to_owned();
     ensure!(store::oid(&tree), "병합 트리 확인 실패");
-    if output.status.success() {
+    let mut paths: Vec<_> = parts.map(str::to_owned).collect();
+    ensure!(
+        output.status.success() || !paths.is_empty(),
+        "Git 충돌 경로 누락"
+    );
+    // 다른 줄에 같은 문서를 넣으면 Git은 충돌을 보고하지 않는다.
+    for path in super::changed(root, base, &tree)? {
+        if !catalog(&path) || paths.contains(&path) {
+            continue;
+        }
+        let text = store::at(root, &tree, &path)?;
+        let mut targets = BTreeSet::new();
+        if text
+            .lines()
+            .filter_map(entry)
+            .any(|(_, dest)| !targets.insert(dest))
+        {
+            paths.push(path);
+        }
+    }
+    if paths.is_empty() {
         return Ok(tree);
     }
-
-    let paths: Vec<_> = parts.collect();
     let conflict = || {
         format!(
             "통합 충돌 · {base} 기준으로 수정 필요 · {}",
             paths.join(", ")
         )
     };
-    ensure!(
-        !paths.is_empty() && paths.iter().all(|p| store::REQUIRED.contains(p)),
-        "{}",
-        conflict()
-    );
+    ensure!(paths.iter().all(|p| catalog(p)), "{}", conflict());
     let ancestor = git(root, &["merge-base", "--all", base, sub])?;
     ensure!(store::oid(ancestor.trim()), "{}", conflict());
     for path in &paths {
@@ -52,6 +66,18 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
     Ok(tree)
 }
 
+fn catalog(path: &str) -> bool {
+    store::REQUIRED.contains(&path)
+        && path.starts_with("research/")
+        && path.ends_with("/index.md")
+        && path != "research/index.md"
+}
+
+fn entry(line: &str) -> Option<(&str, &str)> {
+    let (id, link) = line.strip_prefix("- [")?.split_once("](")?;
+    Some((id, link.split_once(')')?.0))
+}
+
 fn combine(path: &str, original: &str, main: &str, incoming: &str) -> Option<String> {
     let dir = path.strip_prefix("research/")?.strip_suffix("/index.md")?;
     // 색인은 순위표와 달리 순서에 의미가 없다. 최신 설명과 순서는 그대로 둔다.
@@ -62,8 +88,7 @@ fn combine(path: &str, original: &str, main: &str, incoming: &str) -> Option<Str
         if original_rows.next_if_eq(&line).is_some() {
             continue;
         }
-        let (id, link) = line.strip_prefix("- [")?.split_once("](")?;
-        let (dest, _) = link.split_once(')')?;
+        let (id, dest) = entry(line)?;
         if store::path_for(id).ok()? != format!("research/{dir}/{dest}") || !seen.insert(id) {
             return None;
         }

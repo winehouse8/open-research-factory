@@ -162,3 +162,76 @@ offer(draft(rank_reason='H-003의 새 적용 범위 확인'))
         self.assertIsNone(t['candidate'])
         self.assertEqual(first,self.git('rev-parse','main'))
         self.assertFalse((self.root/'research/literature/LIT-1-1.md').exists())
+
+    def concurrent_links(self, different):
+        self.seed()
+        self.doc('LIT-001','x-rf-results: [R1]\n')
+        self.doc('LIT-002','x-rf-results: [R1]\n')
+        self.commit()
+        self.worker(STUDY + r"""
+if author:
+    add_doc('LIT-1-1','제출 설명','x-rf-results: [R1]\n','공통 문헌')
+    add_doc('LIT-1-2','추가 결과','x-rf-results: [R1]\n','새 문헌')
+    offer(draft())
+else:
+    approve()
+""")
+        self.study()
+        sub = self.run_agent('write','assigned')['submitted']
+        index = 'research/literature/index.md'
+        p = self.root/index
+        rows = p.read_text().splitlines()
+        link = self.git('show',sub+':'+index).splitlines()[-2]
+        self.git('restore','--source='+sub,'--','research/literature/LIT-1-1.md')
+        rows.insert(1,link.replace('제출 설명','선행 설명') if different else link)
+        p.write_text('\n'.join(rows)+'\n')
+        base = self.commit()
+        # Git은 두 줄이 떨어져 있어 충돌 없이 같은 문서를 두 번 넣는다.
+        tree = self.git('merge-tree','--write-tree',base,sub)
+        self.assertEqual(self.git('show',tree+':'+index).count('(LIT-1-1.md)'),2)
+        self.pulse('clean')
+        t = self.await_task(lambda t:t['stage']=='done' or t['role']=='researcher')
+        if different:
+            self.assertEqual(t['role'],'researcher')
+            self.assertIn(index,t['history'][-1]['detail']['reason'])
+            self.assertEqual(self.git('rev-parse','main'),base)
+        else:
+            self.assertEqual(t['stage'],'done')
+            self.assertEqual(p.read_text().count('(LIT-1-1.md)'),1)
+            self.assertIn('추가 결과',p.read_text())
+
+    @case('2.18b','ARC-MERGE-014 ARC-REVIEW-013')
+    def test_clean_merge_same_link(self):
+        self.concurrent_links(False)
+
+    @case('2.18c','ARC-MERGE-008 ARC-MERGE-014')
+    def test_clean_merge_different_description(self):
+        self.concurrent_links(True)
+
+    @case('2.17b','ARC-EXP-006 ARC-REVIEW-020 SYS-EVID-005 ARC-EVID-006')
+    def test_csv_revision(self):
+        self.seed()
+        doc = self.doc('EXP-001','x-rf-results: [R1]\n','[관측](results.csv)')
+        table = doc.parent/'results.csv'
+        table.write_text('x,y\n1,2\n')
+        base = self.commit()
+        self.worker(STUDY + r"""
+if author:
+    d=Path('research/experiments/EXP-001')
+    (d/'results.csv').write_text('x,y\n1,999\n')
+    assert 'experiment.md' in offer(draft(),fail=True)
+    p=d/'experiment.md'
+    p.write_text(p.read_text()+'표본 단위 정정\n')
+    assert 'x-rf-rev' in offer(draft(),fail=True)
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2'))
+    offer(draft())
+else:
+    assert '표본 단위 정정' in ctx['diff'] and '+1,999' in ctx['diff']
+    approve()
+""")
+        self.study()
+        self.run_agent('replace','assigned')
+        self.run_agent('review','done')
+        self.assertEqual(self.cli('show','EXP-001')['version'],2)
+        self.assertEqual(self.git('show',base+':'+str(table.relative_to(self.root))),'x,y\n1,2')
+        self.assertEqual(table.read_text(),'x,y\n1,999\n')
