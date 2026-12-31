@@ -146,12 +146,25 @@ impl ServerState {
                 flag == "--if-version" && lab.settings.version == version.parse::<u64>()?,
                 "설정 판본이 달라졌습니다"
             );
+            if self.runtime.uses_codex() && provider != "codex" {
+                lab.settings.mode = "paused".into();
+            }
             lab.settings.provider = provider.clone();
             lab.settings.version += 1;
             json!({"provider":provider,"version":lab.settings.version})
         } else if driver {
             self.runtime.pulse(&name, &mut lab, root, &input.args)?
         } else if owner || reader {
+            if self.runtime.uses_codex()
+                && input
+                    .args
+                    .starts_with(&["set".into(), "mode".into(), "running".into()])
+            {
+                ensure!(
+                    lab.settings.provider == "codex",
+                    "Codex 역할에는 설정에서 Codex 연결 필요"
+                );
+            }
             lab.apply(&name, root, &input.args, owner)?
         } else {
             self.runtime

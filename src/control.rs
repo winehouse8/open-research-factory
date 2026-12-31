@@ -54,7 +54,6 @@ pub struct Settings {
     pub mode: String,
     pub scope: String,
     pub researchers: usize,
-    pub experiments: usize,
     pub instructions: BTreeMap<String, String>,
     pub priority: BTreeMap<String, i64>,
     pub inactive: BTreeSet<String>,
@@ -68,7 +67,6 @@ impl Default for Settings {
             mode: "paused".into(),
             scope: String::new(),
             researchers: 2,
-            experiments: 1,
             instructions: BTreeMap::new(),
             priority: BTreeMap::new(),
             inactive: BTreeSet::new(),
@@ -101,20 +99,8 @@ impl Settings {
             }
             ["scope"] => self.scope = opts.get("text").context("연구 범위 필요")?.to_string(),
             ["limits"] => {
-                ensure!(
-                    opts.contains_key("researchers") || opts.contains_key("experiments"),
-                    "자원 한도 필요"
-                );
-                if let Some(n) = opts.get("researchers") {
-                    self.researchers = n.parse()?;
-                }
-                if let Some(n) = opts.get("experiments") {
-                    self.experiments = n.parse()?;
-                }
-                ensure!(
-                    self.researchers > 0 && self.experiments > 0,
-                    "양의 정수 필요"
-                )
+                self.researchers = opts.get("researchers").context("연구자 수 필요")?.parse()?;
+                ensure!(self.researchers > 0, "양의 정수 필요")
             }
             ["instructions", role] => {
                 prompt(role)?;
@@ -204,7 +190,7 @@ impl Lab {
         match what.first().copied() {
             Some("instructions") => allowed.extend(["text", "clear"]),
             Some("scope") => allowed.push("text"),
-            Some("limits") => allowed.extend(["researchers", "experiments"]),
+            Some("limits") => allowed.push("researchers"),
             Some("selection") => allowed.extend(ACTIONS),
             _ => {}
         }

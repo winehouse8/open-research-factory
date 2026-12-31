@@ -20,17 +20,23 @@ struct Session {
     child: Child,
     context: Value,
 }
+enum Worker {
+    Codex,
+    Program(PathBuf),
+}
 pub struct Runtime {
     pub state: PathBuf,
     pub url: String,
     sessions: Vec<Session>,
-    worker: Option<PathBuf>,
+    worker: Option<Worker>,
 }
 impl Runtime {
     pub fn new(state: &Path) -> Result<Self> {
-        let worker = env::var_os("ORF_WORKER")
-            .map(fs::canonicalize)
-            .transpose()?;
+        let worker = match env::var_os("ORF_WORKER") {
+            Some(p) if p == "codex" => Some(Worker::Codex),
+            Some(p) => Some(Worker::Program(fs::canonicalize(p)?)),
+            None => None,
+        };
         Ok(Self {
             state: state.canonicalize()?,
             url: String::new(),
@@ -40,6 +46,9 @@ impl Runtime {
     }
     pub fn workspace(&self, name: &str) -> PathBuf {
         self.state.join("copies").join(name)
+    }
+    pub fn uses_codex(&self) -> bool {
+        matches!(self.worker, Some(Worker::Codex))
     }
     pub fn automatic(&self) -> bool {
         self.worker.is_some() && !(cfg!(debug_assertions) && env::var_os("ORF_DRIVER").is_some())
@@ -136,7 +145,8 @@ impl Runtime {
         }
     }
     pub fn schedule(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
-        if lab.settings.mode != "running" {
+        if lab.settings.mode != "running" || (self.uses_codex() && lab.settings.provider != "codex")
+        {
             return Ok(None);
         }
         if self.worker.is_some() {
@@ -250,11 +260,17 @@ impl Runtime {
         };
         let mut proposals = vec![];
         for p in lab.proposals.values_mut() {
-            if author && !p.cancelled && p.task.is_none() {
-                p.task = Some(t.id.clone());
-                t.related.push(p.id.clone());
+            if p.cancelled || p.decision.is_some() {
+                continue;
             }
-            if p.task.as_ref() == Some(&t.id) && p.decision.is_none() {
+            // 전달은 편집만 잠근다. 사용 여부를 판정하기 전까지 후속 과제에도 보인다.
+            if author {
+                p.task.get_or_insert_with(|| t.id.clone());
+                if !t.related.contains(&p.id) {
+                    t.related.push(p.id.clone());
+                }
+            }
+            if t.related.contains(&p.id) {
                 proposals.push(p.view(false));
             }
         }
@@ -273,10 +289,16 @@ impl Runtime {
             rand::random::<u128>()
         );
         let worker = self.worker.as_ref().context("실행할 역할 프로그램 없음")?;
-        let mut cmd = isolated(worker, &work, &self.state, root, author)?;
+        let bin = env::current_exe()?;
+        let mut cmd = match worker {
+            Worker::Codex => crate::provider::codex_session(&bin, author)?,
+            Worker::Program(path) => {
+                let mut cmd = isolated(path, &work, &self.state, root, author)?;
+                cmd.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin");
+                cmd
+            }
+        };
         cmd.current_dir(&work)
-            .env_clear()
-            .env("PATH", "/usr/bin:/bin:/usr/sbin")
             .env("HOME", &work)
             .env("TMPDIR", &work)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -285,7 +307,7 @@ impl Runtime {
             .env("GIT_COMMITTER_NAME", "ORF")
             .env("GIT_AUTHOR_EMAIL", "orf@example.invalid")
             .env("GIT_COMMITTER_EMAIL", "orf@example.invalid")
-            .env("ORF_BIN", env::current_exe()?)
+            .env("ORF_BIN", bin)
             .env("ORF_URL", &self.url)
             .env("ORF_LAB", name)
             .env("ORF_TOKEN", &token)

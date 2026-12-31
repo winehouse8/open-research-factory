@@ -106,6 +106,71 @@ else:
         p=self.cli('show','P-1')
         self.assertEqual((p['task'],p['decision']['use'],p['decision']['reason']),('T-1','yes','일치'))
 
+    @case("3.07b", "ARC-GOAL-021 SYS-GOAL-022")
+    def test_unread_proposals_survive_completion_and_restart(self):
+        self.seed(2)
+        self.worker("""
+if author:
+    ids=[p['id'] for p in ctx['proposals']]
+    if task['id']=='T-1':
+        assert ids==['P-1','P-2','P-3']
+        chosen=['P-2']
+    else:
+        assert ids==['P-1','P-3']
+        chosen=ids
+    for uid in chosen:
+        call('agent','proposal',uid,'--use','yes','--reason','원문 확인')
+    submit(task['id'])
+else:
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
+""")
+        for n in range(3):
+            self.cli('propose','literature','--source',f'https://example.org/{n}')
+        self.study()
+        self.run_agent('a','assigned')
+        self.run_agent('b','done')
+        self.assertIsNone(self.cli('show','P-3')['decision'])
+        from urllib.request import Request,urlopen
+        from lab import READ
+        req=Request(self.url+'/?lab=demo&id=proposals',headers={'Authorization':'Bearer '+READ})
+        with urlopen(req,timeout=5) as view:
+            html=view.read().decode()
+        self.assertIn('P-3 · 미검토',html)
+        self.assertIn('P-2 · 사용',html)
+        self.assertIn('원문 확인',html)
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.pulse('reserve2')
+        self.run_agent('c','assigned','T-2')
+        self.run_agent('d','done','T-2')
+        for pid,tid in [('P-1','T-2'),('P-2','T-1'),('P-3','T-2')]:
+            self.assertEqual(self.cli('show',pid)['decision']['task'],tid)
+
+    @case("3.07c", "ARC-GOAL-021 SYS-GOAL-022 ARC-RUN-002")
+    def test_parallel_consideration(self):
+        self.seed(2)
+        self.cli('propose','literature','--source','https://example.org/study')
+        self.worker("""
+assert [p['id'] for p in ctx['proposals']]==['P-1']
+if task['id']=='T-1':
+    observe('첫 과제가 확인 중')
+    while call('show','P-1')['decision'] is None:
+        time.sleep(.08)
+    use='no'
+else:
+    use='yes'
+call('agent','proposal','P-1','--use',use,'--reason',task['id'])
+call('agent','proposal','P-1','--use',use,'--reason','반복',fail=True)
+call('agent','report','--text','검토 종료')
+""")
+        self.study()
+        self.pulse('run1')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.pulse('reserve2')
+        self.run_agent('run2','assigned','T-2')
+        t=self.await_task(lambda t:t['history'][-1]['event']=='report')
+        self.assertEqual(self.cli('show','P-1')['decision']['task'],'T-2')
+        self.assertEqual([e['detail']['use'] for e in t['history'] if e['event']=='proposal'],['no'])
+
     @case("5.03", "ARC-CYCLE-002 ARC-CYCLE-017 ARC-CYCLE-018 ARC-CYCLE-025 ARC-CYCLE-039")
     def test_exclusive(self):
         self.seed(2)

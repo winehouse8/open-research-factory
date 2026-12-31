@@ -290,7 +290,16 @@ impl Lab {
             .iter()
             .filter(|a| a["unknown"] == true)
         {
-            notes.push(json!({"id":a["id"],"task":a["task"],"text":"실험 종료 미확인 · 자원 점유 유지","reason":format!("{} · {} 종료 확인 후 같은 과제에서 보고",a["resource"],a["experiment"])}))
+            let text = if a["resource"].is_string() {
+                "실험 종료 미확인 · 자원 점유 유지"
+            } else {
+                "실험 종료 미확인"
+            };
+            let resource = a["resource"]
+                .as_str()
+                .map(|name| format!("{name} · "))
+                .unwrap_or_default();
+            notes.push(json!({"id":a["id"],"task":a["task"],"text":text,"reason":format!("{resource}{} 종료 확인 후 같은 과제에서 보고",a["experiment"])}))
         }
         notes
     }
@@ -431,7 +440,13 @@ impl Lab {
                 let o = options(rest, &["use", "reason"])?;
                 let p = self.proposals.get_mut(*id).context("단서 없음")?;
                 ensure!(
-                    p.task.as_deref() == Some(&task.id) && p.decision.is_none(),
+                    ctx["proposals"]
+                        .as_array()
+                        .is_some_and(|items| items.iter().any(|v| v["id"] == *id))
+                        && !task
+                            .history
+                            .iter()
+                            .any(|e| e["event"] == "proposal" && e["detail"]["id"] == *id),
                     "이 과제의 미검토 단서 필요"
                 );
                 let use_it = need(&o, "use")?;
@@ -439,7 +454,11 @@ impl Lab {
                 let decision =
                     json!({"use":use_it,"reason":need(&o,"reason")?,"task":task.id,"id":id});
                 task.event("proposal", decision.clone());
-                p.decision = Some(decision);
+                // 동시에 전달받은 다른 과제의 판정은 해당 과제 이력에 보존한다.
+                if p.decision.is_none() {
+                    p.task = Some(task.id.clone());
+                    p.decision = Some(decision);
+                }
             }
             ["agent", "report", rest @ ..] => {
                 let o = options(rest, &["text"])?;

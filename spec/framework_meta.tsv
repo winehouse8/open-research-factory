@@ -22,3 +22,4 @@ D-0211	ARC-FRAME-017,ARC-FRAME-018,ARC-FRAME-019,SYS-FRAME-004	Codex	폐기 · D
 D-0214	ARC-FRAME-020	Codex	변경 · D-0198의 과제별 인계를 유지하되 작업 사본에서 기준 저장소와 DB를 직접 바꿔 D-0207의 실행기를 건너뛸 수 없게 한다.
 D-0225	ARC-FRAME-016	Codex	→ execution_meta.tsv
 D-0233	ARC-FRAME-009	PI	→ cli_meta.tsv
+D-0243	ARC-FRAME-003	PI	변경 · D-0108의 공통 지침에 직접 조사할 도구 사용을 명시한다. "에이전트에 권한을 주고 맡겨"

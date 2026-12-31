@@ -21,3 +21,5 @@ D-0209	SYS-GOAL-019	PI	→ records_meta.tsv
 D-0213	SYS-GOAL-019	Codex	→ hai_meta.tsv
 D-0220	SYS-GOAL-002	PI	변경 · D-0033·D-0167의 단서 접수를 첫 가동 전부터 허용하고 여러 건을 각각 추적한다. "나는 아예 콜드 스타트 때 내가 중요하다고 생각되는 논문을 쫙 제공하고 시작할 거거든."
 D-0221	ARC-GOAL-021,SYS-GOAL-022	Codex	제정 · D-0220의 미검토 단서를 첫 연구부터 전달하고 접수 ID로 사용 근거를 찾게 한다.
+D-0240	SYS-GOAL-017,ARC-GOAL-003	PI	→ execution_meta.tsv
+D-0242	ARC-GOAL-021,SYS-GOAL-022	Codex	변경 · D-0221의 전달과 검토를 구분해 이전 과제에서 읽지 못한 자료도 다음 과제에서 검토할 수 있게 한다.

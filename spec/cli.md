@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:57:55Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -24,7 +24,7 @@ sources:
 |---|---|
 | 활용 우선순위 | [활용할 가설](selection.md#arc-pick-048)을 Minimax로 비교하기 전에 적용하는 정수 |
 | 연구 선택 비율 | [네 가지 일의 기본 확률](selection.md#sys-pick-027) |
-| 자원 한도 | [동시에 실행할 연구자와 실험 수](execution.md#arc-run-010) |
+| 연구자 수 | [동시에 실행할 연구자 수](execution.md#arc-run-010) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
 | 역할별 추가 지침 | [지정한 역할의 다음 실행](framework.md#arc-frame-013)에 제공할 안내 |
 | 기록 사용 여부 | [검토된 질문·가설·문헌의 비활성화와 해제](#sys-cli-028) |

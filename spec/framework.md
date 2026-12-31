@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:50:08Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T11:33:41Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -109,6 +109,8 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 ### ARC-FRAME-006
 
 시스템은 두 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거를 찾고 CLI에서 관련 [과제 이력](cycle.md#sys-cycle-021)을 찾는 방법을 역할 지침으로 제공해야 한다.
+
+연구실에서 도구를 제공하면 연구자는 [조사 범위](methods.md#arc-method-006)에 맞춰 검색과 원문 열람을 직접 수행할 수 있다. 실행 방식은 [역할 실행 안내](../DEVELOPMENT.md#역할-실행)를 따른다.
 
 [연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
 

@@ -91,6 +91,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        await fit(v);
     }
     assert.equal(await reader.locator('form').count(),0);
+    assert.equal(await p.locator('input[name=experiments]').count(),0);
+    assert.equal(await p.locator('input[name=researchers]').count(),1);
     const scope=p.getByLabel('연구 범위');
     assert.equal(await scope.inputValue(),'기존 범위');
     await scope.fill('새 범위');

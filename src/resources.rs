@@ -76,10 +76,8 @@ impl Lab {
             ],
         )?;
         let previous = opts.remove("previous");
-        ensure!(
-            opts.len() == 7,
-            "공백·비교·대조군·판정 기준·자원·코드·입력 필요"
-        );
+        let resource = opts.remove("resource").map(str::trim);
+        ensure!(opts.len() == 6, "공백·비교·대조군·판정 기준·코드·입력 필요");
         let plan = json!({"gap":opts["gap"],"compare":opts["compare"],"control":opts["control"],"criterion":opts["criterion"]});
         if let Some(prev) = previous {
             ensure!(
@@ -93,15 +91,17 @@ impl Lab {
                 "비교 설계 변경은 새 ID와 --previous 필요"
             );
         }
-        let active: Vec<_> = attempts.iter().filter(|a| a["outcome"].is_null()).collect();
-        ensure!(active.len() < self.settings.experiments, "실험 한도 도달");
-        ensure!(
-            !active.iter().any(|a| a["resource"] == opts["resource"]),
-            "전용 자원 사용 중"
-        );
+        if let Some(name) = resource {
+            ensure!(
+                !attempts
+                    .iter()
+                    .any(|a| a["outcome"].is_null() && a["resource"] == name),
+                "전용 자원 사용 중"
+            );
+        }
         let attempt = json!({"id":format!("A-{}",attempts.len()+1),"experiment":id,"task":t.id,
             "related":[id,t.id],"plan":plan,"previous":previous,"code":opts["code"],
-            "input":opts["input"],"resource":opts["resource"]});
+            "input":opts["input"],"resource":resource});
         t.event("experiment", attempt.clone());
         Ok(attempt)
     }

@@ -2,7 +2,7 @@ from lab import Lab, case
 
 PLAN="""
 def begin(uid='EXP-1-1',resource='bench',criterion='처리량 > 4',previous=None,fail=False):
-    return call('agent','start',uid,'--resource',resource,
+    return call('agent','start',uid,*(['--resource',resource] if resource else []),
                 '--gap','기존 자료에 저온 대조군이 없다','--compare','온도별 차이',
                 '--control','상온','--criterion',criterion,
                 '--code',task['base'],'--input','fixture-1',
@@ -60,7 +60,7 @@ call('agent','report','--text','상온 대조군과 비교했다. 차이가 없�
     @case("5.08", "ARC-RUN-010 ARC-RUN-011 ARC-RUN-003 ARC-RUN-014")
     def test_two_slots(self):
         self.seed(3)
-        self.cli('set','limits','--researchers',2,'--experiments',2)
+        self.cli('set','limits','--researchers',2)
         self.worker(PLAN+"""
 if task['id']=='T-1':
     a=begin()
@@ -70,7 +70,7 @@ else:
 observe('점유 완료')
 while call('status')['mode']=='running':
     time.sleep(.08)
-begin('EXP-2-2',resource='bench3',fail=True)
+end(begin('EXP-'+task['id'].split('-')[1]+'-2',resource=None))
 end(a)
 call('agent','report','--text','종료')
 """)
@@ -79,7 +79,7 @@ call('agent','report','--text','종료')
             if n==2:self.pulse('reserve2')
             self.pulse('fire'+str(n))
             self.await_task(lambda t:t['history'][-1]['event']=='observation','T-'+str(n))
-        self.cli('set','limits','--researchers',1,'--experiments',1)
+        self.cli('set','limits','--researchers',1)
         self.assertIsNone(self.pulse('over')['task'])
         usage=self.cli('show','settings')['usage']
         self.assertEqual((usage['researchers'],usage['experiments']),(2,2))
@@ -88,12 +88,31 @@ call('agent','report','--text','종료')
         for n in [1,2]:
             self.await_task(lambda t:t['history'][-1]['event']=='report','T-'+str(n))
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
-        self.assertEqual(self.cli('list','attempts')['total'],2)
+        self.assertEqual(self.cli('list','attempts')['total'],4)
+
+    @case("5.08b", "ARC-RUN-010 ARC-RUN-003 ARC-RUN-014 SYS-GOAL-017 ARC-CLI-001")
+    def test_only_researchers_are_limited(self):
+        self.seed()
+        self.cli('set','limits','--researchers',1)
+        self.assertNotIn('experiments',self.cli('show','settings'))
+        self.cli('set','limits','--experiments',3,fail=True)
+        self.worker(PLAN+"""
+a=begin(resource=None)
+b=begin('EXP-1-2',resource=None)
+c=begin('EXP-1-3')
+begin('EXP-1-4',fail=True)
+assert a['resource'] is None and b['resource'] is None
+for row in (a,b,c):
+    end(row)
+call('agent','report','--text','종료')
+""")
+        self.study()
+        self.run_agent('parallel','assigned')
+        self.assertEqual(self.cli('list','attempts')['total'],3)
 
     @case("5.09", "ARC-RUN-015 ARC-RUN-003 SYS-HAI-019")
     def test_disconnect(self):
         self.seed(2)
-        self.cli('set','limits','--experiments',2)
         self.worker(PLAN+"""
 if task['run']==1:
     begin()

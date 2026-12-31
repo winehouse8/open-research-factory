@@ -4,6 +4,7 @@ use serde_json::{Value, json};
 use std::{
     env,
     io::{Read, Write},
+    path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
@@ -20,10 +21,66 @@ fn codex() -> Result<Command> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    if let Some(dir) = env::var_os("ORF_CODEX_HOME") {
-        c.env("CODEX_HOME", dir);
-    }
+    let dir = env::var_os("ORF_CODEX_HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(home).join(".codex"));
+    c.env("CODEX_HOME", dir);
     Ok(c)
+}
+
+// Codex CLI가 도구마다 역할별 권한을 적용한다. 모델에는 현재 과제의 CLI만 전달한다.
+pub fn codex_session(bin: &Path, author: bool) -> Result<Command> {
+    let mut cmd = codex()?;
+    let access = if author { "write" } else { "read" };
+    let mut paths = vec![
+        PathBuf::from("/Library/Developer/CommandLineTools/usr/bin"),
+        PathBuf::from("/usr/bin"),
+        PathBuf::from("/bin"),
+        PathBuf::from("/usr/sbin"),
+    ];
+    let mut files = format!(
+        r#"":minimal"="read","/Library/Developer"="read",{}="read",":workspace_roots"={{"."="{access}",".git"="{access}"}}"#,
+        serde_json::to_string(bin)?
+    );
+    if let Some(path) = env::var_os("ORF_TOOLS") {
+        let dir = std::fs::canonicalize(path)?;
+        ensure!(dir.is_dir(), "도구 디렉터리 필요");
+        files.push_str(&format!(r#",{}="read""#, serde_json::to_string(&dir)?));
+        paths.push(dir);
+    }
+    let records = include_str!("../content/install.md")
+        .split_once("<!-- orf:records -->")
+        .context("연구 기록 작성 지침 필요")?
+        .1;
+    let prompt = format!(
+        "{}\n\n{records}",
+        include_str!("../content/prompts/codex.md")
+    );
+    cmd.env("PATH", env::join_paths(paths)?)
+        .env("LANG", "en_US.UTF-8")
+        .args(["exec", "--ignore-user-config", "--ephemeral", "--json"])
+        .args([
+            "--disable",
+            "apps",
+            "--disable",
+            "plugins",
+            "--disable",
+            "multi_agent",
+        ]);
+    // 셸에는 정리한 환경에서 현재 실행에 필요한 값만 전달한다.
+    for setting in [
+        r#"default_permissions="orf""#,
+        &format!("permissions.orf.filesystem={{{files}}}"),
+        "permissions.orf.network.enabled=true",
+        r#"web_search="live""#,
+        "project_doc_max_bytes=0",
+        "shell_environment_policy.ignore_default_excludes=true",
+        r#"shell_environment_policy.include_only=["PATH","LANG","HOME","TMPDIR","GIT_*","ORF_BIN","ORF_LAB","ORF_URL","ORF_TOKEN"]"#,
+    ] {
+        cmd.args(["-c", setting]);
+    }
+    cmd.arg(prompt);
+    Ok(cmd)
 }
 
 fn local() -> Result<(ureq::Agent, String)> {

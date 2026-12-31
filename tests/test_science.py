@@ -38,6 +38,30 @@ else:
         self.assertTrue(all(report[k] for k in ('cost','reason','counter','evidence')))
         self.assertEqual(self.cli('list','attempts')['total'],0)
 
+    @case("3.13b", "ARC-METHOD-006 SYS-METHOD-007 SYS-LIT-002 SYS-LIT-003")
+    def test_researcher_selects_sources_and_pages(self):
+        self.seed(0)
+        t=self.one(r"""
+if author:
+    assert '읽을 논문 수와 범위를 직접 정한다' in ctx['instructions']['common']
+    rows={}
+    sources=[]
+    for n,page in enumerate([1,7,39],1):
+        uid=call('agent','record-id','LIT',n)['id']
+        url=f'https://example.org/{n}'
+        pos=f'PDF {page}쪽'
+        rows[uid]=[dict(ref='R1',edition='v1',position=pos,scope='선택한 쪽',claim='실험 조건',limits='도표 제외')]
+        sources.append(dict(url=url,limit='도표 제외'))
+        add_doc(uid,'자료 '+str(n),'x-rf-results: [R1]\n',url+' · '+pos)
+    offer(draft(literature=rows,discovery=dict(scope='선택한 접근 비교',prior='기존 질문 대조',sources=sources)))
+else:
+    assert 'PDF 39쪽' in ctx['diff']
+    approve()
+""",(0,0,100,0))
+        report=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
+        self.assertEqual(len(report['discovery']['sources']),3)
+        self.assertIn('PDF 39쪽',self.cli('show','LIT-1-3')['text'])
+
     @case("3.14", "SYS-LIT-002 SYS-LIT-003 ARC-LIT-004 SYS-LIT-005 SYS-METHOD-004")
     def test_source_limits(self):
         self.seed()

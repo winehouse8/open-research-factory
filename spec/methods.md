@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -39,6 +39,8 @@ sources:
 ### ARC-METHOD-006
 
 연구 수행 중 시스템은 문헌 조사·실험·재분석의 순서를 Researcher가 선택할 수 있게 해야 한다.
+
+어떤 논문을 몇 편 읽고 어느 부분까지 확인할지는 연구자가 판단한다. [확인 범위와 한계](#sys-lit-003)를 남긴다.
 
 ### ARC-METHOD-005
 

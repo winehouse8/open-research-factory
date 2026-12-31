@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:36:17Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -16,7 +16,7 @@ sources:
 
 | 주체 | 맡은 일 |
 |---|---|
-| PI | 연구할 문제, 중요한 가치 판단과 자원 한도 |
+| PI | 연구할 문제, 중요한 가치 판단과 연구자 수 |
 | [개인 AI](../content/personal-ai.md) | PI가 필요할 때 부르는 조력자. 연구 현황 설명과 위임받은 조작 |
 | Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
 | Research Reviewer | [연구 변경의 독립 판정](review.md) |
@@ -54,11 +54,11 @@ Researcher가 연구를 시작하거나 이어받을 때 시스템은 미검토 
 
 Researcher가 단서를 검토하면 시스템은 해당 접수 ID에서 검토한 과제와 단서의 사용 여부 및 이유를 확인할 수 있게 해야 한다.
 
-첫 가동 전에 받은 단서도 [첫 발굴](methods.md#sys-method-009)에서 확인한다. 제공한 URL의 논문을 읽지 못했다면 미확인으로 남긴다. PI의 제안도 [통상 검토](review.md#arc-review-001)를 거쳐야 연구 기록이 된다.
+첫 가동 전에 받은 단서도 [첫 발굴](methods.md#sys-method-009)에서 확인한다. 단서를 과제에 전달해도 사용 여부와 이유를 남기기 전까지 다음 연구자에게 계속 제공한다. 여러 과제가 동시에 검토하면 접수 내역에는 첫 판정을, 각 과제의 이력에는 해당 판정을 남긴다. PI의 제안도 [통상 검토](review.md#arc-review-001)를 거쳐야 연구 기록이 된다.
 
 ### ARC-GOAL-003
 
-합의한 연구 문제와 자원 한도 안에서 시스템은 Researcher가 정해진 과제에 매번 사람의 승인 없이 착수할 수 있게 해야 한다.
+연구 범위와 동시 실행 조건을 충족하면 시스템은 Researcher가 정해진 과제에 매번 사람의 승인 없이 착수할 수 있게 해야 한다.
 
 ### ARC-GOAL-004
 
@@ -86,7 +86,7 @@ Researcher가 단서를 검토하면 시스템은 해당 접수 ID에서 검토�
 
 ### SYS-GOAL-017
 
-시스템은 PI가 연구 범위와 자원 한도를 설정할 수 있게 해야 한다.
+시스템은 PI가 연구 범위와 동시 실행할 연구자 수를 설정할 수 있게 해야 한다.
 
 ### ARC-GOAL-018
 

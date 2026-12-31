@@ -192,18 +192,30 @@ fn view(
             {
                 write!(
                     html,
-                    "<section><b>{} · {}</b><p>{}</p><p>{}</p></section>",
+                    "<section><b>{} · {}</b><p>{}</p><p>{}</p>",
                     text(p, "id"),
                     if p["cancelled"] == true {
                         "취소"
                     } else if p["task"].is_null() {
                         "접수"
+                    } else if p["decision"].is_null() {
+                        "미검토"
+                    } else if p["decision"]["use"] == "yes" {
+                        "사용"
                     } else {
-                        "전달"
+                        "미사용"
                     },
                     text(p, "source"),
                     text(p, "text")
                 )?;
+                if let Some(task) = p["decision"]["task"].as_str() {
+                    write!(
+                        html,
+                        r#"<a href="/?lab={name}&amp;id={task}">{task}</a> · {}"#,
+                        text(&p["decision"], "reason")
+                    )?;
+                }
+                html.push_str("</section>");
                 if owner && p["allowed"].as_array().is_some_and(|a| !a.is_empty()) {
                     let id = text(p, "id");
                     let field = if p["kind"] == "literature" {
@@ -511,12 +523,10 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
     let version = &c["version"];
     write!(
         html,
-        r#"<h1>설정</h1><p class="meta">설정 {version}판 · {} · 연구자 {}/{} · 실험 {}/{}</p>"#,
+        r#"<h1>설정</h1><p class="meta">설정 {version}판 · {} · 연구자 {}/{}</p>"#,
         label(&c["mode"]),
         c["usage"]["researchers"],
-        c["researchers"],
-        c["usage"]["experiments"],
-        c["experiments"]
+        c["researchers"]
     )?;
     if !owner {
         write!(
@@ -548,13 +558,12 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         html,
         r#"<form data-cmd="set mode {op}" data-version="{version}"><button>{title}</button></form>
     <form data-cmd="set scope" data-version="{version}"><label>연구 범위<textarea name="text" required>{}</textarea></label><button>범위 저장</button></form>
-    <form data-cmd="set limits" data-version="{version}"><h2>동시 실행 한도</h2>
-    <label>연구자<input type="number" name="researchers" min="1" required value="{}"></label>
-    <label>실험<input type="number" name="experiments" min="1" required value="{}"></label><button>한도 저장</button></form>
+    <form data-cmd="set limits" data-version="{version}"><h2>연구자</h2>
+    <label>동시에 실행할 연구자 수<input type="number" name="researchers" min="1" required value="{}"></label>
+    <button>연구자 수 저장</button></form>
     <form data-cmd="set selection" data-version="{version}"><h2>연구 선택 비율</h2><small>합계 100% 또는 모두 0%</small>"#,
         text(c, "scope"),
-        c["researchers"],
-        c["experiments"]
+        c["researchers"]
     )?;
     for key in crate::control::ACTIONS {
         write!(

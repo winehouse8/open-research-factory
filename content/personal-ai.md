@@ -50,7 +50,7 @@ orf set mode running
 orf status --json
 ```
 
-질문이 없고 새 질문 발굴을 켜 두었다면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 접수 ID를 열면 검토한 과제와 사용 여부를 알 수 있다. 제출한 질문·가설은 검토와 병합 전까지 추첨에 들어가지 않는다.
+질문이 없고 새 질문 발굴을 켜 두었다면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 아직 판단하지 않은 단서는 다음 과제에도 전달된다. 접수 ID를 열면 처음 검토한 과제와 사용 여부를 알 수 있다. 같은 시점에 검토한 다른 과제의 판단은 해당 과제의 이력에 남는다. 제출한 질문·가설은 검토와 병합 전까지 추첨에 들어가지 않는다.
 
 ## 도움말과 연구실 선택
 
@@ -98,7 +98,7 @@ orf list proposals
 | `orf show T-17 --history` | 관측·중단·보완·최종 판정·반영 결과까지 시간순으로 읽는 과제 이력과 연구 문서 링크 |
 | `orf show R-17` | 사람이 결정할 일, 답변 상태와 실제 과제 상태 |
 | `orf show P-12` | 사람이 제출한 단서와 후속 연구가 있으면 그 링크 |
-| `orf show settings` | 연구 범위, 가동 상태, 기본 확률, 자원 한도와 사용량, 연결 상태 |
+| `orf show settings` | 연구 범위, 가동 상태, 기본 확률, 연구자 수와 사용 현황, 연결 상태 |
 | `orf show selection` | 지금 추첨한다면 각 질문·가설이 선택될 확률과 제외 이유 |
 | `orf show instructions researcher` | 공통 지침의 출처와 이 연구실의 역할별 추가 지침 |
 
@@ -210,13 +210,13 @@ orf show selection
 orf set selection --exploit 0 --discover-question 0 --discover-hypothesis 0 --revisit 0
 ```
 
-### 3. 동시 실행 한도
+### 3. 동시에 실행할 연구자 수
 
 ```sh
-orf set limits --researchers 2 --experiments 1
+orf set limits --researchers 2
 ```
 
-동시에 실행할 Researcher 수와 실험 수 중 바꿀 항목만 양의 정수로 지정한다. 연구자 세 명을 쓰려면 `orf set limits --researchers 3`으로 바꾼다. [한 가설은 한 과제](../spec/cycle.md#arc-cycle-038)만 맡는다. 한도를 낮춰도 진행 중인 일은 계속한다. [검토자](../spec/review.md#arc-review-004)는 한 번에 한 건을 검토한다.
+연구자 수를 양의 정수로 지정한다. 실험 수에는 한도가 없다. [한 가설은 한 과제](../spec/cycle.md#arc-cycle-038)만 맡는다. 한도를 낮춰도 진행 중인 일은 계속한다. [검토자](../spec/review.md#arc-review-004)는 한 번에 한 건을 검토한다.
 
 ### 4. 연구 범위
 
