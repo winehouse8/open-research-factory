@@ -162,3 +162,82 @@ call('agent','report','--text','진행 상황')
         back=self.run_agent('restart','assigned')
         self.assertEqual(back['id'],'T-1')
         self.assertEqual(self.cli('status')['tasks'],2)
+
+    @case("5.04", "ARC-REVIEW-004 ARC-MERGE-007 ARC-MERGE-008 ARC-MERGE-002 ARC-CYCLE-006")
+    def test_sequential_merge(self):
+        self.seed(2)
+        self.cli('set','limits','--researchers',2)
+        self.worker("""
+if author:
+    if task['id']=='T-1':
+        observe('첫 작성')
+        while call('status')['tasks']<2:time.sleep(.06)
+    if task['id']=='T-2' and task['submitted']:
+        assert '충돌' in str(task['history'])
+        git('reset','--hard',task['base'])
+        assert '반영 T-1' in Path('research/index.md').read_text()
+        submit('수정 T-2')
+    else:
+        submit('반영 '+task['id'])
+else:
+    if task['id']=='T-1':
+        observe('판정 대기')
+        while call('show','settings')['scope']!='판정':time.sleep(.06)
+    else:
+        assert '수정 T-2' in ctx['diff'] and '반영 T-2' not in ctx['diff']
+    call('agent','approve',*pair,'--checked','--text','최종판 대조')
+""")
+        self.study()
+        self.pulse('author1')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.pulse('parallel')
+        self.await_task(lambda t:t['role']=='research-reviewer')
+        if not self.task()['run']:
+            self.pulse('judge')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        if not self.task('T-2')['run'] and self.task('T-2')['role']=='researcher':
+            self.pulse('author2')
+        old=self.await_task(lambda t:t['role']=='research-reviewer','T-2')['submitted']
+        self.assertEqual(self.cli('show','settings')['usage']['reviewers'],1)
+        self.assertIsNone(self.pulse('blocked')['task'])
+        self.cli('set','scope','--text','판정')
+        self.await_task(lambda t:t['stage']=='done')
+        head=self.git('rev-parse','main')
+        self.pulse('conflict')
+        back=self.await_task(lambda t:t['role']=='researcher','T-2')
+        self.assertIn('충돌',str(back['history'][-1]))
+        self.assertEqual(self.git('rev-parse','main'),head)
+        self.run_agent('rewrite','assigned','T-2')
+        t=self.run_agent('reread','done','T-2')
+        self.assertNotEqual(old,t['submitted'])
+        self.assertEqual(t['base'],head)
+        data=(self.root/'research/index.md').read_text()
+        self.assertIn('반영 T-1',data)
+        self.assertIn('수정 T-2',data)
+        self.assertNotIn('반영 T-2',data)
+        self.assertEqual([self.cli('show',h)['cycles'] for h in ['H-001','H-002']],[1,1])
+
+    @case("5.12", "ARC-GOAL-005 SYS-GOAL-006 SYS-GOAL-015 SYS-GOAL-016")
+    def test_pi_decision(self):
+        self.seed()
+        self.doc('EXP-001','','독립 표본 1개')
+        self.commit()
+        self.cli('set','scope','--text','공개 표본만')
+        self.worker("""
+assert '독립 표본' in call('show','EXP-001')['text']
+call('set','scope','--text','비공개 포함',fail=True)
+observe('공개 근거는 한 표본뿐','EXP-001')
+call('agent','request','--text','비공개 접근 여부','--reason','공개 표본 부족','--resume','범위 변경 전에는 추가 조사 보류')
+call('agent','request','--text','논문화 검토','--reason','EXP-001 근거 · 독립 재현 미확인','--resume','사람이 판단해야 외부 발행')
+call('agent','report','--text','승인 전 대기')
+""")
+        self.study()
+        t=self.run_agent('ask','assigned')
+        self.assertTrue(t['problem'])
+        self.assertEqual(self.cli('show','settings')['scope'],'공개 표본만')
+        self.assertEqual([e['event'] for e in t['history']][-4:],['observation','request','request','report'])
+        self.assertIn('EXP-001',self.cli('show','R-2')['reason'])
+        self.cli('reply','R-2','--decline')
+        self.assertTrue(self.task()['problem'])
+        self.assertEqual(self.cli('list','attempts')['items'],[])

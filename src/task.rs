@@ -421,25 +421,43 @@ impl Lab {
                 finish = Some((Stage::Assigned, json!({"text":need(&o,"text")?})));
             }
             ["agent", "submit", sha, rest @ ..] if author => {
-                let o = options(rest, &["text"])?;
+                let o = options(rest, &["text", "study"])?;
+                let study: Value = o
+                    .get("study")
+                    .map(|s| serde_json::from_str(s))
+                    .transpose()?
+                    .unwrap_or_default();
                 ensure!(store::oid(sha), "전체 커밋 ID 필요");
                 task.staged = Some(sha.to_string());
                 finish = Some((
                     Stage::Register,
-                    json!({"text":need(&o,"text")?,"commit":sha}),
+                    json!({"text":need(&o,"text")?,"commit":sha,"study":study}),
                 ));
             }
             ["agent", op @ ("revise" | "approve"), base, sha, rest @ ..] if !author => {
-                let o = options(rest, &["text", "reason", "checked"])?;
+                let o = options(
+                    rest,
+                    &["text", "reason", "checked", "rank-checked", "advice"],
+                )?;
                 ensure!(
                     *base == task.base && Some(*sha) == task.submitted.as_deref(),
                     "현재 판본 쌍 필요"
                 );
                 let approved = *op == "approve";
                 if approved {
+                    if crate::submission::latest(task).is_some_and(|v| v["hypotheses"].is_object())
+                    {
+                        ensure!(
+                            o.contains_key("rank-checked"),
+                            "두 순위표와 쌍대비교 확인 필요"
+                        );
+                    }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
                 } else {
                     need(&o, "reason")?;
+                }
+                if let Some(note) = o.get("advice") {
+                    task.event("advice", json!({"text":note,"commit":sha}));
                 }
                 let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
                 finish = Some((

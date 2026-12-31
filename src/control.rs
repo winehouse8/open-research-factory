@@ -27,7 +27,10 @@ pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
             "알 수 없거나 중복된 옵션"
         );
         i += 1;
-        let v = if matches!(k, "preview" | "clear" | "decline" | "history" | "checked") {
+        let v = if matches!(
+            k,
+            "preview" | "clear" | "decline" | "history" | "checked" | "rank-checked"
+        ) {
             "true"
         } else {
             let value = *args.get(i).context("입력값 필요")?;

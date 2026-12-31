@@ -57,6 +57,21 @@ impl Runtime {
             .iter()
             .find(|s| s.token == token && s.name == name)
             .context("인증 실패")?;
+        if let [agent, op, sha, rest @ ..] = args
+            && agent == "agent"
+            && op == "submit"
+            && lab.tasks[session.idx].role == RESEARCHER
+            && lab.tasks[session.idx].run == Some(session.run)
+        {
+            crate::submission::inspect(
+                lab,
+                session.idx,
+                root,
+                &self.workspace(name).join(&lab.tasks[session.idx].id),
+                sha,
+                rest,
+            )?;
+        }
         lab.agent(session.idx, session.run, &session.context, args, root, name)
     }
     pub fn reap(&mut self, name: &str, lab: &mut Lab) -> Result<()> {
@@ -199,6 +214,18 @@ impl Runtime {
             !work.is_symlink() && work.canonicalize()? == work,
             "작업 사본 경로 오류"
         );
+        if author && git(&work, &["cat-file", "-e", &rev]).is_err() {
+            git(
+                &work,
+                &[
+                    "fetch",
+                    "--quiet",
+                    "--no-tags",
+                    root.to_str().unwrap(),
+                    &rev,
+                ],
+            )?;
+        }
         if !author && (t.submitted.is_none() || t.resolve(root) != t.submitted) {
             t.problem = Some("등록본 불일치 · 지정 판본 복원 후 재개".into());
             t.stage = Stage::Review;

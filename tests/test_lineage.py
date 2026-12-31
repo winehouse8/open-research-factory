@@ -209,3 +209,26 @@ else:
         self.assertTrue(self.cli('show','H-003')['recheck'])
         self.assertFalse(self.cli('show','Q-001')['recheck'])
         self.assertEqual(self.cli('status')['tasks'],4)
+
+    @case("4.05b", "ARC-EVID-006 ARC-EVID-007 ARC-MERGE-010")
+    def test_withdrawn_premise_cannot_merge(self):
+        self.seed()
+        self.source()
+        self.commit()
+        self.retract()
+        old=self.git('rev-parse','main')
+        self.worker(r"""
+if author:
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]')+'\n[근거](../literature/LIT-001.md)')
+    git('add',str(p))
+    submit()
+else:
+    call('agent','approve',*pair,'--checked','--text','철회를 놓친 판정')
+""")
+        self.study()
+        self.run_agent('write','assigned')
+        end=self.run_agent('stale','assigned')
+        self.assertEqual(end['role'],'researcher')
+        self.assertIn('철회',end['history'][-1]['detail']['reason'])
+        self.assertEqual(self.git('rev-parse','main'),old)

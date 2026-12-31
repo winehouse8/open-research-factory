@@ -6,6 +6,7 @@ mod resources;
 mod runtime;
 mod selection;
 mod store;
+mod submission;
 mod task;
 mod web;
 use anyhow::{Context, Result, bail, ensure};

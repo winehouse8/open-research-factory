@@ -1,4 +1,4 @@
-from lab import Lab,case
+from lab import Lab,case,ROOT
 
 
 APPROVE="""
@@ -242,28 +242,23 @@ else:
     @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023")
     def test_only_original_target_gets_credit(self):
         self.seed()
-        self.worker(r"""
+        self.worker((ROOT/'tests/study.py').read_text()+r"""
 reports=[e for e in task['history'] if e['event']=='report']
 if author:
-    if not reports:
-        uid=call('agent','record-id','H',1)['id']
-        folder=Path('research/hypotheses')
-        p=folder/(uid+'.md')
-        p.write_text((folder/'H-001.md').read_text().replace('H-001',uid)+'\n새 설명\n')
-        with (folder/'index.md').open('a') as f:
-            f.write(f'- [{uid}]({uid}.md) — 새 설명\n')
-        r=Path('research/ranking.md')
-        r.write_text(r.read_text().replace(']',f', "{uid}"]'))
-        git('add','research')
-        submit('새 가설과 순위 제안')
-    else:
+    uid=call('agent','record-id','H',1)['id']
+    h=create_hyp(uid,direction='예측 '+uid)
+    ids=['H-001']+[f'H-{j}-1' for j in range(1,int(task['id'][2:])+1)]
+    ranking(ids,ids)
+    if reports:
         assert reports[-1]['detail']['decision']=='revise'
-        submit('독립 대조군 추가')
+        with open('research/index.md','a') as f:f.write('\n독립 대조군 추가\n')
+    pairs={k:f'H-001 > {uid} | 선행 관측' for k in ['importance','novelty']}
+    offer(draft(hypotheses={uid:h},pairs={uid:pairs}))
 elif len(reports)==1:
     revise()
 else:
     assert '독립 대조군 추가' in ctx['diff']
-    call('agent','approve',*pair,'--checked','--text','수정 확인')
+    approve('수정 확인','--rank-checked')
 """)
         self.study()
         for i in (1,2):
