@@ -340,6 +340,24 @@ impl Lab {
     ) -> Result<Value> {
         let r = records.get(id).context("기록 없음")?;
         let mut value = r.describe(id, commit, lab);
+        // related에는 단순 인용도 섞인다. 소속은 가설이 명시한 질문으로만 정한다.
+        if matches!(r.kind(), "Question" | "Hypothesis") {
+            let question = r.kind() == "Question";
+            let links: Vec<_> = r
+                .related
+                .iter()
+                .filter_map(|key| {
+                    let peer = records.get(key)?;
+                    let answers = if question {
+                        peer.kind() == "Hypothesis" && peer.questions().any(|q| q == id)
+                    } else {
+                        peer.kind() == "Question" && r.questions().any(|q| q == key)
+                    };
+                    answers.then(|| json!({"id":key, "title":peer.meta["title"]}))
+                })
+                .collect();
+            value[if question { "hypotheses" } else { "questions" }] = json!(links);
+        }
         let settings = &self.settings;
         if let Some(e) = &records.ranking_error {
             value["importance"] = Value::Null;

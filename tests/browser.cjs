@@ -62,6 +62,43 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        }
        await fit(v);
     }
+ }else if(x.scenario==='question-map'){
+    for(const v of [p,await open(1280,x.read)]){
+       const group=q=>v.locator('[data-question="'+q+'"]');
+       const a=group('Q-001'), b=group('Q-002'), c=group('Q-003');
+       for(const [card,ids] of [[a,['H-001']],[b,['H-001','H-002']],[c,[]]]){
+          await card.getByRole('heading',{name:/연구 질문/}).waitFor();
+          const hs=card.locator('[data-hypothesis]');
+          assert.deepEqual(await hs.evaluateAll(x=>x.map(el=>el.dataset.hypothesis)),ids);
+          for(const id of ids){
+             const h=card.locator('[data-hypothesis="'+id+'"]');
+             await h.getByRole('heading',{name:/가설/}).waitFor();
+             assert((await h.innerText()).includes(id));
+             assert((await h.boundingBox()).y>(await card.getByRole('heading',{name:/연구 질문/}).boundingBox()).y);
+          }
+       }
+       await text(c,'연결된 가설이 없습니다');
+       await fit(v);
+       await a.getByRole('link',{name:'행동 비용이 거리 순서를 결정한다'}).click();
+       await v.getByRole('heading',{level:1,name:/가설/}).waitFor();
+       await text(v,'이 가설이 답하는 질문');
+       assert.equal(await v.getByRole('link',{name:'학습 속도를 높일 수 있을까?'}).count(),0);
+       await link(v,'새 제목으로 바뀐 질문');
+       await v.getByRole('heading',{level:1,name:/연구 질문/}).waitFor();
+       await text(v,'이 질문에 대한 가설');
+       await link(v,'반복이 오차를 낮춘다');
+       await text(v,'이 가설이 답하는 질문');
+       await fit(v);
+    }
+    await p.setViewportSize({width:320,height:700});
+    const old=await p.request.get(x.url+'/?lab=demo&id=H-001&at='+x.before,{headers:{Authorization:'Bearer '+x.read}});
+    const html=await old.text();
+    assert(html.includes('계획 비용을 예측할 수 있을까?'));
+    assert(html.includes('id=Q-002&amp;at='+x.before));
+    assert(!html.includes('새 제목으로 바뀐 질문'));
+    await link(p,'demo 연구실');
+    await text(p,'표현은 언제 전이될까?');
+    await fit(p);
  }else if(x.scenario==='sources'){
     await text(p,x.root);
     await link(p,'연구 목적');

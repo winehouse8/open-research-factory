@@ -24,15 +24,67 @@ section,.purpose{background:white;padding:21px;border:1px solid var(--rule);bord
 .pill{border-radius:20px;padding:4px 11px;font-size:13px;font-weight:600;background:#dff3ea;color:#095641;white-space:nowrap}
 .warn{color:#933e1d;background:#ffefdd;padding:10px;border-radius:6px;margin-top:8px}
 .entry{padding:15px 0;border-top:1px solid var(--rule)}.entry:last-child{padding-bottom:0}.entry p{font-size:15px;margin:4px 0;color:#314846}
-.stats{display:flex;gap:6px 20px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-top:10px}.stats b{color:#1d5148}
 .history{list-style:none;padding:0;margin:0}.history li{position:relative;border-left:1px solid #c3dad2;margin-left:7px;padding:0 0 23px 22px}
 .history li:before{content:"";position:absolute;width:10px;height:10px;background:#168d72;border:3px solid #ecf7f4;border-radius:50%;left:-9px;top:4px}
 .history li:last-child{border-color:transparent;padding-bottom:0}.history p{margin:5px 0}.links a{margin-right:14px;font-size:14px}
 pre{font:15px/1.75 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}footer{margin-top:26px}
 @media(max-width:700px){header div,main{padding-left:16px;padding-right:16px}header div{min-height:56px}header a{font-size:15px}header button{font-size:13px}
-main{padding-top:20px}.grid{display:block}section,.purpose{padding:16px}form{padding:20px}.stats{gap:6px 13px}h2{font-size:17px}}
+main{padding-top:20px}.grid{display:block}section,.purpose{padding:16px}form{padding:20px}h2{font-size:17px}}
 nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-bottom:20px}
-article+article{margin-top:24px;border-top:3px solid var(--rule)}article>.entry:first-child{font-weight:600}article>.entry:first-child p{font-weight:400}
+nav a{font-weight:550;text-decoration:none;padding:4px 0;overflow-wrap:anywhere}
+nav a:hover,.research a:hover{text-decoration:underline}
+.mission{font-size:14px;margin:10px 0}
+.mission summary{width:fit-content;font-weight:600}
+.mission p{max-width:70ch;margin:8px 0}
+.map-title{display:flex;justify-content:space-between;align-items:baseline;gap:2px 8px;flex-wrap:wrap;margin:20px 0 10px}
+.map-title h2{margin:0}
+.map-title span,.empty,.metrics{font-size:13px;color:var(--muted)}
+.research,.record,.connected a{word-break:keep-all;overflow-wrap:anywhere}
+article,.connected{border-radius:14px;background:white;border:1px solid #cfdfda}
+article+article{margin-top:18px}
+.question{border-radius:13px 13px 0 0;background:#e7f4ef;padding:18px 20px}
+h3,h4{margin:0;line-height:1.45;letter-spacing:-.35px}
+h3{font-size:20px}
+h4{font-size:17px}
+.research a{display:block;text-decoration:none;color:#1e302e}
+.question a{color:#103f37}
+.research a:after{content:"";display:inline-block;width:6px;height:6px;margin:0 3px 2px 8px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}
+.kind{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px;line-height:22px;font-weight:700;letter-spacing:0;color:var(--green);margin-bottom:5px}
+.kind code,.connected code{font-size:12px;letter-spacing:0;font-weight:600;background:#d4eae2;color:#145845;border-radius:5px;padding:1px 6px}
+.hypothesis .kind,[data-kind=Hypothesis] .kind{color:#5543a2}
+.hypothesis .kind code,[data-kind=Hypothesis] .kind code,[data-kind=Question] .connected code{color:#5543a2;background:#efedfb}
+.research p:not(.empty){font-size:15px;color:#435552;margin-top:5px}
+.empty{padding:15px 20px}
+.hypothesis{position:relative;margin:0 20px 0 39px;padding:17px 0 19px}
+.hypothesis+.hypothesis{box-shadow:0 -1px var(--rule)}
+.hypothesis:before{content:"";position:absolute;left:-19px;top:0;bottom:0;border-left:1.5px solid #bfcecb}
+.hypothesis:last-child:before{height:28px}
+.hypothesis:after{content:"";position:absolute;top:27px;left:-19px;width:12px;border-top:1.5px solid #bfcecb}
+.evidence{float:right;margin-left:4px;font-size:12px;line-height:22px;font-weight:600;border-radius:12px;padding:0 9px;background:#eff2f5;color:#46566a}
+.evidence[data-state="조건부 지지"]{color:#11614a;background:#e0f5ec}
+.evidence[data-state="근거 상충"]{color:#814610;background:#fff2d6}
+.evidence[data-state="반증"]{color:#9b3035;background:#fdebed}
+.metrics{display:flex;flex-wrap:wrap;gap:4px 0;margin-top:12px;line-height:1.2;font-variant-numeric:tabular-nums}
+.metrics b{color:#1d3734}
+.metrics span+span{border-left:1px solid var(--rule);padding-left:12px;margin-left:12px}
+.record>p{margin-top:12px;color:#435552}
+.connected{padding:16px 20px;margin-top:22px}
+.connected h2{font-size:16px}
+.connected div{display:flex;align-items:baseline;gap:10px;padding:10px 0;border-top:1px solid var(--rule)}
+.connected div:last-child{padding-bottom:0}
+.connected code{flex:none;max-width:35%}
+@media(max-width:760px){
+  nav{font-size:13px;gap:5px 12px;justify-content:space-between}
+  .grid{display:block}
+  .map-title{margin-top:22px}
+  .question,.connected{padding:15px 16px}
+  h3{font-size:18px}
+  h4{font-size:16px}
+  .hypothesis{margin:0 14px 0 32px}
+  .hypothesis:before,.hypothesis:after{left:-16px}
+  .hypothesis:after{width:10px}
+  .metrics span+span{padding-left:9px;margin-left:9px}
+}
 form[data-cmd]{margin:14px 0;max-width:640px;padding:20px}section form[data-cmd]{padding:0;border:none}
 form[data-cmd] button{width:auto;margin:4px 6px 0 0}button[value]{color:var(--green);background:white}
 textarea{display:block;margin:6px 0 12px;width:100%;min-height:80px;border-radius:7px;border:1px solid #b3c8c2;font:inherit;padding:10px}

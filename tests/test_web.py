@@ -27,6 +27,27 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.cli('set','active','H-002','false')
         browser(self,'dashboard',cause=self.cli('show','H-002')['restricted_by'])
 
+    @case("6.01b", "SYS-HAI-001 SYS-HAI-026 SYS-HAI-027 SYS-HAI-014 ARC-HYP-008")
+    def test_question_map(self):
+        self.descriptions={
+            'Q-001':('표현은 언제 전이될까?', '관측이 바뀌는 조건을 살핀다.'),
+            'Q-002':('계획 비용을 예측할 수 있을까?', '행동 비용과 비교한다.'),
+            'Q-003':('학습 속도를 높일 수 있을까?', '발상만 인용한 질문이다.'),
+            'H-001':('행동 비용이 거리 순서를 결정한다', '조건과 비교 대상이 같다.'),
+            'H-002':('반복이 오차를 낮춘다', '긴 용어 '+('LongTermMemory'*7)),
+        }
+        self.seed(2,questions=3,multi=True)
+        self.doc('H-002','x-rf-questions: [Q-002]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+                 '[질문](../questions/Q-002.md)')
+        self.doc('Q-003','x-rf-uses: [{ref: "H-001@1", role: 발상}]\n',
+                 '[인용](../hypotheses/H-001.md)')
+        before=self.commit()
+        self.assertIn('Q-003',self.cli('show','H-001')['related'])
+        self.descriptions['Q-002']=('새 제목으로 바뀐 질문', '판본이 달라졌다.')
+        self.doc('Q-002',rev=2)
+        self.commit()
+        browser(self,'question-map',before=before)
+
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
     def test_sources(self):
         self.seed()

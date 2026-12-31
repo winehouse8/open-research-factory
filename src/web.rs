@@ -368,18 +368,22 @@ fn view(
                 words.extend(["--at", rev]);
             }
             let d = read(&words)?;
-            let title = text(&d, "title");
-            let heading = if title.starts_with(doc) {
-                title
+            if d["type"] == "Question" || d["type"] == "Hypothesis" {
+                research_record(&mut html, &name, &d)?;
             } else {
-                format!("{} · {title}", esc(doc))
-            };
-            write!(
-                html,
-                r#"<div class="top"><h1>{heading}</h1></div><small>판본 {}</small><section><pre>{}</pre></section>"#,
-                text(&d, "commit"),
-                text(&d, "text")
-            )?;
+                let title = text(&d, "title");
+                let heading = if title.starts_with(doc) {
+                    title
+                } else {
+                    format!("{} · {title}", esc(doc))
+                };
+                write!(
+                    html,
+                    r#"<div class="top"><h1>{heading}</h1></div><small>판본 {}</small><section><pre>{}</pre></section>"#,
+                    text(&d, "commit"),
+                    text(&d, "text")
+                )?;
+            }
             let commit = text(&d, "commit");
             for link in d["uses"].as_array().into_iter().flatten() {
                 let source = text(link, "ref");
@@ -436,8 +440,8 @@ fn view(
             write!(
                 html,
                 r#"<div class="top"><h1>연구 현황</h1><span class="pill">{}</span></div>
-    <div class="meta">실행 중 {} · 대기 {} · 누적 과제 {} · <a href="/?lab={name}&amp;id=intent">목적 원문</a></div>{}
-    <div class="purpose"><h2>연구 목적</h2><p>{}</p></div><div class="grid"><section><h2>연구 질문과 가설</h2>"#,
+    <div class="meta">실행 중 {} · 대기 {} · 누적 과제 {}</div>{}
+    <details class="mission"><summary>연구 목적</summary><p>{}</p><a href="/?lab={name}&amp;id=intent">목적 원문</a></details><div class="grid">"#,
                 label(&s["mode"]),
                 s["active"],
                 s["waiting"],
@@ -446,46 +450,9 @@ fn view(
                 esc(purpose.trim())
             )?;
             let qs = read(&["list", "questions", "--limit", "1000000"])?;
-            if qs["total"] == 0 {
-                html.push_str("<p>아직 등록된 질문이 없습니다.</p>")
-            }
-            for q in qs["items"].as_array().into_iter().flatten() {
-                write!(
-                    html,
-                    r#"<article data-question="{}"><div class="entry"><a href="{}">{}</a><p>{}</p></div>"#,
-                    text(q, "id"),
-                    text(q, "url"),
-                    text(q, "title"),
-                    text(q, "description")
-                )?;
-                let hs = read(&[
-                    "list",
-                    "hypotheses",
-                    "--related",
-                    q["id"].as_str().unwrap(),
-                    "--limit",
-                    "1000000",
-                ])?;
-                for h in hs["items"].as_array().into_iter().flatten() {
-                    write!(
-                        html,
-                        r#"<div class="entry" data-hypothesis="{}"><div class="row"><a href="{}">{}</a><span class="pill">{}{}</span></div>
-         <p>{}</p><div class="stats"><span>중요도 <b>{}위</b></span><span>신규성 <b>{}위</b></span><span>완료 <b>{}회</b></span></div>{}</div>"#,
-                        text(h, "id"),
-                        text(h, "url"),
-                        text(h, "title"),
-                        text(h, "evidence"),
-                        if h["hold"] == true { " · 보류" } else { "" },
-                        text(h, "description"),
-                        h["importance"],
-                        h["novelty"],
-                        h["cycles"],
-                        alert(&h["restriction"])
-                    )?;
-                }
-                html.push_str("</article>");
-            }
-            html.push_str("</section><div>");
+            let hs = read(&["list", "hypotheses", "--limit", "1000000"])?;
+            question_map(&mut html, &qs, &hs)?;
+            html.push_str("<div>");
             if let Some(requests) = s["inbox"].as_array().filter(|r| !r.is_empty()) {
                 html.push_str("<section><h2>받은 요청</h2>");
                 for r in requests {
@@ -523,6 +490,122 @@ fn view(
         }
     }
     Ok(html)
+}
+
+// 한 가설이 여러 질문에 답해도 가설 수와 연구 횟수는 원래 기록을 기준으로 한다.
+fn question_map(html: &mut String, qs: &Value, hs: &Value) -> Result<()> {
+    let questions = qs["items"].as_array().context("질문 목록 없음")?;
+    let hypotheses = hs["items"]
+        .as_array()
+        .context("가설 목록 없음")?
+        .iter()
+        .map(|h| (h["id"].as_str().unwrap(), h))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    write!(
+        html,
+        r#"<div class="research"><div class="map-title"><h2>연구 질문과 가설</h2><span>질문 {}개 · 가설 {}개</span></div>"#,
+        questions.len(),
+        hypotheses.len()
+    )?;
+    if questions.is_empty() {
+        html.push_str("<section>아직 등록된 질문이 없습니다.</section>");
+    }
+    for q in questions {
+        let qid = text(q, "id");
+        let links = q["hypotheses"]
+            .as_array()
+            .context("질문에 연결된 가설 목록 없음")?;
+        write!(
+            html,
+            r#"<article data-question="{qid}">
+          <div class="question">
+            <h3><span class="kind">연구 질문 <code>{qid}</code></span>
+              <a href="{}">{}</a></h3>
+            <p>{}</p>{}
+          </div>"#,
+            text(q, "url"),
+            text(q, "title"),
+            text(q, "description"),
+            alert(&q["restriction"])
+        )?;
+        if links.is_empty() {
+            html.push_str(r#"<p class="empty">아직 연결된 가설이 없습니다.</p>"#);
+        }
+        for item in links {
+            let h = hypotheses
+                .get(item["id"].as_str().unwrap())
+                .context("가설 정보 없음")?;
+            let hid = text(h, "id");
+            let hold = if h["hold"] == true { " · 보류" } else { "" };
+            let rank = |key: &str| {
+                h[key]
+                    .as_u64()
+                    .map_or_else(|| "확인 필요".to_string(), |n| format!("{n}위"))
+            };
+            write!(
+                html,
+                r#"<div data-hypothesis="{hid}" class="hypothesis">
+              <span class="evidence" data-state="{}">{}{hold}</span>
+              <h4><span class="kind">가설 <code>{hid}</code></span>
+                <a href="{}">{}</a></h4>
+              <p>{}</p>
+              <div class="metrics"><span>중요도 <b>{}</b></span><span>신규성 <b>{}</b></span><span>완료 <b>{}회</b></span></div>{}
+            </div>"#,
+                text(h, "evidence"),
+                text(h, "evidence"),
+                text(h, "url"),
+                text(h, "title"),
+                text(h, "description"),
+                rank("importance"),
+                rank("novelty"),
+                h["cycles"],
+                alert(&h["restriction"])
+            )?;
+        }
+        html.push_str("</article>");
+    }
+    html.push_str("</div>");
+    Ok(())
+}
+
+fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
+    let (kind, links, heading) = if d["type"] == "Question" {
+        ("연구 질문", "hypotheses", "이 질문에 대한 가설")
+    } else {
+        ("가설", "questions", "이 가설이 답하는 질문")
+    };
+    let commit = text(d, "commit");
+    write!(
+        html,
+        r#"<div class="record" data-kind="{}"><h1><span class="kind">{kind} <code>{}</code></span>{}</h1>
+        <p>{}</p><div class="connected"><h2>{heading}</h2>"#,
+        text(d, "type"),
+        text(d, "id"),
+        text(d, "title"),
+        text(d, "description")
+    )?;
+    let peers = d[links].as_array().context("연결 정보 없음")?;
+    if links == "hypotheses" && peers.is_empty() {
+        html.push_str("<p>아직 연결된 가설이 없습니다.</p>");
+    }
+    for peer in peers {
+        let id = text(peer, "id");
+        write!(
+            html,
+            r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
+            text(peer, "title")
+        )?;
+    }
+    let raw = d["text"].as_str().context("원문 없음")?;
+    let (_, body) = crate::store::header(raw)?;
+    write!(
+        html,
+        r#"</div></div><section><h2>연구 기록</h2><pre>{}</pre>
+       <details><summary>판본과 메타데이터</summary><code>{commit}</code><pre>{}</pre></details></section>"#,
+        esc(body.trim()),
+        esc(raw.trim_end_matches(body).trim())
+    )?;
+    Ok(())
 }
 
 fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
