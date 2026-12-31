@@ -261,11 +261,22 @@ impl Lab {
         );
         let usage = json!({"researchers":self.usage(RESEARCHER),"experiments":self.active_experiments().len(),"reviewers":self.usage(REVIEWER)});
         match words.as_slice() {
-            ["status"] => Ok(
-                json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
+            ["status"] => {
+                let mut problem = match store::load(root, &commit) {
+                    Ok(r) => r.problem(),
+                    Err(e) => Some(e.to_string()),
+                };
+                if self.settings.provider == "codex"
+                    && let Err(e) = crate::provider::codex_home()
+                {
+                    problem = Some(e.to_string());
+                }
+                Ok(
+                    json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
  "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(root,&commit),
- "problem":match store::load(root,&commit){Ok(r)=>r.problem(),Err(e)=>Some(e.to_string())}}),
-            ),
+ "problem":problem}),
+                )
+            }
             ["show", "selection"] => Ok(json!(self.plan(&store::load(root, &commit)?, &commit))),
             ["show", id, tail @ ..] if id.starts_with("T-") => {
                 let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;

@@ -91,4 +91,17 @@ python3 tests/run.py --live
 
 첫 시도에서만 계획을 등록한다. 같은 ID로 재시도할 때는 `--code`와 `--input`을 다시 지정한다. 설계가 바뀌면 새 ID에 `--previous`로 원 실험을 연결한다. 실험은 `agent start <실험 ID> --gap <공백> --compare <비교> --control <대조군> --criterion <판정 기준> --code <코드 판본> --input <입력 판본>`으로 기록한다. 전용 자원이 필요할 때만 `--resource <이름>`을 덧붙인다. 같은 이름을 사용 중이면 기다린다. 종료를 확인하면 `agent finish <시도 ID> --outcome <분류> --log <로그> --result <결과>`로 보고한다.
 
-`ORF_CODEX_HOME`은 서버가 기존 구독 설정 디렉터리를 명시해야 할 때만 사용한다. `ORF_INTERACTIVE_LOGIN=1`이면 로그인하지 않은 서버에서도 사용자가 웹에서 연결을 요청할 때 [공식 Codex 로그인](https://learn.chatgpt.com/docs/auth)을 서버 컴퓨터에서 시작할 수 있다. 기존 로그인 검증에서는 새 계정 인증을 수행하지 않는다.
+Codex는 [전역 지침](https://learn.chatgpt.com/docs/agent-configuration/agents-md)을 작업 폴더와 별도로 읽는다. ORF는 작업 폴더의 자동 지침을 끄고, 연결과 각 실행 전에 Codex 폴더에 `AGENTS.md` 또는 `AGENTS.override.md`가 있는지 확인한다. 파일이 있으면 새 실행을 보류하고 현황에 원인을 표시한다. 연구실에 필요한 안내는 [역할별 추가 지침](content/personal-ai.md)으로 설정한다.
+
+기본 폴더는 서버 계정의 `~/.codex`다. 개인 지침이 있다면 작업 사본 밖의 전용 폴더를 지정한다. 아래는 최초 준비 예시다. 이미 연결한 전용 폴더라면 로그인 단계를 생략한다.
+
+```sh
+export ORF_CODEX_HOME="$HOME/.orf-codex"
+mkdir -m 700 -p "$ORF_CODEX_HOME"
+CODEX_HOME="$ORF_CODEX_HOME" codex login
+CODEX_HOME="$ORF_CODEX_HOME" codex login status
+```
+
+서버를 시작할 때마다 같은 `ORF_CODEX_HOME`을 설정한다. 실환경 시험에서는 `CODEX_HOME="$ORF_CODEX_HOME" python3 tests/run.py --live`로 같은 프로필을 사용한다.
+
+`ORF_INTERACTIVE_LOGIN=1`이면 로그인하지 않은 서버에서도 사용자가 웹에서 연결을 요청할 때 [공식 Codex 로그인](https://learn.chatgpt.com/docs/auth)을 서버 컴퓨터에서 시작할 수 있다. 기존 로그인 검증에서는 새 계정 인증을 수행하지 않는다.

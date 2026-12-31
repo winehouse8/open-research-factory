@@ -75,6 +75,8 @@ export ORF_WORKER=codex
 export ORF_CODEX="$(command -v codex)"
 ```
 
+개인 Codex 폴더에 `AGENTS.md`나 `AGENTS.override.md`가 있다면 [연구용 프로필](DEVELOPMENT.md#역할-실행)을 따로 지정하세요. 개인 지침 파일이 있는 프로필에서는 새 연구를 시작하지 않습니다.
+
 웹에서 Codex를 연결하고 연구를 시작하면 구독 사용량이 발생합니다. 연구자가 직접 검색하고 공개 원문을 열어 무엇을 얼마나 읽을지 결정합니다. 과제별로 별도 세션을 열고 검토자는 제출된 사본을 읽기 전용으로 검토합니다. [역할 실행 안내](DEVELOPMENT.md#역할-실행)에서 도구 연결과 별도 역할 프로그램 사용법을 확인하세요.
 
 ## 지금 살펴볼 내용

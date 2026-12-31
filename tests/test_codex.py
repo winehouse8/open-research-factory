@@ -58,3 +58,53 @@ else:
             private.mkdir()
             self.run_agent(role,stage)
         self.assertIn('자율 조사 기록',self.git('show','main:research/index.md'))
+
+    @case("3.10c","ARC-FRAME-022 ARC-FRAME-013 SYS-HAI-012")
+    def test_private_instructions_stay_out(self):
+        import json
+        from urllib.request import Request,urlopen
+        from lab import PI
+        def connect():
+            data=json.dumps(dict(lab='demo',args=['connect','codex','--if-version','1'])).encode()
+            return json.load(urlopen(Request(self.url+'/api',data,headers={'Authorization':'Bearer '+PI}),timeout=7))
+        self.seed()
+        stub=self.base/'fake-codex'
+        stub.write_text("""#!/usr/bin/python3 -IB
+import sys,os
+from pathlib import Path
+assert Path(os.environ['CODEX_HOME']) == Path(sys.argv[0]).parent/'lab-profile'
+if sys.argv[1:]==['login','status']:
+    print('Logged in using ChatGPT')
+    sys.exit()
+"""+(ROOT/'tests/actor.py').read_text()+"""
+assert 'project_doc_max_bytes=0' in sys.argv and '--ignore-user-config' in sys.argv
+assert '개인용 지시 표식' not in str(ctx)
+if author: submit()
+else: call('agent','approve',*pair,'--checked','--text','독립 검토')
+""")
+        stub.chmod(0o700)
+        personal=self.base/'.codex'
+        personal.mkdir()
+        note=personal/'AGENTS.md'
+        note.write_text('개인용 지시 표식')
+        self.start(ORF_WORKER='codex', ORF_CODEX=str(stub))
+        result=connect()
+        self.assertFalse(result['ok'])
+        self.assertIn('ORF_CODEX_HOME',result['error'])
+        self.assertNotIn('개인용 지시 표식',str(result))
+        profile=self.base/'lab-profile'
+        profile.mkdir()
+        self.start(ORF_WORKER='codex', ORF_CODEX=str(stub), ORF_CODEX_HOME=str(profile))
+        self.assertTrue(connect()['ok'])
+        self.study()
+        for i,stage in enumerate(('assigned','done')):
+            path=profile/('AGENTS.md' if i==0 else 'AGENTS.override.md')
+            path.write_text('개인용 지시 표식')
+            runs=self.cli('status')['runs']
+            self.assertIn('ORF_CODEX_HOME',self.cli('status')['problem'])
+            self.pulse('blocked'+str(i))
+            self.assertEqual(self.cli('status')['runs'],runs)
+            path.unlink()
+            self.assertFalse(self.cli('status')['problem'])
+            self.run_agent('clean'+str(i),stage)
+        self.assertEqual(note.read_text(),'개인용 지시 표식')

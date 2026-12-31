@@ -10,6 +10,27 @@ use std::{
     time::{Duration, Instant},
 };
 
+// project_doc_max_bytes는 작업 폴더만 제어한다. 전역 지침 파일은 내용도 읽지 않는다.
+pub fn codex_home() -> Result<PathBuf> {
+    let dir = env::var_os("ORF_CODEX_HOME")
+        .map(PathBuf::from)
+        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".codex")))
+        .context("Codex 설정 폴더 필요")?;
+    ensure!(
+        dir.is_absolute(),
+        "ORF_CODEX_HOME에는 절대 경로가 필요합니다"
+    );
+    for file in ["AGENTS.md", "AGENTS.override.md"] {
+        ensure!(
+            !dir.join(file)
+                .try_exists()
+                .context("ORF_CODEX_HOME 지침 확인 실패")?,
+            "Codex 실행 대기 · {file}이 없는 전용 폴더를 ORF_CODEX_HOME으로 지정하고 기존 로그인 상태를 확인하세요"
+        );
+    }
+    Ok(dir)
+}
+
 fn codex() -> Result<Command> {
     let path = std::fs::canonicalize(env::var_os("ORF_CODEX").context("서버에 ORF_CODEX 미설정")?)?;
     let mut c = Command::new(path);
@@ -21,10 +42,7 @@ fn codex() -> Result<Command> {
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
-    let dir = env::var_os("ORF_CODEX_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(home).join(".codex"));
-    c.env("CODEX_HOME", dir);
+    c.env("CODEX_HOME", codex_home()?);
     Ok(c)
 }
 
@@ -159,6 +177,8 @@ fn run_codex(input: &str) -> Result<String> {
         "exec",
         "--ignore-user-config",
         "--skip-git-repo-check",
+        "-c",
+        "project_doc_max_bytes=0",
         "--ephemeral",
         "--sandbox",
         "read-only",

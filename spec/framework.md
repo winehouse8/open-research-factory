@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T11:33:41Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T14:42:57Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -133,6 +133,12 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 ### ARC-FRAME-013
 
 새 실행을 시작할 때 시스템은 해당 연구실과 역할에 추가 지침이 있으면 공통 지침과 함께 제공해야 한다.
+
+### ARC-FRAME-022
+
+에이전트를 실행할 때 시스템은 실행 계정의 개인 지침 파일이 [역할 지침](#arc-frame-013)에 자동으로 섞이지 않도록 해야 한다.
+
+분리를 확인할 수 없으면 새 실행을 보류하고 연구 현황에 해결 방법을 표시한다. 개인 설정은 바꾸지 않는다.
 
 ### ARC-FRAME-014
 
