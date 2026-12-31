@@ -13,7 +13,7 @@
 
 확인한 단서에만 `orf agent proposal P-번호 --use yes|no --reason 이유`를 남긴다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 과제 내 순번으로 ID를 받는다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계 변경은 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
 
-작업 사본의 기존 변경과 직전 보완 사유를 먼저 확인한다. 작업 사본에서 `git merge-base --is-ancestor <task.base> HEAD`로 이번 실행의 기준 커밋이 포함됐는지 확인한다. 빠졌으면 기존 변경을 보존하며 해당 커밋을 통합하고 충돌을 해결한다. 아래 기록 형식으로 `research/`에 연구 결과와 색인 링크를 작성하고 검토받을 파일만 로컬 커밋한다. 논문 파일, 임시 자료, 보고 JSON은 커밋하지 않는다. `orf agent submit 전체커밋ID --text 요약 --study 'JSON'`으로 제출한다.
+작업 사본의 기존 변경과 직전 보완 사유를 먼저 확인한다. 작업 사본에서 `git merge-base --is-ancestor <task.base> HEAD`로 이번 실행의 기준 커밋이 포함됐는지 확인한다. 빠졌으면 작업을 보존하고 `git merge --no-edit <task.base>`로 통합한다. 충돌한 파일은 양쪽 근거를 대조해 수정하고 병합 커밋까지 마친다. 파일만 복사하면 기준 커밋이 이력에 남지 않는다. 아래 기록 형식으로 `research/`에 연구 결과와 색인 링크를 작성하고 검토받을 파일만 로컬 커밋한다. 논문 파일, 임시 자료, 보고 JSON은 커밋하지 않는다. `orf agent submit 전체커밋ID --text 요약 --study 'JSON'`으로 제출한다.
 
 `--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
 

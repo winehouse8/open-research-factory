@@ -1,17 +1,22 @@
 use anyhow::{Context, Result, ensure};
 use std::{path::Path, process::Command};
 
-pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
-    let out = Command::new("git")
-        .current_dir(dir)
+pub fn git_command(dir: &Path) -> Command {
+    let mut cmd = Command::new("git");
+    cmd.current_dir(dir)
         .args([
             "-c",
             "core.hooksPath=/dev/null",
             "-c",
             "commit.gpgSign=false",
         ])
+        .env("GIT_TERMINAL_PROMPT", "0");
+    cmd
+}
+
+pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
+    let out = git_command(dir)
         .args(args)
-        .env("GIT_TERMINAL_PROMPT", "0")
         .output()
         .context("Git 실행 실패")?;
     ensure!(out.status.success(), "Git {} 실패", args[0]);
@@ -103,12 +108,14 @@ pub fn intent(root: &Path, rev: &str) -> Result<String> {
     Ok(text)
 }
 
-// 실험 기록과 같은 디렉터리의 code/만 일반 연구 문서에서 제외한다.
-pub fn code_owner(path: &str) -> Option<&str> {
+// 실험 기록에 귀속되는 파일만 문서 외에 허용한다.
+pub fn artifact_owner(path: &str) -> Option<&str> {
     let (id, tail) = path
         .strip_prefix("research/experiments/")?
         .split_once('/')?;
-    (id.starts_with("EXP-") && IDENT.is_match(id) && tail.starts_with("code/")).then_some(id)
+    let table = !tail.contains('/') && tail.ends_with(".csv");
+    (id.starts_with("EXP-") && IDENT.is_match(id) && (tail.starts_with("code/") || table))
+        .then_some(id)
 }
 
 fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
@@ -141,7 +148,7 @@ fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
                 info.starts_with("100644 blob ") || info.starts_with("100755 blob "),
                 "{path} 일반 파일 필요"
             );
-            if !path.ends_with(".md") || code_owner(path).is_some() {
+            if !path.ends_with(".md") || artifact_owner(path).is_some() {
                 continue;
             }
             writeln!(input, "{}", info.split_whitespace().last().unwrap())?;

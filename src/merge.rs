@@ -1,4 +1,5 @@
 //! 검토한 두 커밋으로 만든 병합 커밋을 고정한다. Git 전후에 서버가 꺼져도 같은 ID로 복구한다.
+mod indexes;
 use crate::{
     api::Lab,
     control::Settings,
@@ -47,15 +48,12 @@ impl Task {
         records: &store::Records,
     ) -> Result<(String, bool)> {
         let sub = self.submitted.as_deref().context("제출본 없음")?;
-        let tree = git(root, &["merge-tree", "--write-tree", base, sub])
-            .context("통합 충돌 · 최신 main에서 수정 필요")?;
-        let tree = tree.trim();
-        ensure!(store::oid(tree), "병합 트리 확인 실패");
+        let tree = indexes::merge_tree(root, base, sub)?;
         let merge = git(
             root,
             &[
                 "commit-tree",
-                tree,
+                &tree,
                 "-p",
                 base,
                 "-p",
@@ -80,21 +78,12 @@ impl Task {
         let paths = changed(root, base, candidate)?;
         ensure!(!paths.is_empty(), "기록 변경 없음");
         let origin = git(root, &["merge-base", base, sub])?;
-        for path in paths
-            .iter()
-            .chain(changed(root, origin.trim(), sub)?.iter())
-        {
-            ensure!(
-                path.starts_with("research/") && path.split('/').all(|p| !p.starts_with('.')),
-                "연구 범위 밖 · {path}"
-            );
-            ensure!(
-                path.ends_with(".md") || store::code_owner(path).is_some(),
-                "허용되지 않은 경로 · {path}"
-            );
+        for path in changed(root, origin.trim(), sub)? {
+            crate::submission::check_scope(&path)?;
         }
         let old = store::load(root, base)?;
         let docs = store::load(root, candidate)?;
+        crate::submission::check_paths(root, candidate, &docs, &paths, settings)?;
         let study = crate::submission::latest(self).context("연구 보고 필요")?;
         crate::submission::check_records(self, &old, &docs, &paths, study)?;
         let denied = restricted(&docs, settings);
@@ -112,12 +101,6 @@ impl Task {
                     "재검토 필요 · {id}의 철회된 근거가 아직 판정에 쓰임"
                 );
             }
-        }
-        for id in paths.iter().filter_map(|path| store::code_owner(path)) {
-            ensure!(
-                docs.contains_key(id) && !denied.contains_key(id),
-                "{id} 코드에 대응하는 사용 가능한 실험 기록 필요"
-            );
         }
         for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
             ensure!(!denied.contains_key(id), "사용 제한 기록 · {id}");

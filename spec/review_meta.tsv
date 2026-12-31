@@ -31,3 +31,6 @@ D-0227	ARC-MERGE-011,ARC-MERGE-012	Codex	제정 · D-0217의 반영 확인에 �
 D-0238	ARC-MERGE-013	Codex	변경 · D-0226의 검토 이후에도 D-0235의 설정만 바뀔 수 있어 해당 과제와 최종 반영에서 확인한다.
 D-0247	ARC-REVIEW-010	PI	→ selection_meta.tsv
 D-0252	ARC-REVIEW-020	Codex	제정 · 합성 연구에서 누락된 인용 링크가 승인 후에야 발견돼 D-0226의 구조 검사를 제출 시점에도 적용한다.
+D-0255	ARC-MERGE-008,ARC-MERGE-014	PI	→ methods_meta.tsv
+D-0256	ARC-REVIEW-020,ARC-REVIEW-021	Codex	변경 · D-0252의 제출 검사를 경로와 기준 커밋까지 확장한다. 파일 복사만으로는 이전 병합 충돌이 반복된다.
+D-0257	ARC-MERGE-008,ARC-MERGE-014	Codex	변경 · D-0177의 보완을 판단이 필요한 충돌에 적용한다. 독립적인 색인 추가는 함께 검토하고 충돌한 경로는 과제에 남긴다.

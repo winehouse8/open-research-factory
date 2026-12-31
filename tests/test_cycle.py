@@ -155,22 +155,11 @@ else:
         self.seed()
         source=self.doc('LIT-001','x-rf-results: [R1]\n')
         self.commit()
-        self.worker("""
+        self.worker((ROOT/'tests/study.py').read_text()+"""
 if author:
-    submit("허용되지 않은 목적 수정","intent.md")
-else:
-    call('agent','approve',*pair,'--checked','--text','승인')
-""")
-        self.study()
-        original=self.git('rev-parse','main')
-        self.run_agent('write','assigned')
-        rejected=self.run_agent('review','assigned')
-        self.assertEqual(rejected['role'],'researcher')
-        self.assertIn('범위',str(rejected['history'][-1]))
-        self.assertEqual(self.git('rev-parse','main'),original)
-        # 해당 인용과 문헌 제거가 각각 유효하지만 함께 반영하면 링크가 깨진다.
-        self.worker("""
-if author:
+    with open("intent.md","a") as f:f.write("허용되지 않은 목적 수정")
+    git('add','intent.md')
+    assert 'intent.md' in offer(draft(),fail=True)
     git('restore','--source='+task['base'],'--staged','--worktree','intent.md')
     p=Path('research/hypotheses/H-001.md')
     p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2')+'[인용](../literature/LIT-001.md)\\n')
@@ -179,8 +168,12 @@ if author:
 else:
     call('agent','approve',*pair,'--checked','--text','승인')
 """)
+        self.study()
+        original=self.git('rev-parse','main')
         t=self.run_agent('resubmit','assigned')
         self.assertEqual(t['role'],'research-reviewer')
+        self.assertEqual(len([e for e in t['history'] if e['event']=='registered']),1)
+        self.assertEqual(self.git('rev-parse','main'),original)
         self.assertEqual(self.cli('show','H-001')['version'],1)
         source.unlink()
         (source.parent/'index.md').write_text('# 문헌\n')
@@ -204,46 +197,40 @@ else:
         self.run_agent('review','done')
         self.assertEqual(self.cli('show','H-001')['cycles'],0)
 
-    @case("2.08b", "ARC-MERGE-005 ARC-MERGE-009 SYS-STORE-013")
+    @case("2.08b", "ARC-MERGE-005 ARC-MERGE-009 ARC-REVIEW-020 SYS-STORE-013 ARC-EXP-006")
     def test_experiment_code_scope(self):
         self.seed()
         self.doc('EXP-001')
         original=self.commit()
-        self.worker((ROOT/'tests/study.py').read_text()+"""
+        self.worker((ROOT/'tests/study.py').read_text()+r"""
 if author:
-    paths=['research/questions/code/notes.py',
-           'research/experiments/EXP-999/code/main.py',
-           'research/experiments/EXP-001/code/train.py']
-    prior=sum(e['event']=='registered' for e in task['history'])
-    if prior:
-        git('rm',paths[prior-1])
-    else:
-        note=Path('research/questions/code/notes.md')
-        note.parent.mkdir(parents=True,exist_ok=True)
-        note.write_text('# 표본 수 집계')
-        assert str(note) in offer(draft(),fail=True)
-        git('rm',str(note))
-    p=Path(paths[prior])
-    p.parent.mkdir(parents=True,exist_ok=True)
-    submit('# 표본 수 집계',str(p))
+    for name in ('questions/code/notes.md','questions/code/notes.py','literature/results.csv',
+                 'experiments/EXP-999/code/main.py','experiments/EXP-999/results.csv',
+                 'experiments/EXP-001/.hidden.csv','experiments/EXP-001/run.sh'):
+        p=Path('research')/name
+        p.parent.mkdir(parents=True,exist_ok=True)
+        p.write_text('미허용 변경')
+        assert str(p) in offer(draft(),fail=True)
+        git('rm',str(p))
+    d=Path('research/experiments/EXP-001')
+    csv=d/'results.csv'
+    csv.write_bytes(b'a,b\x00')
+    assert str(csv) in offer(draft(),fail=True)
+    git('rm',str(csv))
+    (d/'code').mkdir()
+    submit('# 표본 수 집계',str(d/'code/train.py'))
 else:
-    call('agent','approve',*pair,'--checked','--text','구조 확인')
+    assert '미허용 변경' not in ctx['diff']
+    approve()
 """)
         self.study()
-        for i in range(3):
-            self.run_agent(f'code-{i}','assigned')
-            self.pulse(f'review-{i}')
-            t=self.await_task(lambda t:t['stage']=='done' or
-                                t['stage']=='assigned' and t['role']=='researcher')
-            if i<2:
-                self.assertEqual(t['role'],'researcher',t['history'][-1])
-                self.assertNotEqual(t['stage'],'done')
-                self.assertEqual(self.git('rev-parse','main'),original)
-                self.assertEqual(self.cli('show','H-001')['cycles'],0)
-            else:
-                self.assertEqual(t['stage'],'done',t['history'][-1])
-                self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
-                self.assertEqual(self.cli('show','H-001')['cycles'],1)
+        t=self.run_agent('code','assigned')
+        self.assertEqual(t['role'],'research-reviewer')
+        self.assertEqual(self.git('rev-parse','main'),original)
+        self.assertEqual(self.cli('show','H-001')['cycles'],0)
+        self.run_agent('review','done')
+        self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
+        self.assertEqual(self.cli('show','H-001')['cycles'],1)
 
     @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023")
     def test_only_original_target_gets_credit(self):

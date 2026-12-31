@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T15:21:07Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -34,7 +34,9 @@ sources:
 
 ### SYS-METHOD-001
 
-연구를 시작하면 시스템은 이전 문헌 조사와 실험 기록을 먼저 살펴보라는 지침을 Researcher에게 제공해야 한다.
+연구를 시작하면 시스템은 이전 문헌·실험 기록과 과제에서 미해결로 남긴 질문 및 제안한 실험을 먼저 확인하라는 지침을 Researcher에게 제공해야 한다.
+
+기존 가설을 다시 연구할 때는 [방법 선택](selection.md#arc-pick-005)에서 예상 비용과 정보 가치를 함께 비교한다. 같은 의문이 반복된다면 추가 조사와 직접 실험 중 어느 쪽이 판단을 바꿀지 따져 본다.
 
 ### ARC-METHOD-006
 
@@ -71,6 +73,12 @@ sources:
 ### SYS-EXP-001
 
 실험을 기록할 때 시스템은 실험 ID로 실행한 코드의 판본과 사용한 입력, 결과와 로그를 찾을 수 있게 해야 한다.
+
+### ARC-EXP-006
+
+연구자가 실험 기록과 함께 결과 CSV를 제출하면 시스템은 해당 파일을 [같은 검토 판본](review.md#arc-review-013)에 포함해야 한다.
+
+파일 위치는 [실험 기록 형식](../content/install.md#5-실행기와-연구자가-공유하는-구조)을 따른다.
 
 ## 가설과 연결
 

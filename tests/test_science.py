@@ -22,7 +22,9 @@ class Science(Lab):
         self.commit()
         t=self.one("""
 if author:
-    assert '기존 문헌·실험·반례' in ctx['instructions']['common']
+    guide=ctx['instructions']['common']
+    for term in ('기존 문헌·실험·반례','이전 과제','제안한 실험','판단을 바꿀','정보 가치'):
+        assert term in guide,term
     assert '효과 없음' in call('show','EXP-001')['text']
     d=draft(method='문헌 조사 후 재분석',reason='기존 대조군으로 방향을 구분할 수 있어 실험 생략')
     with open('research/index.md','a') as f:f.write(d['reason']+' [이전 실험](experiments/EXP-001/experiment.md)')

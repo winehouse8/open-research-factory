@@ -28,6 +28,43 @@ pub fn latest(task: &Task) -> Option<&Value> {
         .map(|e| &e["detail"]["study"])
 }
 
+pub fn check_scope(path: &str) -> Result<()> {
+    ensure!(
+        path.starts_with("research/") && path.split('/').all(|p| !p.starts_with('.')),
+        "연구 범위 밖 · {path}"
+    );
+    ensure!(
+        path.ends_with(".md") || store::artifact_owner(path).is_some(),
+        "허용되지 않은 경로 · {path} · 실험 코드는 code/에, 결과 CSV는 experiment.md 옆에 두세요"
+    );
+    Ok(())
+}
+
+pub fn check_paths(
+    root: &Path,
+    rev: &str,
+    docs: &Records,
+    paths: &[String],
+    settings: &Settings,
+) -> Result<()> {
+    let denied = crate::selection::restricted(docs, settings);
+    for path in paths {
+        check_scope(path)?;
+        if let Some(id) = store::artifact_owner(path) {
+            ensure!(
+                docs.contains_key(id) && !denied.contains_key(id),
+                "{path} · 사용 가능한 실험 기록 {id} 필요"
+            );
+            if !path.contains("/code/") {
+                let table = store::at(root, rev, path)
+                    .with_context(|| format!("{path} · UTF-8 CSV 필요"))?;
+                ensure!(!table.contains('\0'), "{path} · UTF-8 CSV 필요");
+            }
+        }
+    }
+    Ok(())
+}
+
 // 제출 즉시 고칠 수 있는 오류를 알리고 실제 병합 후보에도 같은 조건을 적용한다.
 pub fn check_records(
     task: &Task,
@@ -170,6 +207,11 @@ pub fn inspect(
     if t.action.starts_with("discover-") {
         discovery(&mut study["discovery"])?;
     }
+    ensure!(
+        store::git(work, &["merge-base", "--is-ancestor", &t.base, sha]).is_ok(),
+        "이번 실행의 기준 커밋이 제출 이력에 없습니다 · 작업을 보존하고 git merge --no-edit {} 후 충돌을 해결해 다시 제출하세요",
+        t.base
+    );
     let files = crate::merge::changed(work, &t.base, sha)?;
     ensure!(
         !files.is_empty(),
@@ -184,6 +226,7 @@ pub fn inspect(
     }
     let before = store::load(root, &t.base)?;
     let docs = store::submission(root, &t.base, work, sha)?;
+    check_paths(work, sha, &docs, &files, settings)?;
     check_records(t, &before, &docs, &files, study)?;
     for (id, r) in docs
         .iter()
