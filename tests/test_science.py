@@ -365,3 +365,21 @@ else:
     approve('맨 앞 배치 확인','--rank-checked')
 """,(0,0,100,0))
         self.assertEqual(self.cli('show','H-1-1')['importance'],1)
+
+    @case("3.08b","SYS-CYCLE-007 SYS-CYCLE-014 SYS-METHOD-007 SYS-METHOD-009")
+    def test_missing_discovery(self):
+        self.worker(STUDY+"""
+with open('research/index.md','a') as f:f.write('미조사')
+git('commit','-qam','보고 누락')
+call('agent','submit',git('rev-parse','HEAD'),'--text','미조사',fail=True)
+offer(draft(discovery={}),fail=True)
+offer(draft(discovery={'scope':'자료 조사','prior':'내부 기록 없음','sources':[]}),fail=True)
+offer(draft(discovery={'scope':'합성 색인 전체','date':'2026-12-01','prior':'내부 기록 없음','no_hits':'조건과 일치하는 원문 없음'}))
+""")
+        self.weights(0,100,0,0)
+        self.cli('set','mode','running')
+        self.pulse('init')
+        t=self.run_agent('write','assigned')
+        self.assertEqual(t['role'],'research-reviewer')
+        study=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
+        self.assertIn('원문 없음',study['discovery']['no_hits'])

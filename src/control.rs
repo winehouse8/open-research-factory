@@ -421,7 +421,7 @@ impl Lab {
             ),
             "inbox" => {
                 rows.extend(self.requests.values().map(|r| json!(r)));
-                rows.extend(self.notices());
+                rows.extend(self.notices(root, commit));
             }
             "attempts" => rows.extend(self.attempts()),
             "tasks" => rows.extend(self.tasks.iter().map(|t| t.view(false))),

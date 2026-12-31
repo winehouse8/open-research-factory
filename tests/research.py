@@ -30,7 +30,9 @@ def link_result(uid,revision,result,note):
 def deliver(message):
     git('add','research')
     git('commit','-qm',message)
-    call('agent','submit',git('rev-parse','HEAD'),'--text',message)
+    study=synthetic_study(message)
+    study.update(evidence='EXP-001@1#raw 표본별 관측',reason='표본별 평균과 경계값을 대조')
+    call('agent','submit',git('rev-parse','HEAD'),'--text',message,'--study',json.dumps(study))
 
 
 def comparison(mean):

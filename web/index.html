@@ -91,7 +91,14 @@ main.addEventListener('submit',async e=>{
       body:JSON.stringify({lab:main.querySelector('nav').dataset.lab,args})});
     const data=await response.json();
     if(!data.ok)throw Error(data.error);
-    if(location.href===origin)await load(origin,false);
+    if(location.href===origin){
+      await load(origin,false);
+      const message=document.createElement('p');
+      message.setAttribute('role','status');
+      message.className='purpose';
+      message.textContent=args[0]==='delete'?args[1]+' · 취소':data.data.effective||'저장했습니다.';
+      main.querySelector('nav')?.after(message);
+    }
   }catch(err){
     if(f.isConnected){
       main.querySelector('[role=alert]').textContent=err.message;

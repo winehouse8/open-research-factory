@@ -105,6 +105,24 @@ impl ServerState {
         })
     }
 
+    pub fn check_connection(&mut self, token: &str, input: &Command) -> Result<()> {
+        ensure!(token == self.operator, "운영자만 연결 가능");
+        let [_, _, flag, version] = input.args.as_slice() else {
+            bail!("설정 판본 필요")
+        };
+        let current = self.execute(
+            token,
+            Command {
+                lab: input.lab.clone(),
+                args: vec!["show".into(), "settings".into()],
+            },
+        )?;
+        ensure!(
+            flag == "--if-version" && current["version"] == version.parse::<u64>()?,
+            "설정 판본이 달라졌습니다"
+        );
+        Ok(())
+    }
     pub fn execute(&mut self, token: &str, input: Command) -> Result<Value> {
         let owner = token == self.operator;
         let driver = cfg!(debug_assertions)
@@ -120,11 +138,14 @@ impl ServerState {
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut lab = read(&tx, &name)?;
-        let result = if let [op, provider] = input.args.as_slice()
+        let result = if let [op, provider, flag, version] = input.args.as_slice()
             && op == "connect"
         {
             ensure!(owner, "운영자만 연결 가능");
-            crate::provider::connect(provider)?;
+            ensure!(
+                flag == "--if-version" && lab.settings.version == version.parse::<u64>()?,
+                "설정 판본이 달라졌습니다"
+            );
             lab.settings.provider = provider.clone();
             lab.settings.version += 1;
             json!({"provider":provider,"version":lab.settings.version})
@@ -229,7 +250,7 @@ impl Lab {
         match words.as_slice() {
             ["status"] => Ok(
                 json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
- "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(),
+ "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(root,&commit),
  "problem":match store::load(root,&commit){Ok(r)=>r.problem(),Err(e)=>Some(e.to_string())}}),
             ),
             ["show", "selection"] => Ok(json!(self.plan(&store::load(root, &commit)?, &commit))),

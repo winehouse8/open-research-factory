@@ -2,7 +2,7 @@
 
 Open Research Factory는 AI와 함께 가설을 세우고 실험을 검토하는 오픈소스 프레임워크입니다. 각 연구실이 검토한 근거를 쌓아 다음 연구에 활용하도록 설계합니다.
 
-**두 번의 연구 사이클을 로컬에서 재현할 수 있습니다.** Rust 서버와 CLI, SQLite, Git 병합 및 읽기 전용 웹 화면이 동작합니다. 연구자와 검토자의 판단에는 합성 자료와 모의 프로그램을 씁니다. 실제 AI 연결과 연구 품질은 아직 검증하지 않았습니다.
+**모델 없이 연구 두 사이클을 재현하거나, 별도 시험에서 실제 모델로 공개 논문을 비교할 수 있습니다.** 웹과 CLI는 같은 Rust 서버를 사용합니다. 진행 중인 과제와 설정은 SQLite에, 검토를 통과한 연구는 로컬 Git에 남습니다.
 
 ## 빠른 시작
 
@@ -17,9 +17,16 @@ python3 tests/demo.py
 
 ## 회귀시험
 
+기반과 모의 연구만 실행하려면 `python3 tests/run.py A B`를 사용하세요. 웹까지 시험하려면 Node.js와 Chrome, Playwright Core가 필요합니다. 아래 예시는 프로젝트 안에 시험 도구를 설치합니다.
+
 ```sh
+npm install --prefix target/browser playwright-core@1.62.1
+export ORF_PLAYWRIGHT="$PWD/target/browser/node_modules/playwright-core"
+export ORF_CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 python3 tests/run.py
 ```
+
+기본 시험은 구독을 사용하지 않습니다. [전체 시험 실행법](DEVELOPMENT.md#전체-요구사항-검증)에 따라 `--live`를 명시하면 실제 구독과 로컬 모델로도 검증합니다.
 
 첫 빌드 때 의존성을 내려받습니다. 이후에는 `CARGO_NET_OFFLINE=true python3 tests/run.py`로 실행할 수 있습니다. `python3 tests/run.py A`로 기반만, `python3 tests/run.py 2.10`으로 한 사례만 확인할 수 있습니다. 실행할 때마다 `target/trace.md`와 `target/trace.json`을 새로 씁니다. 일부 시험만 실행하면 나머지는 미실행으로 남습니다. [개발 기록](DEVELOPMENT.md)에 단계별 범위와 한계가 있습니다.
 
@@ -56,6 +63,12 @@ target/debug/orf --help
 ```
 
 `ORF_READER`를 서버에 별도로 설정하면 그 키로는 조회만 할 수 있습니다. 서버는 이 컴퓨터에서만 접속할 수 있습니다. 첫 실행 시 일시정지로 열리며, 다시 열 때 같은 연구실 이름·경로와 상태 폴더를 사용하세요. `ORF_WORKER`로 역할 프로그램을 지정하지 않은 경우 CLI·API와 웹으로 관리·조회할 수 있습니다. 두 역할이 실제로 자동 인계되는 예는 위의 시연을 이용하세요.
+
+## 모델 연결
+
+서버를 시작하기 전에 제공자를 준비하세요. Codex 구독을 쓸 때는 공식 CLI에 로그인하고 `ORF_CODEX`에 실행 파일의 절대 경로를 설정합니다. 로컬 모델은 OpenAI 호환 API를 이 컴퓨터에서 열고 별칭을 `orf`로 정해 `ORF_MODEL_API=http://127.0.0.1:포트`를 지정합니다. 웹에서 운영자 키로 로그인한 다음 **설정 → 연구 모델**에서 하나를 연결합니다. 다음 역할 실행부터 적용됩니다.
+
+신뢰하는 역할 프로그램을 `ORF_WORKER`로 지정해야 실제 과제를 수행합니다. [역할 실행과 실환경 시험](DEVELOPMENT.md#역할-실행)에 입력과 결과를 연결하는 방법이 있습니다. 시험용 역할은 합성 주제와 공개 논문 두 편에 맞춰져 있습니다.
 
 ## 지금 살펴볼 내용
 

@@ -103,7 +103,8 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
                     .and_then(|(_, s)| header(&s).ok().map(|p| p.0))
                 else {
                     docs.problems
-                        .insert(id.clone(), format!("{link} 판본 없음"));
+                        .entry(id.clone())
+                        .or_insert_with(|| format!("{} · {link} 판본 없음", r.path));
                     continue;
                 };
                 versions.insert(key.clone(), v);

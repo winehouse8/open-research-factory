@@ -110,6 +110,7 @@ fn serve(args: &[String]) -> Result<()> {
     server_state.maintain(false)?;
     println!("http://{addr}");
     io::stdout().flush()?;
+    let (send, receive) = std::sync::mpsc::channel::<(Request, String, api::Command, Result<()>)>();
     let mut auto = std::time::Instant::now();
     let mut busy = std::collections::HashMap::<String, std::thread::JoinHandle<()>>::new();
     loop {
@@ -118,56 +119,65 @@ fn serve(args: &[String]) -> Result<()> {
             auto = std::time::Instant::now();
         }
         server_state.maintain(tick)?;
+        while let Ok((req, token, input, connected)) = receive.try_recv() {
+            respond(
+                req,
+                connected.and_then(|_| server_state.execute(&token, input)),
+            );
+        }
         let Some(mut req) = server.recv_timeout(std::time::Duration::from_millis(80))? else {
             continue;
         };
-        let (mime, body) = if req.method() == &Method::Get
-            && req.url().split('?').next() == Some("/")
-        {
-            ("text/html", web::page(&mut server_state, &req, &addr))
-        } else {
-            busy.retain(|_, h| !h.is_finished());
-            let result = parse(&mut req, &addr).and_then(|(token, mut input)| {
-                if let [a, b, k, question] = input.args.as_slice()
-                    && a == "agent"
-                    && b == "infer"
-                    && k == "--text"
-                {
-                    ensure!(!busy.contains_key(&token), "이미 모델 실행 중");
-                    let text = question.clone();
-                    input.args = vec!["agent".into(), "context".into()];
-                    let ctx = server_state.execute(&token, input)?;
-                    return Ok(Reply::Model(token, ctx, text));
-                }
-                server_state.execute(&token, input).map(Reply::Ready)
-            });
-            let data = match result {
-                Ok(Reply::Model(key, ctx, text)) => {
-                    busy.insert(
-                        key,
-                        std::thread::spawn(move || {
-                            let result = provider::infer(ctx, text)
-                                .map(|v| json!({"ok":true,"data":v}))
-                                .unwrap_or_else(error);
-                            let _ = req.respond(
-                                Response::from_string(result.to_string())
-                                    .with_header(
-                                        Header::from_bytes("Content-Type", "application/json")
-                                            .unwrap(),
-                                    )
-                                    .with_header(
-                                        Header::from_bytes("Cache-Control", "no-store").unwrap(),
-                                    ),
-                            );
-                        }),
-                    );
-                    continue;
-                }
-                Ok(Reply::Ready(v)) => json!({"ok":true,"data":v}),
-                Err(e) => error(e),
+        let (mime, body) =
+            if req.method() == &Method::Get && req.url().split('?').next() == Some("/") {
+                ("text/html", web::page(&mut server_state, &req, &addr))
+            } else {
+                busy.retain(|_, h| !h.is_finished());
+                let result = parse(&mut req, &addr).and_then(|(token, mut input)| {
+                    if let [a, b, k, question] = input.args.as_slice()
+                        && a == "agent"
+                        && b == "infer"
+                        && k == "--text"
+                    {
+                        ensure!(!busy.contains_key(&token), "이미 모델 실행 중");
+                        let text = question.clone();
+                        input.args = vec!["agent".into(), "context".into()];
+                        let ctx = server_state.execute(&token, input)?;
+                        return Ok(Reply::Model(token, ctx, text));
+                    }
+                    if input.args.first().is_some_and(|x| x == "connect") {
+                        server_state.check_connection(&token, &input)?;
+                        ensure!(!busy.contains_key(&token), "모델 연결 확인 중");
+                        return Ok(Reply::Connection(token, input));
+                    }
+                    server_state.execute(&token, input).map(Reply::Ready)
+                });
+                let data = match result {
+                    Ok(Reply::Connection(key, input)) => {
+                        let queue = send.clone();
+                        busy.insert(
+                            key.clone(),
+                            std::thread::spawn(move || {
+                                let outcome = provider::connect(&input.args[1]);
+                                let _ = queue.send((req, key, input, outcome));
+                            }),
+                        );
+                        continue;
+                    }
+                    Ok(Reply::Model(key, ctx, text)) => {
+                        busy.insert(
+                            key,
+                            std::thread::spawn(move || {
+                                respond(req, provider::infer(ctx, text));
+                            }),
+                        );
+                        continue;
+                    }
+                    Ok(Reply::Ready(v)) => json!({"ok":true,"data":v}),
+                    Err(e) => error(e),
+                };
+                ("application/json", data.to_string())
             };
-            ("application/json", data.to_string())
-        };
         let _ = req.respond(
             Response::from_string(body)
                 .with_header(
@@ -177,7 +187,18 @@ fn serve(args: &[String]) -> Result<()> {
         );
     }
 }
+fn respond(req: Request, value: Result<Value>) {
+    let body = value
+        .map(|v| json!({"ok":true,"data":v}))
+        .unwrap_or_else(error);
+    let _ = req.respond(
+        Response::from_string(body.to_string())
+            .with_header(Header::from_bytes("Content-Type", "application/json").unwrap())
+            .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
+    );
+}
 enum Reply {
+    Connection(String, api::Command),
     Model(String, Value, String),
     Ready(Value),
 }

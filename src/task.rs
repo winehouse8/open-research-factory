@@ -280,8 +280,11 @@ impl Lab {
             .filter(|t| t.run.is_some() && t.role == role)
             .count()
     }
-    pub fn notices(&self) -> Vec<Value> {
+    pub fn notices(&self, root: &Path, commit: &str) -> Vec<Value> {
         let mut notes: Vec<_> = self.notice.iter().cloned().collect();
+        if store::intent(root, commit).is_err() {
+            notes.push(json!({"id":"intent.md","text":"연구 목적을 확인할 수 없어 새 실행이 보류됐습니다.","reason":"로컬 main의 intent.md 본문을 복원하세요."}));
+        }
         for a in self
             .active_experiments()
             .iter()
@@ -291,12 +294,12 @@ impl Lab {
         }
         notes
     }
-    pub fn inbox(&self) -> Vec<Value> {
+    pub fn inbox(&self, root: &Path, commit: &str) -> Vec<Value> {
         self.requests
             .values()
             .filter(|r| r.answer.is_none())
             .map(|r| json!(r))
-            .chain(self.notices())
+            .chain(self.notices(root, commit))
             .collect()
     }
     pub fn reply(&mut self, id: &str, tail: &[&str]) -> Result<Value> {

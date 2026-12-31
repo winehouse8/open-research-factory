@@ -92,12 +92,26 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
         };
         if let Ok(s) = read(&["status"]) {
             let route = get("id").map(|x| x.replace("%23", "#"));
+            let name = text(&s, "lab");
+            let nav = format!(
+                r#"<nav data-lab="{name}"><a href="/?lab={name}">{name} 연구실</a>
+    <a href="/?lab={name}&amp;id=intent">연구 목적</a>
+    <a href="/?lab={name}&amp;id=inbox">받은 편지함</a>
+    <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
+    <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
+            );
             content = view(&s, route.as_deref(), get("at"), &mut read).unwrap_or_else(|e| {
                 format!(
                     "<h1>조회 보류</h1><p class=\"warn\">{}</p>",
                     esc(&e.to_string())
                 )
             });
+            content.insert_str(0, &nav);
+            let _ = write!(
+                content,
+                "<footer>로컬 Git · main<br><code>{}</code></footer>",
+                text(&s, "root")
+            );
         }
     }
     PAGE.replace("<!--content-->", &content)
@@ -110,13 +124,7 @@ fn view(
 ) -> Result<String> {
     let name = text(s, "lab");
     let owner = s["account"] == "operator";
-    let mut html = format!(
-        r#"<nav data-lab="{name}"><a href="/?lab={name}">{name} 연구실</a>
-    <a href="/?lab={name}&amp;id=intent">연구 목적</a>
-    <a href="/?lab={name}&amp;id=inbox">받은 편지함</a>
-    <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
-    <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
-    );
+    let mut html = String::new();
     match id {
         Some("settings") => settings(&mut html, &read(&["show", "settings"])?, owner)?,
         Some("inbox") => {
@@ -284,6 +292,37 @@ fn view(
                             text(detail, k)
                         )?;
                     }
+                }
+                if detail["study"].is_object() {
+                    let study = &detail["study"];
+                    html.push_str("<details><summary>연구 보고</summary><dl>");
+                    for (key, name) in [
+                        ("method", "방법"),
+                        ("reason", "선택 이유"),
+                        ("cost", "비용"),
+                        ("evidence", "근거"),
+                        ("counter", "반례"),
+                        ("observation", "관측"),
+                        ("limit", "한계"),
+                        ("next", "후속 제안"),
+                    ] {
+                        write!(html, "<dt>{name}</dt><dd>{}</dd>", text(study, key))?;
+                    }
+                    html.push_str("</dl>");
+                    for (k, name) in [
+                        ("discovery", "발굴 조사"),
+                        ("pairs", "비교 기록"),
+                        ("literature", "문헌별 확인 범위"),
+                    ] {
+                        if !study[k].is_null() {
+                            write!(
+                                html,
+                                "<h2>{name}</h2><pre>{}</pre>",
+                                esc(&serde_json::to_string_pretty(&study[k])?)
+                            )?;
+                        }
+                    }
+                    html.push_str("</details>");
                 }
                 if e["diff"].is_string() {
                     write!(
@@ -465,11 +504,6 @@ fn view(
             html.push_str("</section></div></div>");
         }
     }
-    write!(
-        html,
-        "<footer>로컬 Git · main<br><code>{}</code></footer>",
-        text(s, "root")
-    )?;
     Ok(html)
 }
 
@@ -501,9 +535,9 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         html,
         r#"<section><h2>연구 모델</h2><p>{model}</p>
     <small>다음 실행부터 적용됩니다. Codex를 선택하면 역할의 요청과 연구 문맥이 구독 제공자에게 전송됩니다. 서버에서 허용한 연결만 사용할 수 있습니다.</small>
-    <form data-cmd="connect codex"><button>기존 Codex 구독 연결</button></form>
-    <form data-cmd="connect local"><button>로컬 모델 API 연결</button></form>
-    <form data-cmd="connect off"><button>연결 해제</button></form></section>"#
+    <form data-cmd="connect codex" data-version="{version}"><button>기존 Codex 구독 연결</button></form>
+    <form data-cmd="connect local" data-version="{version}"><button>로컬 모델 API 연결</button></form>
+    <form data-cmd="connect off" data-version="{version}"><button>연결 해제</button></form></section>"#
     )?;
     let (op, title) = if c["mode"] == "running" {
         ("paused", "일시정지")

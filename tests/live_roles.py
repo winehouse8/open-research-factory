@@ -60,6 +60,8 @@ a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하�
             url=s['url'] if reports or j==1 else '원문 주소 미기재'
             add_doc(uid,s['label'],'x-rf-results: [R1]\n',url+'\n'+s['version']+' '+s['pages']+'\nR1 '+d[k]+'\n한계 '+d[k+'Limit'])
     details=dict(method='공개 원문과 누적 기록 대조',reason='관측의 독립성 확인',cost='논문 두 편의 원문 일부',
+        discovery=dict(scope='Lee와 Barz의 공개 논문 · 지정한 구간',prior=d['comparison'],
+            sources=[dict(url=s['url'],limit=d[k]) for s,k in zip(sources,['aLimit','bLimit'])]),
         evidence=d['a']+' '+d['b'],counter=d['bLimit'],observation=d['comparison'],limit=d['aLimit']+' '+d['bLimit'],next=d['next'],literature=literature)
     refs='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}, {ref: "LIT-1-2@1#R1", role: 전제}]\n'
     links='\n'.join(f'[{cite(j)}](../literature/LIT-1-{j}.md)' for j in (1,2))

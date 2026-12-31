@@ -4,7 +4,7 @@ import re
 def draft(**kw):
     return dict(method='재분석', cost='기존 2건 대조',reason='독립 표본으로 반복 여부를 구별',evidence='기존 보고와 대조',
                 counter='대체 설명은 표본 편향',observation='추가 효과 미판별',limit='독립 표본 부족',
-                next='현 조건의 새 가설 없음') | kw
+                next='현 조건의 새 가설 없음') | ({'discovery':synthetic_study('')['discovery']} if task['action'].startswith('discover-') else {}) | kw
 
 def offer(study,fail=False):
     git('add','research')

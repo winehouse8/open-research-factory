@@ -107,13 +107,27 @@ pub fn inspect(
         .map(|s| serde_json::from_str(s))
         .transpose()?
         .unwrap_or_default();
-    if !study.is_null() {
-        require(
-            &study,
-            "method reason cost evidence counter observation limit next",
-        )?
-    }
+    require(
+        &study,
+        "method reason cost evidence counter observation limit next",
+    )?;
     let t = &lab.tasks[idx];
+    if t.action.starts_with("discover-") {
+        let d = &study["discovery"];
+        require(d, "scope prior")?;
+        if let Some(sources) = d["sources"].as_array().filter(|a| !a.is_empty()) {
+            for source in sources {
+                require(source, "url limit")?;
+                let url = field(source, "url")?;
+                ensure!(
+                    url.starts_with("https://") || url.starts_with("http://"),
+                    "원문 주소 필요"
+                );
+            }
+        } else {
+            require(d, "date no_hits")?;
+        }
+    }
     let files = store::git(
         work,
         &["diff", "--name-only", "-z", "--no-renames", &t.base, sha],

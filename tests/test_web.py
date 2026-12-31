@@ -75,3 +75,111 @@ call('agent','report','--text','대기')
         self.assertEqual(self.cli('show','R-2')['answer'],'거절')
         self.assertIsNone(self.task()['problem'])
         self.assertEqual(len([e for e in self.task()['history'] if e['event']=='reply']),2)
+
+    @case("6.02b","SYS-HAI-007 SYS-CYCLE-007 SYS-CYCLE-014")
+    def test_full_report(self):
+        from urllib.request import Request,urlopen
+        self.seed()
+        self.worker((ROOT/'tests/study.py').read_text()+"""
+with open('research/index.md','a') as f:f.write('보고')
+offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요'))
+""")
+        self.study()
+        self.run_agent('report','assigned')
+        req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
+        html=urlopen(req).read().decode()
+        for phrase in ['표본 대조','단일 연도','새 측정 필요']:
+            self.assertIn(phrase,html)
+
+    @case("6.03b","SYS-CLI-009 ARC-FRAME-009 SYS-HAI-013")
+    def test_connection_race(self):
+        from http.server import BaseHTTPRequestHandler,HTTPServer
+        from threading import Thread,Event
+        from urllib.request import Request,urlopen
+        from concurrent.futures import ThreadPoolExecutor
+        seen,release=Event(),Event()
+        class LocalModel(BaseHTTPRequestHandler):
+            def log_message(self,*args):pass
+            def do_GET(self):
+                self.send_response(200)
+                self.end_headers()
+                seen.set()
+                release.wait(5)
+                self.wfile.write(b'{"data":[{"id":"orf"}]}')
+        model=HTTPServer(('127.0.0.1',0),LocalModel)
+        Thread(target=model.serve_forever,daemon=True).start()
+        self.addCleanup(model.server_close)
+        self.addCleanup(model.shutdown)
+        self.start(ORF_MODEL_API=f'http://127.0.0.1:{model.server_port}')
+        def post(token,provider,version):
+            data=json.dumps(dict(lab='demo',args=['connect',provider,'--if-version',str(version)])).encode()
+            return json.load(urlopen(Request(self.url+'/api',data,headers={'Authorization':'Bearer '+token}),timeout=8))
+        v=self.cli('show','settings')['version']
+        self.assertFalse(post(READ,'local',v)['ok'])
+        self.assertFalse(seen.is_set())
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            trial=pool.submit(post,PI,'local',v)
+            try:
+                self.assertTrue(seen.wait(2))
+                concurrent=pool.submit(self.cli,'set','scope','--text','동시 변경')
+                self.assertEqual(concurrent.result(timeout=2)['after']['scope'],'동시 변경')
+            finally:
+                release.set()
+            self.assertFalse(trial.result()['ok'])
+        self.assertFalse(post(PI,'off',v)['ok'])
+        self.assertFalse(self.cli('show','settings')['provider'])
+
+    @case("6.02c","ARC-GOAL-020 SYS-HAI-019 SYS-HAI-021 SYS-HAI-024")
+    def test_no_intent(self):
+        from urllib.request import Request,urlopen
+        def get(page):
+            return urlopen(Request(self.url+'/?lab=demo'+page,headers={'Authorization':'Bearer '+READ})).read().decode()
+        p=self.root/'intent.md'
+        content=p.read_text()
+        self.cli('set','mode','running')
+        for value in [None,content.split('demo')[0]+' \n']:
+            if value is None:p.unlink()
+            else:p.write_text(value)
+            self.commit()
+            notices=str(self.cli('list','inbox')['items'])
+            self.assertIn('intent.md',notices)
+            self.assertIn('복원',notices)
+            html=get('')
+            for s in ['id=inbox','id=settings','id=intent',str(self.root),'main','intent.md']:
+                self.assertIn(s,html)
+            self.assertIn('복원',get('&id=inbox'))
+            self.assertIn('intent.md',get('&id=intent'))
+            self.assertIn('설정',get('&id=settings'))
+        p.write_text(content)
+        self.commit()
+        self.assertNotIn('intent.md',str(self.cli('list','inbox')['items']))
+
+    @case("6.03c","SYS-HAI-012 SYS-CLI-009")
+    def test_login_dispatch(self):
+        # 실제 구독 시험에서는 기존 로그인만 쓴다. 로그아웃 분기는 가짜 CLI로 호출 형태만 확인한다.
+        from urllib.request import Request,urlopen
+        import time
+        stub=self.base/'fake'
+        stub.write_text("""#!/bin/sh
+if [ "$*" = "login status" ]; then
+  test -f "$HOME/ready" || exit 1
+  echo 'Logged in using ChatGPT' >&2
+elif [ "$*" = "login" ]; then
+  touch "$HOME/ready"
+else exit 2
+fi
+""")
+        stub.chmod(0o700)
+        self.start(ORF_CODEX=str(stub),ORF_INTERACTIVE_LOGIN='1')
+        def connect(provider,version,token=PI):
+            data=json.dumps(dict(lab='demo',args=['connect',provider,'--if-version',str(version)])).encode()
+            return json.load(urlopen(Request(self.url+'/api',data,headers={'Authorization':'Bearer '+token}),timeout=7))
+        self.assertFalse(connect('codex',1,READ)['ok'])
+        self.assertFalse((self.base/'ready').exists())
+        self.assertFalse(connect('codex',1)['ok'])
+        until=time.monotonic()+3
+        while not (self.base/'ready').exists() and time.monotonic()<until:time.sleep(.05)
+        self.assertTrue(connect('codex',1)['ok'])
+        self.assertEqual(self.cli('show','settings')['provider'],'codex')
+        self.assertTrue(connect('off',2)['ok'])
+        self.assertEqual(self.cli('show','settings')['provider'],'off')
