@@ -203,3 +203,78 @@ else:
         self.assertIsNone(t['focus'])
         self.run_agent('review','done')
         self.assertEqual(self.cli('show','H-001')['cycles'],0)
+
+    @case("2.08b", "ARC-MERGE-005 ARC-MERGE-009 SYS-STORE-013")
+    def test_experiment_code_scope(self):
+        self.seed()
+        self.doc('EXP-001')
+        original=self.commit()
+        self.worker("""
+if author:
+    paths=['research/questions/code/notes.md',
+           'research/experiments/EXP-999/code/main.py',
+           'research/experiments/EXP-001/code/train.py']
+    prior=sum(e['event']=='registered' for e in task['history'])
+    if prior:
+        git('rm',paths[prior-1])
+    p=Path(paths[prior])
+    p.parent.mkdir(parents=True,exist_ok=True)
+    submit('# 표본 수 집계',str(p))
+else:
+    call('agent','approve',*pair,'--checked','--text','구조 확인')
+""")
+        self.study()
+        for i in range(3):
+            self.run_agent(f'code-{i}','assigned')
+            self.pulse(f'review-{i}')
+            t=self.await_task(lambda t:t['stage']=='done' or
+                                t['stage']=='assigned' and t['role']=='researcher')
+            if i<2:
+                self.assertEqual(t['role'],'researcher',t['history'][-1])
+                self.assertNotEqual(t['stage'],'done')
+                self.assertEqual(self.git('rev-parse','main'),original)
+                self.assertEqual(self.cli('show','H-001')['cycles'],0)
+            else:
+                self.assertEqual(t['stage'],'done',t['history'][-1])
+                self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
+                self.assertEqual(self.cli('show','H-001')['cycles'],1)
+
+    @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023")
+    def test_only_original_target_gets_credit(self):
+        self.seed()
+        self.worker(r"""
+reports=[e for e in task['history'] if e['event']=='report']
+if author:
+    if not reports:
+        uid=call('agent','record-id','H',1)['id']
+        folder=Path('research/hypotheses')
+        p=folder/(uid+'.md')
+        p.write_text((folder/'H-001.md').read_text().replace('H-001',uid)+'\n새 설명\n')
+        with (folder/'index.md').open('a') as f:
+            f.write(f'- [{uid}]({uid}.md) — 새 설명\n')
+        r=Path('research/ranking.md')
+        r.write_text(r.read_text().replace(']',f', "{uid}"]'))
+        git('add','research')
+        submit('새 가설과 순위 제안')
+    else:
+        assert reports[-1]['detail']['decision']=='revise'
+        submit('독립 대조군 추가')
+elif len(reports)==1:
+    revise()
+else:
+    assert '독립 대조군 추가' in ctx['diff']
+    call('agent','approve',*pair,'--checked','--text','수정 확인')
+""")
+        self.study()
+        for i in (1,2):
+            task=f'T-{i}'
+            if i==2:
+                self.weights(0,0,100,0)
+                self.assertEqual(self.pulse('discovery')['task'], task)
+            for k in range(4):
+                out=self.run_agent(f'{i}-{k}','done' if k==3 else 'assigned', task)
+            self.assertEqual(out['focus'],'H-001' if i==1 else None)
+            self.assertEqual(self.cli('show','H-001')['cycles'],1)
+            for j in range(1,i+1):
+                self.assertEqual(self.cli('show',f'H-{j}-1')['cycles'],0)
+        self.assertEqual(self.cli('status')['runs'],8)

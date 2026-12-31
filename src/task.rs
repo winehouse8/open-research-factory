@@ -339,10 +339,17 @@ impl Lab {
             }
             ["agent", "observe", rest @ ..] => {
                 let o = options(rest, &["source", "text"])?;
-                task.event(
-                    "observation",
-                    json!({"text":need(&o,"text")?,"source":need(&o,"source")?,"reviewed":false}),
-                );
+                let source = need(&o, "source")?;
+                let mut note = json!({"text":need(&o,"text")?, "source":source, "reviewed":false});
+                // 외부 출처도 그대로 보존한다. 내부 문서만 당시 읽을 수 있던 판본에 연결한다.
+                if let Ok((commit, _)) = store::historical(root, &task.base, source) {
+                    note["source_commit"] = json!(commit);
+                } else if let Ok(path) = store::path_for(source)
+                    && store::at(root, &task.base, &path).is_ok()
+                {
+                    note["source_commit"] = json!(task.base);
+                }
+                task.event("observation", note);
             }
             ["agent", "request", rest @ ..] => {
                 let o = options(rest, &["text", "reason", "resume"])?;
@@ -449,14 +456,20 @@ impl Lab {
             }
             match task.stage {
                 Stage::Review if task.resolve(root) == task.submitted => {
-                    task.handoff(REVIEWER, "제출본 등록 확인");
+                    let reason = if task.role == REVIEWER {
+                        "기준 또는 등록본 변경 · 다시 검토"
+                    } else {
+                        "제출본 등록 확인"
+                    };
+                    task.handoff(REVIEWER, reason);
                     handed = true;
                 }
                 Stage::Review => {
                     task.problem = Some("지정 커밋과 등록본 불일치 · 복원 필요".into())
                 }
                 Stage::Revise => {
-                    task.handoff(RESEARCHER, "검토 보완 요청");
+                    let reason = task.problem.take();
+                    task.handoff(RESEARCHER, reason.as_deref().unwrap_or("검토 보완 요청"));
                     handed = true;
                 }
                 _ => {}
@@ -509,6 +522,12 @@ impl Task {
     pub fn links(&self, lab: &str, event: &Value) -> Value {
         let detail = &event["detail"];
         let mut links = vec![];
+        if let (Some(source), Some(commit)) =
+            (detail["source"].as_str(), detail["source_commit"].as_str())
+        {
+            let id = source.split('@').next().unwrap();
+            links.push(json!({"id":id,"url":format!("/?lab={lab}&id={id}&at={commit}")}));
+        }
         if let Some(commit) = detail["commit"].as_str() {
             for id in self.target.iter().map(String::as_str).chain(
                 detail["records"]

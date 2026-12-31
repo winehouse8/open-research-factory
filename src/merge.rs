@@ -1,6 +1,6 @@
 //! 검토한 두 커밋으로 만든 병합 커밋을 고정한다. Git 전후에 서버가 꺼져도 같은 ID로 복구한다.
 use crate::{
-    api::{Lab, RESEARCHER, REVIEWER},
+    api::Lab,
     control::Settings,
     selection::restricted,
     store::{self, git, head},
@@ -83,8 +83,7 @@ impl Task {
                 "연구 범위 밖 · {path}"
             );
             ensure!(
-                path.ends_with(".md")
-                    || (path.starts_with("research/experiments/") && path.contains("/code/")),
+                path.ends_with(".md") || store::code_owner(path).is_some(),
                 "허용되지 않은 경로 · {path}"
             );
         }
@@ -94,6 +93,12 @@ impl Task {
             bail!("{reason}")
         }
         let denied = restricted(&docs, settings);
+        for id in paths.iter().filter_map(|path| store::code_owner(path)) {
+            ensure!(
+                docs.contains_key(id) && !denied.contains_key(id),
+                "{id} 코드에 대응하는 사용 가능한 실험 기록 필요"
+            );
+        }
         ensure!(
             old.keys().all(|id| docs.contains_key(id)),
             "기존 기록 삭제 금지"
@@ -174,12 +179,13 @@ impl Task {
             }
             if current != self.base {
                 self.candidate = None;
-                self.handoff(REVIEWER, "기준 변경 · 새 기준과 제출본 재검토 필요");
+                self.stage = Stage::Review;
                 return Ok(());
             }
             if let Err(e) = self.check(root, &approved, settings) {
                 self.candidate = None;
-                self.handoff(RESEARCHER, &format!("통합 검사 실패 · {e}"));
+                self.problem = Some(format!("통합 검사 실패 · {e}"));
+                self.stage = Stage::Revise;
                 return Ok(());
             }
             ensure!(
