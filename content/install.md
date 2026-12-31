@@ -157,6 +157,8 @@ git ls-tree -r --name-only "$revision"
 
 **본문에는 연구자가 논증을 쓰고, 머리말에는 실행기가 읽을 사실을 둔다.** 루트 색인은 OKF v0.3을 표시한다. 하위 색인에는 머리말을 두지 않는다. `x-rf-`는 [OKF §4.1](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md)의 확장 키다.
 
+[기록 사용 여부](../spec/records.md#arc-store-021)는 연구실 설정에서 확인한다. 문서에 복사하지 않는다.
+
 연구 기록에는 `type`, `title`, `description`, 연구실 내 고유한 `x-rf-id`와 1부터 시작하는 정수 `x-rf-rev`를 둔다. 결과·해석·판정·연결이 바뀌면 판본을 올린다. 과거 판본은 Git에서 찾는다. 색인과 순위표는 위 설치 예시를 따른다.
 
 | `type` | 기계가 읽을 추가 값 |
@@ -217,4 +219,4 @@ x-rf-changes:
 신규성 | H-001 > H-003 | H-003의 예측 일부는 이미 LIT-002@1에 있다.
 ```
 
-축마다 실제 비교한 쌍과 이유를 남긴다. 기존 가설이 없으면 두 목록에 첫 가설을 넣고 비교 상대가 없었음을 밝힌다.
+축마다 실제 비교한 쌍과 이유를 남긴다. 비교할 가설이 없으면 [비교 기록 원칙](../spec/selection.md#sys-pick-035)을 따른다.

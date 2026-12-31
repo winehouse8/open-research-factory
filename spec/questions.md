@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 질문과 가설"
 description: "여러 사이클에 걸쳐 같은 질문을 탐구하면서 가설의 명제와 판단 이력을 보존한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T08:00:29Z"}
 sources:
   - id: decisions
     resource: "questions_meta.tsv"
@@ -69,7 +69,9 @@ sources:
 
 ### ARC-HYP-003
 
-조건, 대조, 예측과 반증 기준이 같은 명제가 있으면 시스템은 추가 조사나 실험을 기존 가설의 후속 연구로 연결해야 한다.
+조건, 대조, 예측과 반증 기준이 같은 [활성 가설](records.md#arc-store-022)이 있으면 시스템은 추가 조사나 실험을 해당 가설의 후속 연구로 연결해야 한다.
+
+이미 있는 명제가 비활성이면 중복 사실만 과제에 남긴다.
 
 ### ARC-HYP-004
 

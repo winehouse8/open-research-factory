@@ -10,10 +10,10 @@
 | `list` | 이름이나 연결 관계로 기록을 찾고 싶다. |
 | `show` | 기록 하나를 읽거나 설정과 선택 확률을 확인하고 싶다. |
 | `propose` | 질문, 가설이나 문헌을 후속 연구에 제안한다. |
-| `edit` | 잘못 적은 질문·가설·문헌을 고친다. |
-| `delete` | 잘못 등록한 질문·가설·문헌을 삭제한다. |
+| `edit` | 과제에 넘기기 전 잘못 적은 단서를 고친다. |
+| `delete` | 과제에 넘기기 전 접수를 취소한다. |
 | `reply` | Inbox에서 답하거나 거절한다. |
-| `set` | [여섯 가지 운영 설정](../spec/cli.md#arc-cli-001) 중 하나를 바꾼다. |
+| `set` | [운영 설정](../spec/cli.md#arc-cli-001) 중 하나를 바꾼다. |
 
 ## 첫 연구 전에 논문을 여러 편 제공하기
 
@@ -134,6 +134,18 @@ orf delete P-14 --if-version 1
 
 아직 과제에 전달되지 않은 단서는 바로 바뀐다. 수정할 항목만 보낸다. 삭제하면 접수가 취소된다. 이미 전달됐다면 응답의 과제 ID와 접수 이력을 확인한다. 새 단서는 `propose`로 보낸다.
 
+### 이미 검토한 질문·가설·문헌
+
+[사용 여부](../spec/cli.md#sys-cli-028)를 바꾸려면 아래 7번을 따른다. 원문을 바로잡고 싶으면 기존 ID와 연결해 수정안을 제안한다.
+
+```sh
+orf propose literature --related LIT-001 --source "https://example.org/correction"
+orf propose question --related Q-001 --text "표본 조건을 포함해 질문 범위를 좁혀 주세요."
+orf propose hypothesis --related H-003 --file ./revised-hypothesis.md
+```
+
+제안은 검토를 거친다. 가설의 [예측 자체가 바뀌면](../spec/questions.md#arc-hyp-004) 이전 명제와 연결된 새 가설이 된다.
+
 ## Inbox에서 답하기
 
 ```sh
@@ -248,3 +260,26 @@ orf status --json
 ```
 
 재개하면 빈자리에서 진행 가능한 기존 과제를 새 연구보다 먼저 이어 간다. 아직 막힌 과제는 대기 사유가 해소돼야 한다.
+
+### 7. 검토한 기록 비활성화와 해제
+
+**잘못 들어간 논문을 앞으로 쓰지 않으려면** 먼저 해당 ID와 사용 중인 결론·과제를 확인한다. 아래 `7`은 `show settings`에서 확인한 예시 설정 판본이다.
+
+```sh
+orf show LIT-001 --json
+orf show settings --json
+orf set active LIT-001 false --preview --json
+orf set active LIT-001 false --if-version 7
+orf show LIT-001 --json
+```
+
+기존 인용은 남는다. [이 논문에 의존한 결론](../spec/records.md#arc-store-023)도 새 근거로 쓸 수 없다. 질문과 가설도 같은 방식이다.
+
+```sh
+orf set active Q-001 false --preview
+orf set active H-003 false
+orf show selection --json
+orf set active H-003 true
+```
+
+`false`는 해당 기록의 사용을 막는다. `true`는 그 ID에 건 제한만 푼다. 가설이 [반증되었거나 추가 연구 보류 중](../spec/selection.md#arc-pick-049)이면 다시 켜도 활용·재검토에 뽑히지 않는다.

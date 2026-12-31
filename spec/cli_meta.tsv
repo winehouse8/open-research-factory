@@ -13,3 +13,5 @@ D-0221	SYS-CLI-008	Codex	→ mandate_meta.tsv
 D-0222	SYS-CLI-021	Codex	→ execution_meta.tsv
 D-0233	ARC-CLI-001,SYS-CLI-023,SYS-CLI-024	PI	변경 · D-0166·D-0220의 입력 범위에 질문·가설·문헌의 수정과 삭제를 추가한다. "그러니까 CRUD에 해당하는 걸 말하는 거야. 연구 질문이랑 가설에 대해서. 그리고 literature에 대해서"
 D-0234	SYS-CLI-022,ARC-CLI-025,ARC-CLI-026,SYS-CLI-027	Codex	제정 · D-0233을 D-0221의 과제 전달과 구분한다. 다른 사용자가 고친 내용이나 연구자가 본 원문을 덮어쓰지 않도록 대상 판본과 영향을 확인한다.
+D-0235	ARC-CLI-001,SYS-CLI-028,ARC-CLI-029	PI	변경 · D-0233의 접수 처리와 구분해 검토된 기록에는 사용 여부를 둔다. "그럼 그냥 지우진 말고 비활성 을 걸까? 비활성을 걸명 어디서도 추가적우로 사용되지 않게?"
+D-0236	SYS-CLI-030	Codex	→ records_meta.tsv

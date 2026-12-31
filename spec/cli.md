@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:52:27Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:57:55Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -12,13 +12,13 @@ sources:
 
 # 사용자 CLI와 조작 범위
 
-**수정·삭제할 때는 ID로 대상을 열고 현재 판본을 확인한다.** [웹과 CLI](framework.md#arc-frame-009)가 같은 연구실을 다룬다. 명령과 입력 예시는 [운영 매뉴얼](../content/personal-ai.md)에 있다.
+**과제에 넘기기 전에는 접수를 고치거나 취소한다. 검토를 마친 기록은 보존하고 사용 여부를 바꾼다.** [웹과 CLI](framework.md#arc-frame-009)가 같은 연구실을 다룬다. 명령과 입력 예시는 [운영 매뉴얼](../content/personal-ai.md)에 있다.
 
 ## 바꿀 수 있는 것
 
 ### ARC-CLI-001
 
-시스템은 사용자 CLI를 통한 변경을 [연구 단서 제출](mandate.md#sys-goal-002)과 [수정·삭제](#sys-cli-023), [Inbox 답변·거절](hai.md#sys-hai-017)과 아래 여섯 설정으로 한정해야 한다.
+시스템은 사용자 CLI를 통한 변경을 [연구 단서 제출](mandate.md#sys-goal-002)과 [수정·삭제](#sys-cli-023), [Inbox 답변·거절](hai.md#sys-hai-017)과 아래 설정으로 한정해야 한다.
 
 | 설정 | 결정하는 내용 |
 |---|---|
@@ -27,6 +27,7 @@ sources:
 | 자원 한도 | [동시에 실행할 연구자와 실험 수](execution.md#arc-run-010) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
 | 역할별 추가 지침 | [지정한 역할의 다음 실행](framework.md#arc-frame-013)에 제공할 안내 |
+| 기록 사용 여부 | [검토된 질문·가설·문헌의 비활성화와 해제](#sys-cli-028) |
 | 가동 상태 | [연구실 일시정지와 재개](execution.md#sys-run-006) |
 
 [개인 AI의 위임 범위](mandate.md#arc-goal-018)는 이보다 좁을 수 있다. 과제 배정, 근거 판정, 순위 변경과 병합은 [연구 절차](cycle.md)를 따른다.
@@ -106,6 +107,24 @@ sources:
 ### SYS-CLI-027
 
 수정·삭제를 미리 보면 시스템은 변경을 저장하지 않고 적용 방식과 영향을 받는 기록을 표시해야 한다.
+
+## 검토된 기록의 사용 여부
+
+### SYS-CLI-028
+
+시스템은 PI가 [기준 저장소](records.md#arc-store-001)의 질문·가설·문헌을 ID별로 비활성화하거나 다시 활성화할 수 있게 해야 한다.
+
+기본값은 활성이다. [개인 AI](mandate.md#arc-goal-018)도 위임받은 범위에서만 바꾼다. [설정 판본](#sys-cli-009)으로 변경하며, 한 번도 과제에 전달하지 않은 단서는 [접수 ID](#sys-cli-023)로 고친다.
+
+### ARC-CLI-029
+
+검토된 연구 기록에 직접 수정이나 삭제를 요청하면 시스템은 변경을 거절하고 해당 기록에서 가능한 조작을 안내해야 한다.
+
+내용을 바로잡으려면 원래 ID를 연결해 [새 단서](#sys-cli-008)를 제출한다. 명제가 달라진 가설에는 [새 ID](questions.md#arc-hyp-004)를 쓴다.
+
+### SYS-CLI-030
+
+사용 여부 변경을 미리 보면 시스템은 [사용 제한](records.md#arc-store-022)이 달라질 기록과 영향을 받는 진행 중 과제를 표시해야 한다.
 
 ## 설정 변경
 

@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:36:17Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:57:55Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -142,6 +142,12 @@ B의 삽입 위치가 달라짐 → B의 과제에서 비교 근거를 보완 �
 이미 정정·철회·무효 처리된 결과를 새 결론의 유효한 근거로 채택하는 변경이 있으면 시스템은 [같은 과제에 보완을 요청](cycle.md#arc-cycle-006)해야 한다.
 
 기존 결론에 대한 [영향 표시](evidence.md#sys-evid-010)와 철회 이력 설명은 허용한다. 정정한 새 결과를 사용했다면 그 판본을 확인한다.
+
+### ARC-MERGE-013
+
+병합을 집행할 때 시스템은 현재 [사용 제한](records.md#arc-store-022)을 적용해 금지된 기록이나 [그에 의존한 결론](records.md#arc-store-023)을 새로 사용한 변경의 반영을 막아야 한다.
+
+검토한 두 커밋이 같아도 그사이에 설정이 바뀔 수 있다. [대상 자체가 차단된 경우](records.md#arc-store-025)를 제외하면 [같은 과제에서 보완](cycle.md#arc-cycle-006)한다. 기존 이력과 정정 목적의 링크는 허용한다.
 
 ### ARC-MERGE-005
 

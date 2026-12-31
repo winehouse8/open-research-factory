@@ -21,3 +21,6 @@ D-0203	ARC-STORE-011	PI	→ cycle_meta.tsv
 D-0206	ARC-STORE-012	Codex	변경 · D-0203에 따라 D-0180의 완료 집계를 DB로 옮긴다. D-0029의 직접 대상과 D-0183의 중복 방지는 과제 기준으로 유지한다.
 D-0209	ARC-STORE-001,ARC-STORE-002	PI	변경 · D-0040·D-0041의 원본과 조회 기준을 연구실 서버에 둔다. "그럼 너의 최종 권고대로 로컬 git을 기준으로 삼자"
 D-0212	ARC-STORE-015,ARC-STORE-020,ARC-STORE-016,ARC-STORE-018	Codex	폐기 · D-0195의 직접 원격 조회를 ARC-STORE-020으로 대체한다. D-0196의 커밋 확인과 오류 처리, D-0166의 원문 링크는 로컬 판본을 따른다.
+D-0235	ARC-STORE-022	PI	→ cli_meta.tsv
+D-0236	ARC-STORE-021,ARC-STORE-023,SYS-STORE-024	Codex	제정 · D-0235를 D-0155의 설정으로 관리해 D-0209의 원본과 판정을 지킨다. D-0125의 연결로 제한이 이어지는 이유를 확인한다.
+D-0238	ARC-STORE-025	Codex	→ review_meta.tsv

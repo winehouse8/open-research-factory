@@ -43,3 +43,5 @@ D-0219	ARC-PICK-053,ARC-PICK-023,SYS-PICK-043,SYS-PICK-027	PI	변경 · D-0138·
 D-0223	ARC-PICK-051	PI	→ cycle_meta.tsv
 D-0224	SYS-PICK-052	Codex	제정 · D-0223의 병렬 선택을 나중에도 설명할 수 있게 추첨 당시 판본과 확률을 남긴다.
 D-0231	ARC-PICK-054	Codex	제정 · D-0223에 따라 같은 질문의 가설 발굴이나 같은 범위의 질문 발굴이 두 자리를 동시에 차지하지 않게 한다.
+D-0237	ARC-PICK-008,ARC-PICK-055,SYS-PICK-035	Codex	변경 · D-0235를 D-0172의 후보와 D-0141의 비교에 적용한다. 여러 질문에 답하는 가설은 남은 질문에서 계속 연구할 수 있다.
+D-0239	ARC-PICK-001	Codex	→ questions_meta.tsv
