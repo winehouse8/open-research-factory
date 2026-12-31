@@ -11,7 +11,7 @@ Open Research Factory는 AI와 함께 가설을 세우고 실험을 검토하는
 연구실의 기준은 **서버의 로컬 Git `main`**입니다. GitHub 계정이나 원격 저장소는 필요 없습니다. [HAI 명세](spec/hai.md#sys-hai-024)에는 첫 화면에서 이 저장소의 경로를 확인하는 방법이 있습니다. 실제 연구 목적, 연구 데이터와 인증 정보는 이 공개 프로젝트에 넣지 마세요.
 
 - [제품 구성](spec/framework.md)에서 개발할 디렉터리와 시스템의 역할을 확인하세요.
-- [개인 AI 운영 매뉴얼](content/personal-ai.md)에서 CLI 명령 여섯 개로 현황을 읽고, 연구에 기여하고, 운영을 조정하는 방법을 확인하세요.
+- [개인 AI 운영 매뉴얼](content/personal-ai.md)에서 CLI로 자료를 제안하거나 잘못 입력한 내용을 고치고 연구실을 운영하는 방법을 확인하세요.
 - [Research Reviewer 지침](content/prompts/research-reviewer.md)에서 근거와 저장소를 검토하는 기준을 확인하세요.
 - [Researcher 지침](content/prompts/researcher.md)에서 조사·재분석·실험을 고르는 방법을 확인하세요.
 

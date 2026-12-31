@@ -3,7 +3,7 @@ type: "Specification"
 title: "가설의 근거 판정"
 description: "누가 언제 가설을 다시 판단하며 그 결과가 무엇을 뜻하는지 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:38:03Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T07:50:08Z"}
 sources:
   - id: decisions
     resource: "evidence_meta.tsv"
@@ -52,7 +52,7 @@ sources:
 
 ## 추가 연구를 보류할 때
 
-**조건부로 지지되는 가설도 지금 더 확인할 게 없을 수 있다.** [추가 연구 보류](selection.md#sys-pick-044)는 지금 남은 일에 대한 판단이다. 근거 판정은 그대로 둘 수 있다.
+**조건부로 지지되는 가설도 지금 더 확인할 게 없을 수 있다.** [추가 연구 보류](selection.md#sys-pick-044)는 지금 남은 일에 대한 판단이다. 예를 들어 확인할 비교를 다 마친 가설은 `조건부 지지 · 추가 연구 보류`로 보인다. 새 자료가 생겨 보류를 풀어도 근거를 다시 평가하기 전에는 조건부 지지가 유지된다.
 
 ### ARC-EVID-011
 
