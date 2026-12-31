@@ -48,6 +48,29 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.commit()
         browser(self,'question-map',before=before)
 
+    @case("6.01c", "SYS-HAI-028 ARC-FRAME-013")
+    def test_reader_guidance(self):
+        for role in ('researcher','research-reviewer'):
+            guidance=self.cli('show','instructions',role)['common']
+            for term in ('title','description','영어','예측','world model'):
+                self.assertIn(term,guidance)
+            self.assertIn('비교',guidance)
+
+    @case("6.01d", "SYS-HAI-029 SYS-HAI-014 SYS-HAI-005 SYS-EVID-001")
+    def test_reading(self):
+        title='비가 오는지 알면 배달 시간을 더 잘 맞힌다'
+        lead='같은 지역에서 날씨를 알려 줄 때 도착 시각을 얼마나 덜 틀리는지 본다.'
+        self.descriptions={'H-001':(title,lead)}
+        self.seed()
+        self.doc('H-001','x-rf-questions: [Q-001]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+                 f'# {title}\n\n## 비교 방법\n\n같은 **경로**를 비교한다. [질문](../questions/Q-001.md)\n\n'
+                 '<img src="/unsafe" onerror="window.leak=true">\n\n[이동](javascript:alert) ![그림](/unsafe)')
+        before=self.commit()
+        self.doc('H-001','x-rf-questions: [Q-001]\nx-rf-evidence: 조건부 지지\nx-rf-hold: false\n',
+                 '## 관측\n\n- 비가 올 때만 차이가 났다. [질문](../questions/Q-001.md)',rev=2)
+        self.commit()
+        browser(self,'reading',title=title,lead=lead,before=before)
+
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
     def test_sources(self):
         self.seed()

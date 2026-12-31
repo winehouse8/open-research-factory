@@ -99,6 +99,30 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await link(p,'demo 연구실');
     await text(p,'표현은 언제 전이될까?');
     await fit(p);
+ }else if(x.scenario==='reading'){
+    for(const v of [p,await open(1280,x.read)]){
+       await link(v,x.title);
+       const card=v.locator('.record');
+       await card.getByText(x.lead,{exact:true}).waitFor();
+       assert((await card.innerText()).includes('조건부 지지'));
+       assert.equal(await v.locator('main pre:visible').count(),0);
+       await v.getByText('연구 과정과 근거',{exact:true}).click();
+       await text(v,'비가 올 때만 차이가 났다.');
+       assert.equal(await v.locator('.prose li').count(),1);
+       await fit(v);
+    }
+    await p.setViewportSize({width:320,height:760});
+    await p.setExtraHTTPHeaders({Authorization:'Bearer '+x.read});
+    await p.goto(x.url+'/?lab=demo&id=H-001&at='+x.before);
+    await text(p,'미판별');
+    await p.getByText('연구 과정과 근거',{exact:true}).click();
+    await p.locator('.prose').getByRole('heading',{name:'비교 방법'}).waitFor();
+    assert.equal(await p.locator('.prose strong').innerText(),'경로');
+    assert.equal(await p.locator('.prose img,.prose [onerror],.prose a[href^="javascript:"]').count(),0);
+    assert.equal((await p.locator('main').innerText()).split(x.title).length,2);
+    await p.getByText('Markdown 원문과 판본',{exact:true}).click();
+    assert((await p.locator('pre:visible').innerText()).includes('## 비교 방법'));
+    await fit(p);
  }else if(x.scenario==='sources'){
     await text(p,x.root);
     await link(p,'연구 목적');

@@ -368,7 +368,10 @@ fn view(
                 words.extend(["--at", rev]);
             }
             let d = read(&words)?;
-            if d["type"] == "Question" || d["type"] == "Hypothesis" {
+            if matches!(
+                d["type"].as_str(),
+                Some("Question" | "Hypothesis" | "Literature" | "Experiment")
+            ) {
                 research_record(&mut html, &name, &d)?;
             } else {
                 let title = text(&d, "title");
@@ -568,42 +571,88 @@ fn question_map(html: &mut String, qs: &Value, hs: &Value) -> Result<()> {
     Ok(())
 }
 
+// 원문에 들어 있는 HTML은 글자로만 읽는다. 링크는 검증한 판본과 인용 목록으로 만든다.
+fn prose(body: &str, title: &str) -> String {
+    use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
+    let body = body.trim();
+    let body = match body.split_once('\n') {
+        Some((heading, rest)) if heading.strip_prefix("# ").map(str::trim) == Some(title) => rest,
+        _ => body,
+    };
+    let events = Parser::new_ext(body, Options::ENABLE_TABLES).filter_map(|event| match event {
+        Event::Html(t) | Event::InlineHtml(t) => Some(Event::Text(t)),
+        Event::Start(Tag::Link { .. } | Tag::Image { .. })
+        | Event::End(TagEnd::Link | TagEnd::Image) => None,
+        other => Some(other),
+    });
+    let mut out = String::new();
+    html::push_html(&mut out, events);
+    out
+}
+
 fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
-    let (kind, links, heading) = if d["type"] == "Question" {
-        ("연구 질문", "hypotheses", "이 질문에 대한 가설")
-    } else {
-        ("가설", "questions", "이 가설이 답하는 질문")
+    let (kind, links, heading) = match d["type"].as_str() {
+        Some("Question") => ("연구 질문", "hypotheses", "이 질문에 대한 가설"),
+        Some("Hypothesis") => ("가설", "questions", "이 가설이 답하는 질문"),
+        Some("Literature") => ("선행연구", "", ""),
+        Some("Experiment") => ("실험", "", ""),
+        _ => anyhow::bail!("연구 기록 유형 확인 필요"),
     };
     let commit = text(d, "commit");
+    let title = d["title"].as_str().context("제목 없음")?;
     write!(
         html,
         r#"<div class="record" data-kind="{}"><h1><span class="kind">{kind} <code>{}</code></span>{}</h1>
-        <p>{}</p><div class="connected"><h2>{heading}</h2>"#,
+        <p>{}</p>"#,
         text(d, "type"),
         text(d, "id"),
-        text(d, "title"),
+        esc(title),
         text(d, "description")
     )?;
-    let peers = d[links].as_array().context("연결 정보 없음")?;
-    if links == "hypotheses" && peers.is_empty() {
-        html.push_str("<p>아직 연결된 가설이 없습니다.</p>");
-    }
-    for peer in peers {
-        let id = text(peer, "id");
+    if d["type"] == "Hypothesis" {
+        let status = text(d, "evidence");
+        let meaning = match status.as_str() {
+            "미판별" => "아직 이 예측이 맞는지 판단할 근거가 부족합니다.",
+            "조건부 지지" => "지금까지 확인한 조건에서는 예측과 맞는 결과가 나왔습니다.",
+            "근거 상충" => "예측과 맞는 결과와 어긋나는 결과가 함께 있습니다.",
+            "반증" => "가설을 기각하기로 한 조건에 해당하는 결과가 나왔습니다.",
+            _ => "",
+        };
+        let hold = if d["hold"] == true {
+            " · 추가 연구 보류"
+        } else {
+            ""
+        };
         write!(
             html,
-            r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
-            text(peer, "title")
+            r#"<div class="verdict"><span class="evidence" data-state="{status}">{status}{hold}</span><span>{meaning}</span></div>"#
         )?;
+    }
+    if !links.is_empty() {
+        write!(html, r#"<div class="connected"><h2>{heading}</h2>"#)?;
+        let peers = d[links].as_array().context("연결 정보 없음")?;
+        if peers.is_empty() {
+            html.push_str("<p>아직 연결된 가설이 없습니다.</p>");
+        }
+        for peer in peers {
+            let id = text(peer, "id");
+            write!(
+                html,
+                r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
+                text(peer, "title")
+            )?;
+        }
+        html.push_str("</div>");
     }
     let raw = d["text"].as_str().context("원문 없음")?;
     let (_, body) = crate::store::header(raw)?;
+    let open = if links.is_empty() { " open" } else { "" };
     write!(
         html,
-        r#"</div></div><section><h2>연구 기록</h2><pre>{}</pre>
-       <details><summary>판본과 메타데이터</summary><code>{commit}</code><pre>{}</pre></details></section>"#,
-        esc(body.trim()),
-        esc(raw.trim_end_matches(body).trim())
+        r#"<section class="reading"><details{open}><summary>연구 과정과 근거</summary><div class="prose">{}</div></details>
+        <details><summary>Markdown 원문과 판본</summary><code>{commit}</code><pre>{}</pre></details></section></div>"#,
+        prose(body, title),
+        esc(raw)
     )?;
     Ok(())
 }

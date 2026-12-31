@@ -67,7 +67,25 @@ h4{font-size:17px}
 .metrics{display:flex;flex-wrap:wrap;gap:4px 0;margin-top:12px;line-height:1.2;font-variant-numeric:tabular-nums}
 .metrics b{color:#1d3734}
 .metrics span+span{border-left:1px solid var(--rule);padding-left:12px;margin-left:12px}
-.record>p{margin-top:12px;color:#435552}
+.record{max-width:760px}
+.record h1{line-height:1.4;text-wrap:pretty}
+.record>p{margin-top:12px;line-height:1.75;color:#364e4b}
+.verdict{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px;margin:16px 0;font-size:14px;color:#435552}
+.verdict .evidence{margin:0;font-size:13px}
+.reading{padding:0 18px}
+.reading summary{margin:0;padding:14px 0;font-weight:600}
+.reading details+details{border-top:1px solid var(--rule);font-size:14px}
+.reading details[open]{padding-bottom:16px}
+.reading pre{word-break:normal;font-size:14px}
+.prose{overflow:auto;line-height:1.75}
+.prose p{white-space:normal}
+.prose :is(h1,h2,h3,h4){font-size:17px;line-height:1.45;margin:18px 0 6px}
+.prose>:first-child{margin-top:0}
+.prose p+p{margin-top:10px}
+.prose :is(ul,ol){padding-left:22px;margin:8px 0}
+.prose li+li{margin-top:6px}
+.prose table{border-collapse:collapse;font-size:14px}
+.prose :is(td,th){border:1px solid var(--rule);padding:4px 8px}
 .connected{padding:16px 20px;margin-top:22px}
 .connected h2{font-size:16px}
 .connected div{display:flex;align-items:baseline;gap:10px;padding:10px 0;border-top:1px solid var(--rule)}
