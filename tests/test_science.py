@@ -397,8 +397,13 @@ if author:
     ranking(['H-001',uid],['H-001',uid])
     offer(d,fail=True)
     ranking([uid,'H-001'],[uid,'H-001'])
-    offer(d)
+    denied=uid+' > H-001 | 사용 금지'
+    for log in [denied,[denied]]:
+        offer(draft(pairs={uid:dict(importance=log,novelty=log)}),fail=True)
+    observe('비활성 비교 모두 거절')
+    offer(draft())
 else:
+    assert '비활성 비교 모두 거절' in str(task['history'])
     approve('맨 앞 배치 확인','--rank-checked')
 """,(0,0,100,0))
         self.assertEqual(self.cli('show','H-1-1')['importance'],1)
@@ -474,7 +479,7 @@ if author:
     offer(draft(pairs={h:{'importance':axis,'novelty':novelty+['H-002 > H-1-1 | 모순']}}),fail=True)
     offer(draft(pairs={h:{'importance':axis,'novelty':novelty}}))
 else:
-    assert '더 넓은 범위' in str(task['history'])
+    assert '더 넓은 범위' in str(task['history']) and '모순' not in str(task['history'])
     approve(fail=True)
     approve('양쪽 이웃과의 비교 확인','--rank-checked')
 """)
@@ -560,7 +565,7 @@ else:
         self.one(r"""
 if author:
     with open('research/ranking.md','a') as f:f.write('\n기록 형식 설명 수정')
-    offer(draft(hypotheses={}))
+    offer(dict(method='재분석',reason='기존 기록 확인만으로 충분',observation='순위 변화 없음',limit='기존 자료',next='보완 불필요'))
 else:
     assert not ctx['rank_changed']
     approve('두 순서 그대로')
@@ -593,3 +598,51 @@ else:
         self.assertEqual(t['role'],'researcher')
         self.assertIn('비교',str(t['history'][-1]))
         self.assertEqual(self.git('rev-parse','main'),old)
+
+    @case("3.21c","ARC-REVIEW-010 SYS-STORE-013")
+    def test_crlf_ranking(self):
+        self.seed()
+        path=self.root/'research/ranking.md'
+        path.write_bytes(path.read_text().replace('\n','\r\n').encode())
+        self.commit()
+        self.assertIn(b'\r\n',path.read_bytes())
+        self.one("""
+if author:submit('별도 연구 대조')
+else:
+    assert not ctx['rank_changed']
+    approve('연구실 순위 유지')
+""")
+        self.assertIn('별도 연구 대조',self.git('show','main:research/index.md'))
+
+    @case("3.21d","SYS-PICK-056 SYS-STORE-013")
+    def test_existing_order_includes_broken_record(self):
+        self.seed(2)
+        self.doc('H-002','','기존 가설 머리말 오류')
+        self.commit()
+        self.worker(STUDY+"""
+ranking(['H-002','H-001'],['H-001','H-002'])
+offer(draft(),fail=True)
+wait_for_input('순위 변경 이유 요청')
+""")
+        self.study()
+        self.assertIn('순위 변경 이유 요청',str(self.run_agent('order','assigned')['history']))
+
+    @case("3.22b","SYS-STORE-013 ARC-MERGE-013")
+    def test_cannot_delete_invalid_record(self):
+        self.seed()
+        self.doc('LIT-001','','결과 목록이 빠진 문헌')
+        old=self.commit()
+        self.worker(STUDY+r"""
+if author:
+    git('rm','research/literature/LIT-001.md')
+    path=Path('research/literature/index.md')
+    path.write_text(''.join(l for l in path.read_text().splitlines(True) if 'LIT-001' not in l))
+    offer(draft())
+else:approve()
+""")
+        self.study()
+        self.run_agent('remove','assigned')
+        self.pulse('verify')
+        t=self.await_task(lambda t:t['role']=='researcher' or t['stage']=='done')
+        self.assertEqual(self.git('rev-parse','main'),old)
+        self.assertIn('삭제',str(t['history'][-1]))

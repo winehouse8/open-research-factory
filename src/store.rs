@@ -49,9 +49,18 @@ pub const REQUIRED: [&str; 8] = [
 pub fn oid(s: &str) -> bool {
     matches!(s.len(), 40 | 64) && s.bytes().all(|c| c.is_ascii_hexdigit())
 }
+fn markdown(text: String) -> String {
+    if text.contains('\r') {
+        text.replace("\r\n", "\n")
+    } else {
+        text
+    }
+}
 pub fn at(dir: &Path, rev: &str, path: &str) -> Result<String> {
     ensure!(oid(rev), "잘못된 판본");
-    git(dir, &["show", &format!("{rev}:{path}")]).with_context(|| format!("{path} 판본 없음"))
+    git(dir, &["show", &format!("{rev}:{path}")])
+        .map(markdown)
+        .with_context(|| format!("{path} 판본 없음"))
 }
 pub fn header(text: &str) -> Result<(Value, &str)> {
     let (meta, body) = text
@@ -147,10 +156,7 @@ fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
             let mut buf = vec![0; n + 1];
             output.read_exact(&mut buf)?;
             buf.pop();
-            result.insert(
-                path.to_string(),
-                String::from_utf8(buf)?.replace("\r\n", "\n"),
-            );
+            result.insert(path.to_string(), markdown(String::from_utf8(buf)?));
         }
         Ok(())
     })();

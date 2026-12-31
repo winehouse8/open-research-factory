@@ -130,10 +130,13 @@ impl Task {
                 "{id} 코드에 대응하는 사용 가능한 실험 기록 필요"
             );
         }
-        ensure!(
-            old.keys().all(|id| docs.contains_key(id)),
-            "기존 기록 삭제 금지"
-        );
+        // 파싱하지 못한 기존 문서도 경로로 보존한다.
+        for path in &paths {
+            let id = store::key_from_path(path);
+            if store::path_for(id).as_ref().ok() == Some(path) {
+                ensure!(docs.contains_key(id), "기존 기록 삭제 금지 · {path}");
+            }
+        }
         for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
             ensure!(!denied.contains_key(id), "사용 제한 기록 · {id}");
             ensure!(docs.provenance[id].changes.is_empty(), "철회된 근거 · {id}");
@@ -159,13 +162,7 @@ impl Task {
                     );
                 }
                 if !old.contains_key(id) {
-                    let log = &study["pairs"][id];
-                    if crate::submission::compare(settings, &docs, id, log)? {
-                        ensure!(
-                            *log == crate::submission::no_peers(),
-                            "비교 대상 변경 · 삽입 위치 재검토 필요"
-                        );
-                    }
+                    crate::submission::compare(settings, &docs, id, &study["pairs"][id])?;
                 }
             }
             let n = r.meta["x-rf-rev"].as_u64().unwrap();

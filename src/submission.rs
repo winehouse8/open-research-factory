@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{collections::BTreeSet, path::Path};
 
 fn require(v: &Value, keys: &str) -> Result<()> {
     for k in keys.split_whitespace() {
@@ -31,10 +31,12 @@ pub fn latest(task: &Task) -> Option<&Value> {
 // 신규 삽입으로 기존 등수만 밀리는 경우와 기존 순서가 달라지는 경우를 구분한다.
 pub fn ordering(before: &Records, docs: &Records, study: &Value) -> Result<()> {
     for (old, new) in before.order.iter().zip(&docs.order) {
+        let prior: BTreeSet<_> = old.iter().collect();
+        let current: BTreeSet<_> = new.iter().collect();
         if !new
             .iter()
-            .filter(|k| before.contains_key(*k))
-            .eq(old.iter().filter(|k| docs.contains_key(*k)))
+            .filter(|k| prior.contains(*k))
+            .eq(old.iter().filter(|k| current.contains(*k)))
         {
             require(study, "rank_reason")?;
         }
@@ -42,7 +44,7 @@ pub fn ordering(before: &Records, docs: &Records, study: &Value) -> Result<()> {
     Ok(())
 }
 
-pub fn no_peers() -> Value {
+fn no_peers() -> Value {
     json!({"importance":"비교 상대 없음","novelty":"비교 상대 없음"})
 }
 
@@ -51,6 +53,12 @@ pub fn compare(settings: &Settings, docs: &Records, id: &str, log: &Value) -> Re
     let alone = !docs
         .iter()
         .any(|(k, r)| r.kind() == "Hypothesis" && k != id && !blocked.contains_key(k));
+    if alone {
+        ensure!(
+            log.is_null() || *log == no_peers(),
+            "비교할 상대가 없습니다 · 해당 가설의 pairs를 생략하세요"
+        );
+    }
     for axis in ["importance", "novelty"] {
         let rank = |h: &str| -> Result<usize> {
             let r = docs.get(h).context("비교할 가설 없음")?;
