@@ -156,3 +156,11 @@ class Lab(unittest.TestCase):
         result=self.await_task(lambda t:t['stage']==until and t['run'] is None,task)
         self.assertNotEqual(result['history'][-1]['event'],'interrupted',(self.base/'server.log').read_text()[-480:])
         return result
+    def wait_log(self,needle):
+        import time
+        deadline=time.monotonic()+5
+        while time.monotonic()<deadline:
+            if needle in (self.base/'server.log').read_text():
+                return
+            time.sleep(.04)
+        self.fail((self.base/'server.log').read_text()[-450:])

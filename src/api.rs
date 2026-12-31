@@ -42,7 +42,7 @@ pub struct ServerState {
     db: Connection,
     labs: BTreeMap<String, PathBuf>,
     operator: String,
-    _lock: fs::File,
+    _locks: Vec<fs::File>,
 }
 impl ServerState {
     pub fn open(state: &Path, items: &[String]) -> Result<Self> {
@@ -54,6 +54,7 @@ impl ServerState {
         let db = Connection::open(state.join("lab.db"))?;
         db.execute_batch("PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS lab(name TEXT PRIMARY KEY, root TEXT UNIQUE, data TEXT NOT NULL);")?;
         let mut labs = BTreeMap::new();
+        let mut locks = vec![lock];
         for item in items {
             let (name, path) = item.split_once('=').context("이름=경로 필요")?;
             ensure!(
@@ -68,6 +69,17 @@ impl ServerState {
                 root == Path::new(git(&root, &["rev-parse", "--show-toplevel"])?.trim()),
                 "저장소 루트 필요"
             );
+            let common = git(
+                &root,
+                &["rev-parse", "--path-format=absolute", "--git-common-dir"],
+            )?;
+            let guard = fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(Path::new(common.trim()).join("orf.lock"))?;
+            fs2::FileExt::try_lock_exclusive(&guard).context("연구실 이미 사용 중")?;
+            locks.push(guard);
             let txt = root.to_str().context("경로 오류")?;
             db.execute(
                 "INSERT OR IGNORE INTO lab VALUES(?,?,?)",
@@ -88,7 +100,7 @@ impl ServerState {
             db,
             labs,
             operator,
-            _lock: lock,
+            _locks: locks,
         })
     }
 
@@ -206,7 +218,7 @@ impl Lab {
             ["status"] => Ok(
                 json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
  "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(),
- "problem":store::load(root,&commit).err().map(|e|e.to_string())}),
+ "problem":match store::load(root,&commit){Ok(r)=>r.problem(),Err(e)=>Some(e.to_string())}}),
             ),
             ["show", "selection"] => Ok(json!(self.plan(&store::load(root, &commit)?, &commit))),
             ["show", id, tail @ ..] if id.starts_with("T-") => {
@@ -254,6 +266,9 @@ impl Lab {
                     *id
                 };
                 let records = store::load(root, &commit)?;
+                if let Some(e) = records.problems.get(id) {
+                    bail!("{e}")
+                }
                 let mut v = self.document(id, &records, &commit, name, owner)?;
                 v["text"] = json!(records[id].text);
                 Ok(v)

@@ -58,7 +58,9 @@ pub fn header(text: &str) -> Result<(Value, &str)> {
         .strip_prefix("---\n")
         .and_then(|s| s.split_once("\n---\n"))
         .context("YAML 머리말 필요")?;
-    let v: Value = serde_yaml_ng::from_str(meta).context("YAML 형식 오류")?;
+    let yaml: serde_yaml_ng::Value =
+        serde_yaml_ng::from_str(meta).map_err(|e| anyhow::anyhow!("YAML 형식 오류 · {e}"))?;
+    let v = serde_json::to_value(yaml)?;
     for key in ["title", "description"] {
         string(&v, key)?;
     }
@@ -180,7 +182,31 @@ impl Record {
    "commit":commit,"url":format!("/?lab={lab}&id={id}&at={commit}")})
     }
 }
-pub type Records = BTreeMap<String, Record>;
+#[derive(Default)]
+pub struct Records {
+    pub rows: BTreeMap<String, Record>,
+    pub problems: BTreeMap<String, String>,
+    pub ranking_error: Option<String>,
+}
+impl std::ops::Deref for Records {
+    type Target = BTreeMap<String, Record>;
+    fn deref(&self) -> &Self::Target {
+        &self.rows
+    }
+}
+impl Records {
+    pub fn problem(&self) -> Option<String> {
+        self.problems
+            .values()
+            .next()
+            .or(self.ranking_error.as_ref())
+            .cloned()
+    }
+}
+fn key_from_path(path: &str) -> &str {
+    let file = path.strip_suffix("/experiment.md").unwrap_or(path);
+    file.rsplit('/').next().unwrap().trim_end_matches(".md")
+}
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\]\(([^)\n]+)\)").unwrap());
 static IDENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:Q|H|EXP|LIT)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$").unwrap());
@@ -302,19 +328,33 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
         ensure!(docs.contains_key(p), "{p} 필수 경로 없음")
     }
     let mut links: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    let mut records = Records::new();
+    let mut records = Records::default();
     for (path, text) in &docs {
         for link in LINK.captures_iter(text) {
             if let Some(dest) = resolve(path, &link[1]) {
-                ensure!(docs.contains_key(&dest), "{path} 링크 오류 · {}", &link[1]);
+                if !docs.contains_key(&dest) {
+                    let msg = format!("{path} 링크 오류 · {}", &link[1]);
+                    ensure!(!REQUIRED.contains(&path.as_str()), "{msg}");
+                    records
+                        .problems
+                        .insert(key_from_path(path).to_string(), msg);
+                }
                 links.entry(path.clone()).or_default().insert(dest);
             }
         }
         if REQUIRED.contains(&path.as_str()) {
             continue;
         }
-        let (id, r) = parse_record(path, text).map_err(|e| anyhow::anyhow!("{path} · {e}"))?;
-        ensure!(records.insert(id, r).is_none(), "{path} 중복 x-rf-id");
+        let (id, r) = match parse_record(path, text) {
+            Ok(pair) => pair,
+            Err(e) => {
+                records
+                    .problems
+                    .insert(key_from_path(path).to_string(), format!("{path} · {e}"));
+                continue;
+            }
+        };
+        ensure!(records.rows.insert(id, r).is_none(), "{path} 중복 x-rf-id");
     }
     let (root_index, _) = header(&docs["index.md"]).context("index.md 머리말")?;
     ensure!(
@@ -339,95 +379,119 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
             "{idx} · {p} 링크 필요"
         )
     }
-    let ranking = header(&docs["research/ranking.md"])
-        .context("research/ranking.md 형식")?
-        .0;
-    ensure!(ranking["type"] == "Ranking", "research/ranking.md type");
-    let n = records
-        .values()
-        .filter(|r| r.kind() == "Hypothesis")
-        .count();
-    for key in ["x-rf-importance", "x-rf-novelty"] {
-        let ids =
-            strings(&ranking, key).map_err(|e| anyhow::anyhow!("research/ranking.md · {e}"))?;
-        ensure!(ids.len() == n, "research/ranking.md {key} 누락");
-        for (i, id) in ids.iter().enumerate() {
-            let r = records
-                .get_mut(id)
-                .filter(|x| x.kind() == "Hypothesis")
-                .with_context(|| format!("research/ranking.md {key} · {id}"))?;
-            if key == "x-rf-importance" {
-                r.importance = i + 1
-            } else {
-                r.novelty = i + 1
+    // 머리말 오류가 있는 기록도 원래 순위의 자리를 차지한다.
+    let ranking = (|| -> Result<()> {
+        let rank = header(&docs["research/ranking.md"])
+            .context("머리말 형식")?
+            .0;
+        ensure!(rank["type"] == "Ranking", "type 필요");
+        let expected: BTreeSet<_> = docs
+            .keys()
+            .filter(|k| k.starts_with("research/hypotheses/H-"))
+            .map(|s| key_from_path(s))
+            .collect();
+        for key in ["x-rf-importance", "x-rf-novelty"] {
+            let ids = strings(&rank, key)?;
+            ensure!(
+                ids.iter().map(String::as_str).collect::<BTreeSet<_>>() == expected,
+                "{key} 누락 또는 없는 가설"
+            );
+            for (i, id) in ids.iter().enumerate() {
+                if let Some(r) = records.rows.get_mut(id) {
+                    if key == "x-rf-importance" {
+                        r.importance = i + 1
+                    } else {
+                        r.novelty = i + 1
+                    }
+                }
             }
         }
+        Ok(())
+    })();
+    if let Err(e) = ranking {
+        records.ranking_error = Some(format!("research/ranking.md · {e}"));
     }
     let mut edges = vec![];
-    for (id, r) in &records {
-        let index = format!("research/{}/index.md", r.path.split('/').nth(1).unwrap());
-        ensure!(
-            links.get(&index).is_some_and(|s| s.contains(&r.path)),
-            "{index} · {} 링크 필요",
-            r.path
-        );
-        for q in r.questions() {
+    for (id, r) in &records.rows {
+        let check = (|| -> Result<()> {
+            let index = format!("research/{}/index.md", r.path.split('/').nth(1).unwrap());
             ensure!(
-                records.get(q).is_some_and(|x| x.kind() == "Question"),
-                "{} x-rf-questions {q}",
+                links.get(&index).is_some_and(|s| s.contains(&r.path)),
+                "{index} · {} 링크 필요",
                 r.path
             );
-            edges.push((id.clone(), q.to_owned(), false));
-        }
-        for k in ["x-rf-uses", "x-rf-changes"] {
-            let Some(v) = r.meta.get(k) else { continue };
-            for item in v
-                .as_array()
-                .with_context(|| format!("{} {k} 목록", r.path))?
-            {
-                let s = item["ref"].as_str().unwrap_or("");
-                let msg = || format!("{} {k} · {s}", r.path);
-                let (other, num, result) = reference(s).with_context(msg)?;
-                let target = records.get(other).with_context(msg)?;
-                if k == "x-rf-uses" {
-                    ensure!(
-                        matches!(
-                            item["role"].as_str(),
-                            Some("전제" | "반례" | "원자료" | "발상")
-                        ) && (target.kind() != "Literature" || result.is_some()),
-                        "{}",
-                        msg()
-                    );
-                    ensure!(
-                        links.get(&r.path).is_some_and(|l| l.contains(&target.path)),
-                        "{} 상대 링크 필요",
-                        msg()
-                    );
-                    edges.push((id.clone(), other.to_owned(), true))
-                } else {
-                    ensure!(
-                        matches!(item["kind"].as_str(), Some("정정" | "철회" | "무효"))
-                            && other == id
-                            && matches!(r.kind(), "Experiment" | "Literature")
-                            && num < r.meta["x-rf-rev"].as_u64().unwrap(),
-                        "{}",
-                        msg()
-                    );
-                }
-                if target.meta["x-rf-rev"] == num {
-                    check_result(&target.meta, result).with_context(msg)?;
-                } else {
-                    historical(root, rev, s).with_context(msg)?;
+            for q in r.questions() {
+                ensure!(
+                    records.get(q).is_some_and(|x| x.kind() == "Question"),
+                    "{} x-rf-questions {q}",
+                    r.path
+                );
+                edges.push((id.clone(), q.to_owned(), false));
+            }
+            for k in ["x-rf-uses", "x-rf-changes"] {
+                let Some(v) = r.meta.get(k) else { continue };
+                for item in v
+                    .as_array()
+                    .with_context(|| format!("{} {k} 목록", r.path))?
+                {
+                    let s = item["ref"].as_str().unwrap_or("");
+                    let msg = || format!("{} {k} · {s}", r.path);
+                    let (other, num, result) = reference(s).with_context(msg)?;
+                    let target = records.get(other).with_context(msg)?;
+                    if k == "x-rf-uses" {
+                        ensure!(
+                            matches!(
+                                item["role"].as_str(),
+                                Some("전제" | "반례" | "원자료" | "발상")
+                            ) && (target.kind() != "Literature" || result.is_some()),
+                            "{}",
+                            msg()
+                        );
+                        ensure!(
+                            links.get(&r.path).is_some_and(|l| l.contains(&target.path)),
+                            "{} 상대 링크 필요",
+                            msg()
+                        );
+                        edges.push((id.clone(), other.to_owned(), true))
+                    } else {
+                        ensure!(
+                            matches!(item["kind"].as_str(), Some("정정" | "철회" | "무효"))
+                                && other == id
+                                && matches!(r.kind(), "Experiment" | "Literature")
+                                && num < r.meta["x-rf-rev"].as_u64().unwrap(),
+                            "{}",
+                            msg()
+                        );
+                    }
+                    if target.meta["x-rf-rev"] == num {
+                        check_result(&target.meta, result).with_context(msg)?;
+                    } else {
+                        historical(root, rev, s).with_context(msg)?;
+                    }
                 }
             }
+            Ok(())
+        })();
+        if let Err(e) = check {
+            records.problems.insert(id.clone(), e.to_string());
         }
     }
     for (id, other, used) in edges {
         if used {
-            records.get_mut(&id).unwrap().uses.insert(other.clone());
+            records
+                .rows
+                .get_mut(&id)
+                .unwrap()
+                .uses
+                .insert(other.clone());
         }
-        records.get_mut(&id).unwrap().related.insert(other.clone());
-        records.get_mut(&other).unwrap().related.insert(id);
+        records
+            .rows
+            .get_mut(&id)
+            .unwrap()
+            .related
+            .insert(other.clone());
+        records.rows.get_mut(&other).unwrap().related.insert(id);
     }
     Ok(records)
 }

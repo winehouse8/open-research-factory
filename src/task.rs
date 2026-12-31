@@ -425,3 +425,37 @@ impl Lab {
         handed
     }
 }
+
+impl Lab {
+    pub fn refresh_targets(&mut self, records: &Records) {
+        let blocked = selection::restricted(records, &self.settings);
+        for t in &mut self.tasks {
+            if t.done()
+                || t.problem
+                    .as_ref()
+                    .is_some_and(|p| !p.starts_with("대상 제한"))
+            {
+                continue;
+            }
+            let Some(id) = &t.target else { continue };
+            let reason = if let Some(cause) = blocked.get(id) {
+                Some(format!("대상 제한 · {cause} 확인 후 재개"))
+            } else if !records.contains_key(id) {
+                Some(format!("대상 제한 · {id} 복원 후 재개"))
+            } else {
+                None
+            };
+            if reason != t.problem {
+                t.problem = reason;
+                t.event(
+                    if t.problem.is_some() {
+                        "blocked"
+                    } else {
+                        "resumed"
+                    },
+                    json!({"reason":t.problem}),
+                );
+            }
+        }
+    }
+}

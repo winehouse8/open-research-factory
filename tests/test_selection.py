@@ -11,6 +11,16 @@ class Selection(Lab):
         self.assertEqual(self.probabilities(),{})
         self.assertIsNone(self.pulse('new')['task'])
         self.assertTrue(self.cli('list','inbox')['items'])
+        self.weights(0,100,0,0)
+        self.worker("""
+assert task['action']=='discover-question' and not task['focus']
+observe('기존 질문 없는 자료 조사', 'synthetic://survey')
+call('agent','report','--text','검색 범위 정리')
+""")
+        self.pulse('fresh')
+        t=self.run_agent('scan','assigned')
+        self.assertTrue(any(e['event']=='observation' for e in t['history']))
+        self.weights(90,0,10,0)
         self.seed(0,2)
         self.assertEqual(self.probabilities(),{('discover-hypothesis','Q-001'):.5,
                                               ('discover-hypothesis','Q-002'):.5})
@@ -95,15 +105,27 @@ class Selection(Lab):
 
     @case("4.01", "SYS-EVID-001 SYS-EVID-002 SYS-PICK-044 ARC-PICK-049")
     def test_evidence(self):
-        states=['미판별','조건부 지지','근거 상충','반증','조건부 지지']
-        self.seed(5,evidence=dict(enumerate(states,1)),hold=[5])
+        states=['미판별','조건부 지지','근거 상충','반증']*2
+        self.seed(8,evidence=dict(enumerate(states,1)),hold=[5,6,7,8])
         self.weights(0,0,0,100)
         p=self.probabilities()
         for i,state in enumerate(states,1):
             name=f'H-{i:03}'
             record=self.cli('show',name)
-            self.assertEqual((record['evidence'],record['hold']),(state,i==5))
+            self.assertEqual((record['evidence'],record['hold']),(state,i>4))
             self.assertEqual(('revisit',name) in p,i<=3)
+        for i in range(5,9):
+            f=self.root/f'research/hypotheses/H-{i:03}.md'
+            f.write_text(f.read_text().replace('x-rf-hold: true','x-rf-hold: false').replace('x-rf-rev: 1','x-rf-rev: 2'))
+        self.commit()
+        p=self.probabilities()
+        for i in range(5,9):
+            uid=f'H-{i:03}'
+            self.assertEqual(self.cli('show',uid)['evidence'],states[i-1])
+            self.assertEqual(('revisit',uid) in p,i!=8)
+        self.weights(100,0,0,0)
+        self.cli('set','priority','H-008',99)
+        self.assertEqual(self.probabilities(),{('exploit','H-001'):1})
 
     def race(self,prefix):
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -140,3 +162,36 @@ class Selection(Lab):
         self.assertEqual(ids,['1','2'])
         self.start()
         self.assertEqual(self.cli('show','T-1')['record_prefix'],'1')
+        self.worker("""
+uid=call('agent','record-id','LIT',1)['id']
+assert call('agent','record-id','LIT',1)['id']==uid
+call('agent','request','--text','출처','--reason','원문','--resume','확인')
+call('agent','report','--text',uid)
+""")
+        for i in (1,2):
+            r=self.run_agent('id'+str(i),'assigned',f'T-{i}')
+            self.assertEqual(r['history'][-1]['detail']['text'],f'LIT-{i}-1')
+
+    @case("5.01b", "ARC-PICK-051 ARC-CYCLE-038 ARC-RUN-002 ARC-STORE-018 SYS-GOAL-019")
+    def test_inactive_does_not_block_others(self):
+        self.seed(2)
+        self.worker("""
+assert '새 목적' in ctx['intent']
+call('agent','report','--text',task['target'])
+""")
+        self.study()
+        self.cli('set','active','H-001','false')
+        self.assertTrue(self.task()['problem'])
+        self.assertEqual(self.pulse('other')['task'],'T-2')
+        p=self.root/'intent.md'
+        old=p.read_text()
+        p.write_text(old.split('demo')[0])
+        self.commit()
+        self.pulse('no-intent',fail=True)
+        self.assertEqual(self.cli('status')['runs'],0)
+        p.write_text(old+'새 목적')
+        self.commit()
+        self.run_agent('resume','assigned','T-2')
+        self.cli('set','active','H-001','true')
+        self.assertFalse(self.task()['problem'])
+        self.run_agent('first-again','assigned')

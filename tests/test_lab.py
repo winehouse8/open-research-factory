@@ -9,6 +9,15 @@ class Opening(Lab):
         self.assertEqual((state['mode'],state['tasks'],state['runs']),('paused',0,0))
         self.assertIn('반복 관측', self.cli('show','intent')['text'])
         self.assertIn('연구 색인', self.cli('show','index')['text'])
+        import subprocess as sp
+        from lab import BIN, PI
+        with sp.Popen([BIN,'serve','--state',self.base/'second-state','dup='+str(self.root)],
+                      env=dict(self.env,ORF_TOKEN=PI),stdout=sp.PIPE,stderr=sp.PIPE) as p:
+            try:
+                self.assertFalse(p.stdout.readline())
+                self.assertIn('사용 중',p.stderr.read().decode())
+            finally:
+                p.kill()
 
     @case("1.01", "ARC-FRAME-001 ARC-FRAME-007 ARC-FRAME-003")
     def test_layout(self):
@@ -87,3 +96,17 @@ class Opening(Lab):
             self.assertIn(detail,reason)
             self.assertIn('반복 관측',self.cli('show','intent')['text'])
             self.git('reset','--hard',base)
+        f=self.root/'research/hypotheses/H-002.md'
+        orig=f.read_text()
+        for change in ['x-rf-hold: true','x-rf-uses: [{ref: "H-001@7", role: 전제}]']:
+            f.write_text(orig.replace('x-rf-hold: false','x-rf-hold: false\n'+change)+'\n[근거](H-001.md)\n')
+            self.commit()
+            self.assertIn('H-002.md',self.cli('status')['problem'])
+            self.assertIn('H-002.md',self.cli('show','H-002',fail=True))
+            self.assertEqual(self.cli('show','Q-001')['id'],'Q-001')
+            self.assertEqual(self.cli('show','H-001')['importance'],1)
+            self.assertNotIn(('revisit','H-002'),self.probabilities())
+            self.assertIn(('discover-question',None),self.probabilities())
+        self.weights(0,100,0,0)
+        self.cli('set','mode','running')
+        self.assertEqual(self.pulse('unaffected')['task'],'T-1')

@@ -222,6 +222,9 @@ impl Lab {
         }
         if !preview {
             self.settings = next;
+            if what.first() == Some(&"active") {
+                self.refresh_targets(&store::load(root, commit)?);
+            }
         }
         Ok(result)
     }
@@ -324,6 +327,11 @@ impl Lab {
         let r = records.get(id).context("기록 없음")?;
         let mut value = r.describe(id, commit, lab);
         let settings = &self.settings;
+        if let Some(e) = &records.ranking_error {
+            value["importance"] = Value::Null;
+            value["novelty"] = Value::Null;
+            value["ranking_problem"] = json!(e);
+        }
         value["restricted_by"] = json!(crate::selection::restricted(records, settings).get(id));
         value["active"] = json!(!settings.inactive.contains(id));
         value["allowed"] = if owner && r.kind() != "Experiment" {
@@ -378,7 +386,7 @@ impl Lab {
                     _ => bail!("목록 종류 확인"),
                 };
                 let records = store::load(root, commit)?;
-                for (id, r) in &records {
+                for (id, r) in records.iter() {
                     if r.kind() == kind {
                         rows.push(self.document(id, &records, commit, name, owner)?);
                         bodies.insert(id.clone(), r.text.to_lowercase());

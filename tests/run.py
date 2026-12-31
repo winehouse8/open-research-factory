@@ -5,6 +5,7 @@ import inspect
 import json
 from pathlib import Path
 import re
+import platform
 import subprocess as sp
 import time
 import unittest
@@ -20,6 +21,8 @@ def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("cases", nargs="*", help="예시 A 또는 1.02 1.04")
     args = parser.parse_args()
+    for ext in ('json','md'):
+        (ROOT / 'target' / ('trace.'+ext)).unlink(missing_ok=True)
     ids = {}
     for f in (ROOT / "spec").glob("*.md"):
         for key in re.findall(r"^### ((?:SYS|ARC)-[A-Z]+-\d+)\s*$", f.read_text(), re.M):
@@ -68,6 +71,9 @@ def run():
     counts = dict(collections.Counter(x["status"] for x in requirements.values()))
     changed = commit != git("rev-parse", "HEAD") or bool(git("status", "--porcelain"))
     report = dict(commit=commit, dirty=dirty or changed, built=built, build_seconds=round(seconds, 3),
+                  system=platform.system(), architecture=platform.machine(), python=platform.python_version(),
+                  rust=sp.check_output(['rustc','--version'],text=True).strip(),
+                  git=sp.check_output(['git','--version'],text=True).strip(),
                   tests_seconds=round(time.monotonic()-start-seconds, 3),
                   counts=counts, requirements=requirements, cases=cases)
     out = ROOT / "target"

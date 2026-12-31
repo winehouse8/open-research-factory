@@ -46,17 +46,16 @@ pub fn restricted(records: &Records, settings: &Settings) -> BTreeMap<String, St
         .iter()
         .map(|id| (id.clone(), id.clone()))
         .collect();
+    blocked.extend(records.problems.clone());
     loop {
         let n = blocked.len();
-        for (id, r) in records {
+        for (id, r) in records.iter() {
             if blocked.contains_key(id) {
                 continue;
             }
             if let Some(cause) = r.uses.iter().find_map(|k| blocked.get(k)) {
                 blocked.insert(id.clone(), cause.clone());
-            } else if r.kind() == "Hypothesis"
-                && r.questions().all(|q| settings.inactive.contains(q))
-            {
+            } else if r.kind() == "Hypothesis" && r.questions().all(|q| blocked.contains_key(q)) {
                 blocked.insert(id.clone(), r.questions().collect::<Vec<_>>().join(","));
             }
         }
@@ -85,7 +84,7 @@ pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]
         }
     }
     let blocked = restricted(records, settings);
-    for (id, r) in records {
+    for (id, r) in records.iter() {
         if let Some(cause) = blocked.get(id) {
             result
                 .excluded
@@ -122,7 +121,7 @@ pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]
     let mut revisit = vec![];
     for (id, score) in hypotheses {
         revisit.push(Some(id.clone()));
-        if Some(score) == best {
+        if Some(score) == best && records.ranking_error.is_none() {
             exploit.push(Some(id));
         } else {
             result
@@ -130,6 +129,10 @@ pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]
                 .insert(format!("exploit/{id}"), "우선순위 또는 Minimax".into());
         }
     }
+    if let Some(e) = &records.ranking_error {
+        result.excluded.insert("ranking".into(), e.clone());
+    }
+    result.excluded.extend(records.problems.clone());
     let groups = [
         exploit,
         if discover { vec![None] } else { vec![] },

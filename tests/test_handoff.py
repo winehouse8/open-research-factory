@@ -8,6 +8,7 @@ if author:
 else:
     revise()
     call('agent','approve',*pair,'--checked','--text','늦은 판정',fail=True)
+    print('늦은 판정 거절 확인',file=__import__('sys').stderr,flush=True)
 """
 
 
@@ -64,6 +65,9 @@ observe('관측')
         self.cli('reply','R-1','--text','확인')
         self.cli('reply','R-1','--decline',fail=True)
         self.cli('agent','approve',t['base'],t['submitted'],'--checked','--text','자체',fail=True)
+        self.wait_log('늦은 판정 거절 확인')
+        self.assertEqual(self.task()['role'],'researcher')
+        self.assertNotIn('늦은 판정',str(self.task()))
         self.assertEqual(self.cli('status')['mode'],'running')
 
     @case("3.07", "ARC-GOAL-021 SYS-GOAL-022 SYS-CLI-008 ARC-CLI-025 ARC-CLI-026")
@@ -85,6 +89,7 @@ else:
     assert not ctx['instructions']['extra']
     revise()
     call('agent','approve',*pair,'--checked','--text','늦은 판정',fail=True)
+    print('늦은 판정 거절 확인',file=__import__('sys').stderr,flush=True)
 """)
         self.cli('set','instructions','researcher','--text','연구실 추가 지침')
         for i in range(2):
@@ -114,6 +119,7 @@ if task['id']=='T-2':
 call('agent','report','--text','최종')
 call('agent','report','--text','최종',fail=True)
 call('agent','observe','--text','늦은 응답','--source','x',fail=True)
+print(task['id'],'중복과 늦은 응답 거절',file=__import__('sys').stderr,flush=True)
 """)
         self.study()
         self.pulse('start')
@@ -125,6 +131,8 @@ call('agent','observe','--text','늦은 응답','--source','x',fail=True)
         self.assertTrue(self.task('T-2')['run'])
         self.assertNotIn(('exploit','H-001'),self.probabilities())
         t=self.run_agent('retry','assigned')
+        self.wait_log('T-1 중복과 늦은 응답 거절')
+        t=self.task()
         self.assertEqual([e['event'] for e in t['history']].count('report'),1)
         self.assertNotIn('늦은 응답',str(t))
 
