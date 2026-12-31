@@ -696,3 +696,34 @@ else:approve()
         events=[e['event'] for e in t['history']]
         self.assertEqual((events.count('started'),events.count('registered')),(2,1))
         self.assertIn('수정한 관측',self.cli('show','LIT-1-1@1#R1')['text'])
+
+    @case("3.22e", "ARC-REVIEW-020 SYS-STORE-013 ARC-STORE-001 SYS-EVID-005")
+    def test_unpublished_draft_is_not_history(self):
+        self.seed()
+        self.doc('LIT-001','x-rf-results: [R1, R2]\n','검토된 관측')
+        self.commit()
+        t=self.one(r"""
+if author:
+    p=Path('research/literature/LIT-001.md')
+    h=Path('research/hypotheses/H-001.md')
+    old=p.read_text()
+    p.write_text(old.replace('rev: 1','rev: 2')+'미검토 초안\n')
+    git('add','research')
+    git('commit','-qm','미반영 초안')
+    claim=h.read_text().replace('rev: 1','rev: 2')+'[관측](../literature/LIT-001.md)\n'
+    for key in ['x-rf-uses','x-rf-changes',None]:
+        uses='x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}, {ref: "LIT-001@3#R1", role: 원자료}]'
+        changes='x-rf-changes: [{ref: "LIT-001@1#R2", kind: 정정}]'
+        if key=='x-rf-uses': uses=uses.replace('@1','@2')
+        if key=='x-rf-changes': changes=changes.replace('@1','@2')
+        h.write_text(claim.replace('x-rf-hold:',uses+'\nx-rf-hold:'))
+        p.write_text(old.replace('rev: 1','rev: 3\n'+changes)+'최종 관측\n')
+        if key:
+            error=offer(draft(),fail=True)
+            assert 'LIT-001@2' in error and key in error, error
+        else: offer(draft())
+else:approve()
+""")
+        self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
+        self.assertIn('최종 관측',self.cli('show','LIT-001@3#R1')['text'])
+        self.cli('show','LIT-001@2#R1',fail=True)

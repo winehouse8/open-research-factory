@@ -138,8 +138,8 @@ impl Runtime {
     }
     pub fn schedule(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
         if lab.settings.mode != "running"
-            || (self.uses_codex()
-                && (lab.settings.provider != "codex" || crate::provider::codex_home().is_err()))
+            || (self.uses_codex() && lab.settings.provider != "codex")
+            || (lab.settings.provider == "codex" && crate::provider::codex_home().is_err())
         {
             return Ok(None);
         }

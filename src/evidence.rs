@@ -36,6 +36,22 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
         if matches!(r.kind(), "Literature" | "Experiment")
             && r.meta["x-rf-rev"].as_u64().unwrap() > 1
         {
+            let mut collect_changes = |sha: &str, old: &Value| {
+                let rev = format!("{}@{}", id, old["x-rf-rev"]);
+                for c in old["x-rf-changes"].as_array().into_iter().flatten() {
+                    if let Some(s) = c["ref"].as_str()
+                        && matches!(c["kind"].as_str(), Some("철회" | "무효" | "정정"))
+                        && let Ok((owner, n, _)) = reference(s)
+                        && owner == id
+                        && n < old["x-rf-rev"].as_u64().unwrap_or(0)
+                        && store::historical(root, sha, s).is_ok()
+                    {
+                        withdrawn.entry(s.into()).or_insert(rev.clone());
+                    }
+                }
+            };
+            // 제출 단계의 새 정정은 아직 main 이력에 들어가기 전이다.
+            collect_changes(commit, &r.meta);
             // 정정 이후 문서가 한 번 더 바뀌어도 과거 철회가 사라지지 않는다.
             for sha in store::git(
                 root,
@@ -56,21 +72,10 @@ pub fn trace(root: &Path, commit: &str, docs: &mut Records) -> Result<()> {
                 let Ok((old, _)) = header(&text) else {
                     continue;
                 };
-                if old["x-rf-id"] != *id {
+                if old["x-rf-id"] != *id || old == r.meta {
                     continue;
                 }
-                let rev = format!("{}@{}", id, old["x-rf-rev"]);
-                for c in old["x-rf-changes"].as_array().into_iter().flatten() {
-                    if let Some(s) = c["ref"].as_str()
-                        && matches!(c["kind"].as_str(), Some("철회" | "무효" | "정정"))
-                        && let Ok((owner, n, _)) = reference(s)
-                        && owner == id
-                        && n < old["x-rf-rev"].as_u64().unwrap_or(0)
-                        && store::historical(root, sha, s).is_ok()
-                    {
-                        withdrawn.entry(s.into()).or_insert(rev.clone());
-                    }
-                }
+                collect_changes(sha, &old);
             }
         }
     }

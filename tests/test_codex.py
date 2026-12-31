@@ -108,3 +108,13 @@ else: call('agent','approve',*pair,'--checked','--text','독립 검토')
             self.assertFalse(self.cli('status')['problem'])
             self.run_agent('clean'+str(i),stage)
         self.assertEqual(note.read_text(),'개인용 지시 표식')
+        # 별도 역할 프로그램도 같은 Codex 연결로 추론을 요청할 수 있다.
+        self.worker("submit()",ORF_CODEX=str(stub),ORF_CODEX_HOME=str(profile))
+        runs=self.cli('status')['runs']
+        path.write_text('개인용 지시 표식')
+        self.assertIsNone(self.pulse('next-blocked')['task'])
+        self.assertEqual(self.cli('status')['tasks'],1)
+        path.unlink()
+        self.assertEqual(self.pulse('next-clean')['task'],'T-2')
+        self.run_agent('next-work','assigned','T-2')
+        self.assertEqual(self.cli('status')['runs'],runs+1)

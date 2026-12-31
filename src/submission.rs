@@ -183,7 +183,7 @@ pub fn inspect(
         );
     }
     let before = store::load(root, &t.base)?;
-    let docs = store::load(work, sha)?;
+    let docs = store::submission(root, &t.base, work, sha)?;
     check_records(t, &before, &docs, &files, study)?;
     for (id, r) in docs
         .iter()

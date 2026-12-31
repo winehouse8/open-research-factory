@@ -348,7 +348,15 @@ pub fn ranking(text: &str) -> Result<[Vec<String>; 2]> {
     ])
 }
 pub fn load(root: &Path, rev: &str) -> Result<Records> {
-    let docs = files(root, rev)?;
+    snapshot(root, rev, files(root, rev)?)
+}
+
+// 제출한 파일은 작업 사본에서, 그 안에서 인용한 과거 판본은 검토된 main에서 읽는다.
+pub fn submission(root: &Path, base: &str, work: &Path, sha: &str) -> Result<Records> {
+    snapshot(root, base, files(work, sha)?)
+}
+
+fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Records> {
     for p in REQUIRED {
         ensure!(docs.contains_key(p), "{p} 필수 경로 없음")
     }
@@ -518,7 +526,10 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
             .map(|p| key_from_path(p))
             .find(|id| invalid.contains_key(*id))
         {
-            invalid_links.push((id.clone(), format!("{} · 연결된 기록 오류 {other}", r.path)));
+            invalid_links.push((
+                id.clone(),
+                format!("{} · 연결된 기록 오류 {other} · {}", r.path, invalid[other]),
+            ));
         }
     }
     for (id, reason) in invalid_links {
