@@ -42,17 +42,22 @@ pub fn codex_session(bin: &Path, author: bool) -> Result<Command> {
         r#"":minimal"="read","/Library/Developer"="read",{}="read",":workspace_roots"={{"."="{access}",".git"="{access}"}}"#,
         serde_json::to_string(bin)?
     );
-    let mut tools = vec!["ORF_TOOLS"];
-    if author {
-        tools.push("ORF_RESEARCHER_TOOLS");
+    let folder = |name: &str| {
+        env::var_os(name)
+            .map(std::fs::canonicalize)
+            .transpose()
+            .with_context(|| format!("{name} 경로 확인"))
+    };
+    let shared = folder("ORF_TOOLS")?;
+    let private = folder("ORF_RESEARCHER_TOOLS")?;
+    if let (Some(a), Some(b)) = (&shared, &private) {
+        ensure!(
+            !a.starts_with(b) && !b.starts_with(a),
+            "공용과 연구자 전용 도구 폴더는 서로 겹칠 수 없습니다"
+        );
     }
-    for name in tools {
-        let Some(path) = env::var_os(name) else {
-            continue;
-        };
-        let dir = std::fs::canonicalize(path).with_context(|| format!("{name} 경로 확인"))?;
-        ensure!(dir.is_dir(), "{name} 도구 디렉터리 필요");
-        ensure!(!paths.contains(&dir), "{name} 도구 경로 중복");
+    for dir in shared.into_iter().chain(private.filter(|_| author)) {
+        ensure!(dir.is_dir(), "도구 디렉터리 필요");
         files.push_str(&format!(r#",{}="read""#, serde_json::to_string(&dir)?));
         paths.push(dir);
     }

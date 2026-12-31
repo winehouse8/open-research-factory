@@ -48,6 +48,13 @@ else:
         for role in ['researcher','research-reviewer']:
             self.cli('set','instructions',role,'--text','추가 안내')
         self.study()
-        self.run_agent('author','assigned')
-        self.run_agent('review','done')
+        nested=common/'sub'
+        nested.mkdir()
+        for role,stage in [('author','assigned'),('review','done')]:
+            private.rmdir()
+            private.symlink_to(nested)
+            self.assertIn('도구 폴더',self.pulse(role+'-nested',fail=True))
+            private.unlink()
+            private.mkdir()
+            self.run_agent(role,stage)
         self.assertIn('자율 조사 기록',self.git('show','main:research/index.md'))
