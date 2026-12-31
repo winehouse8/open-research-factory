@@ -84,7 +84,7 @@ if author:
         assert ids==['P-1','P-3']
         call('agent','proposal','P-1','--use','yes','--reason','일치')
         observe('전달됨')
-        call('agent','report','--text','대조 완료')
+        wait_for_input('대조 완료')
 else:
     assert not ctx['instructions']['extra']
     revise()
@@ -160,7 +160,7 @@ else:
     use='yes'
 call('agent','proposal','P-1','--use',use,'--reason',task['id'])
 call('agent','proposal','P-1','--use',use,'--reason','반복',fail=True)
-call('agent','report','--text','검토 종료')
+wait_for_input('검토 종료')
 """)
         self.study()
         self.pulse('run1')
@@ -181,7 +181,7 @@ if task['id']=='T-1' and task['run']==1:
     raise SystemExit(1)
 if task['id']=='T-2':
     time.sleep(1.3)
-call('agent','report','--text','최종')
+wait_for_input('최종')
 call('agent','report','--text','최종',fail=True)
 call('agent','observe','--text','늦은 응답','--source','x',fail=True)
 print(task['id'],'중복과 늦은 응답 거절',file=__import__('sys').stderr,flush=True)

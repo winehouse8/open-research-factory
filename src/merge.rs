@@ -30,7 +30,7 @@ pub fn diff(root: &Path, base: &str, commit: &str) -> Result<String> {
         ],
     )
 }
-fn changed(root: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
+pub fn changed(root: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
     Ok(git(
         root,
         &["diff", "--name-only", "--no-renames", "-z", base, commit],
@@ -40,7 +40,12 @@ fn changed(root: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
     .collect())
 }
 impl Task {
-    pub fn prepare(&mut self, root: &Path, base: &str) -> Result<String> {
+    pub fn prepare(
+        &mut self,
+        root: &Path,
+        base: &str,
+        records: &store::Records,
+    ) -> Result<(String, bool)> {
         let sub = self.submitted.as_deref().context("제출본 없음")?;
         let tree = git(root, &["merge-tree", "--write-tree", base, sub])
             .context("통합 충돌 · 최신 main에서 수정 필요")?;
@@ -61,8 +66,9 @@ impl Task {
         )?;
         let merge = merge.trim();
         let change = diff(root, base, merge)?;
+        let order = store::ranking(&store::at(root, merge, "research/ranking.md")?)?;
         self.candidate = Some(merge.to_owned());
-        Ok(change)
+        Ok((change, order != records.order))
     }
     fn check(&self, root: &Path, candidate: &str, settings: &Settings) -> Result<()> {
         let sub = self.submitted.as_deref().context("제출본 누락")?;
@@ -89,9 +95,19 @@ impl Task {
         }
         let old = store::load(root, base)?;
         let docs = store::load(root, candidate)?;
-        if let Some(reason) = docs.problem() {
+        if let Some(reason) = &docs.ranking_error {
             bail!("{reason}")
         }
+        for (id, reason) in &docs.problems {
+            ensure!(
+                old.problems.get(id) == Some(reason)
+                    && !paths.iter().any(|p| store::key_from_path(p) == id)
+                    && self.target.as_ref() != Some(id),
+                "{reason}"
+            );
+        }
+        let study = crate::submission::latest(self).context("연구 보고 필요")?;
+        crate::submission::ordering(&old, &docs, study)?;
         let denied = restricted(&docs, settings);
         if self.action == "verify" {
             for id in self.history[0]["detail"]["records"]
@@ -143,15 +159,12 @@ impl Task {
                     );
                 }
                 if !old.contains_key(id) {
-                    let study = crate::submission::latest(self).context("가설 보고 필요")?;
-                    for axis in ["importance", "novelty"] {
-                        crate::submission::pair(
-                            settings,
-                            &docs,
-                            id,
-                            axis,
-                            study["pairs"][id][axis].as_str().context("비교 누락")?,
-                        )?;
+                    let log = &study["pairs"][id];
+                    if crate::submission::compare(settings, &docs, id, log)? {
+                        ensure!(
+                            *log == crate::submission::no_peers(),
+                            "비교 대상 변경 · 삽입 위치 재검토 필요"
+                        );
                     }
                 }
             }

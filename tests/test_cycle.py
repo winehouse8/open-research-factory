@@ -127,7 +127,7 @@ else:
         self.assertEqual(len(reports),2)
         review=reports[1]
         self.assertEqual(review['role'],'research-reviewer')
-        self.assertEqual(review['detail'],dict(base=changed,submitted=submitted,decision='approve',
+        self.assertEqual(review['detail'],dict(base=changed,submitted=submitted,decision='approve',rank_checked=False,
                                               text='내용과 구조 확인',checked=True,reason=None))
         self.assertIn('이미 반영',(self.root/'intent.md').read_text())
 

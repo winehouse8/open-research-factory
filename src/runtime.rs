@@ -66,22 +66,14 @@ impl Runtime {
             .iter()
             .find(|s| s.token == token && s.name == name)
             .context("인증 실패")?;
-        if let [agent, op, sha, rest @ ..] = args
-            && agent == "agent"
-            && op == "submit"
-            && lab.tasks[session.idx].role == RESEARCHER
-            && lab.tasks[session.idx].run == Some(session.run)
-        {
-            crate::submission::inspect(
-                lab,
-                session.idx,
-                root,
-                &self.workspace(name).join(&lab.tasks[session.idx].id),
-                sha,
-                rest,
-            )?;
-        }
-        lab.agent(session.idx, session.run, &session.context, args, root, name)
+        lab.agent(
+            (session.idx, session.run),
+            &session.context,
+            args,
+            root,
+            name,
+            &self.workspace(name),
+        )
     }
     pub fn reap(&mut self, name: &str, lab: &mut Lab) -> Result<()> {
         let mut i = 0;
@@ -247,16 +239,16 @@ impl Runtime {
             t.stage = Stage::Review;
             return Ok(());
         }
-        let diff = if !author {
-            match t.prepare(root, &rev) {
-                Ok(diff) => Some(diff),
+        let (diff, rank_changed) = if !author {
+            match t.prepare(root, &rev, &records) {
+                Ok((diff, changed)) => (Some(diff), changed),
                 Err(e) => {
                     t.handoff(RESEARCHER, &e.to_string());
                     return Ok(());
                 }
             }
         } else {
-            None
+            (None, false)
         };
         let mut proposals = vec![];
         for p in lab.proposals.values_mut() {
@@ -280,7 +272,7 @@ impl Runtime {
         t.stage = Stage::Running;
         t.base = rev.clone();
         t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposals":proposals.iter().map(|p|&p["id"]).collect::<Vec<_>>()}));
-        let context = json!({"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let context = json!({"rank_changed":rank_changed,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         let token = format!(

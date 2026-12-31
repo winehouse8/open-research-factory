@@ -75,22 +75,36 @@ impl Lab {
                 "previous",
             ],
         )?;
-        let previous = opts.remove("previous");
         let resource = opts.remove("resource").map(str::trim);
-        ensure!(opts.len() == 6, "공백·비교·대조군·판정 기준·코드·입력 필요");
-        let plan = json!({"gap":opts["gap"],"compare":opts["compare"],"control":opts["control"],"criterion":opts["criterion"]});
-        if let Some(prev) = previous {
+        let previous = opts.remove("previous");
+        ensure!(
+            opts.contains_key("code") && opts.contains_key("input"),
+            "코드·입력 필요"
+        );
+        let (plan, previous) = if let Some(prior) = attempts.iter().find(|a| a["experiment"] == id)
+        {
+            let plan = &prior["plan"];
             ensure!(
-                prev != id && attempts.iter().any(|a| a["experiment"] == prev),
-                "원 실험 필요"
-            )
-        }
-        if let Some(prior) = attempts.iter().find(|a| a["experiment"] == id) {
-            ensure!(
-                prior["plan"] == plan && prior["previous"] == json!(previous),
+                ["compare", "control", "criterion"]
+                    .iter()
+                    .all(|k| opts.get(k).is_none_or(|s| plan[*k] == *s))
+                    && previous.is_none_or(|prev| prior["previous"] == prev),
                 "비교 설계 변경은 새 ID와 --previous 필요"
             );
-        }
+            (plan.clone(), prior["previous"].clone())
+        } else {
+            if let Some(prev) = previous {
+                ensure!(
+                    prev != id && attempts.iter().any(|a| a["experiment"] == prev),
+                    "원 실험 필요"
+                );
+            }
+            ensure!(opts.len() == 6, "공백·비교·대조군·판정 기준·코드·입력 필요");
+            (
+                json!({"gap":opts["gap"],"compare":opts["compare"],"control":opts["control"],"criterion":opts["criterion"]}),
+                json!(previous),
+            )
+        };
         if let Some(name) = resource {
             ensure!(
                 !attempts

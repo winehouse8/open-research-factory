@@ -16,3 +16,4 @@ D-0234	SYS-CLI-022,ARC-CLI-025,ARC-CLI-026,SYS-CLI-027	Codex	제정 · D-0233을
 D-0235	ARC-CLI-001,SYS-CLI-028,ARC-CLI-029	PI	변경 · D-0233의 접수 처리와 구분해 검토된 기록에는 사용 여부를 둔다. "그럼 그냥 지우진 말고 비활성 을 걸까? 비활성을 걸명 어디서도 추가적우로 사용되지 않게?"
 D-0236	SYS-CLI-030	Codex	→ records_meta.tsv
 D-0240	ARC-CLI-001	PI	→ execution_meta.tsv
+D-0246	SYS-CLI-020	Codex	변경 · D-0220의 접수 대상을 제목과 식별자로 넓힌다. 근거로 인정할 때 원문을 대조한다.

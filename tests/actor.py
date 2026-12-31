@@ -35,6 +35,11 @@ def submit(message='분석 결과',path='research/index.md'):
     call('agent','submit',git('rev-parse','HEAD'),'--text',message,'--study',json.dumps(synthetic_study(message)))
 
 
+def wait_for_input(msg):
+    call('agent','request','--text','합성 자료 요청','--reason','독립 표본 필요','--resume','수신')
+    call('agent','report','--text',msg)
+
+
 def observe(msg,source='sample@1'):
     call('agent','observe','--source',source,'--text',msg)
 

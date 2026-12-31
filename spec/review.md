@@ -78,7 +78,7 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 
 ### ARC-REVIEW-010
 
-새 가설이 포함된 경우 시스템은 Research Reviewer가 [쌍대비교 기록](selection.md#sys-pick-035)으로 두 순위표의 삽입 위치가 타당한지 확인한 뒤에만 승인을 허용해야 한다.
+검토 판본에서 가설 순서나 구성에 변경이 있으면 시스템은 Research Reviewer가 [삽입 근거](selection.md#sys-pick-035) 또는 [재평가 사유](selection.md#sys-pick-056)를 두 순위표와 대조한 뒤에만 승인을 허용해야 한다.
 
 과학적 판단은 [근거 검토](evidence.md#arc-evid-004)를 따른다.
 

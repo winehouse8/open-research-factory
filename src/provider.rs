@@ -159,8 +159,6 @@ fn run_codex(input: &str) -> Result<String> {
         "multi_agent",
         "-c",
         "web_search=\"disabled\"",
-        "-c",
-        "model_reasoning_effort=\"low\"",
         "-",
     ]);
     let mut proc = c.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
@@ -201,7 +199,7 @@ pub fn infer(ctx: Value, question: String) -> Result<Value> {
         "local" => {
             let (http, url) = local()?;
             let body = json!({"model":"orf","messages":[{"role":"system","content":format!("{instruction}\n{context}")},
-                {"role":"user","content":question}],"temperature":0,"max_tokens":600,"stream":false});
+                {"role":"user","content":question}],"stream":false});
             let reply: Value = http
                 .post(format!("{url}/v1/chat/completions"))
                 .send_json(body)?

@@ -335,12 +335,12 @@ impl Lab {
     }
     pub fn agent(
         &mut self,
-        idx: usize,
-        run: u64,
+        (idx, run): (usize, u64),
         ctx: &Value,
         args: &[String],
         root: &Path,
         lab: &str,
+        workspace: &Path,
     ) -> Result<Value> {
         ensure!(
             self.tasks[idx].run == Some(run) && self.tasks[idx].stage == Stage::Running,
@@ -469,16 +469,34 @@ impl Lab {
                 {
                     task.problem = Some("답변 대기 · 응답 후 재개".into());
                 }
+                ensure!(
+                    task.problem.is_some()
+                        || task
+                            .history
+                            .iter()
+                            .rev()
+                            .take_while(|e| e["event"] != "started")
+                            .any(|e| e["event"] == "request" && e["run"] == run),
+                    "대기할 요청 없음 · 중간 관측은 observe, 결과는 submit, 검토는 approve 또는 revise"
+                );
                 finish = Some((Stage::Assigned, json!({"text":need(&o,"text")?})));
             }
             ["agent", "submit", sha, rest @ ..] if author => {
                 let o = options(rest, &["text", "study"])?;
-                let study: Value = o
+                let mut study: Value = o
                     .get("study")
                     .map(|s| serde_json::from_str(s))
                     .transpose()?
                     .unwrap_or_default();
                 ensure!(store::oid(sha), "전체 커밋 ID 필요");
+                crate::submission::inspect(
+                    task,
+                    &self.settings,
+                    root,
+                    &workspace.join(&task.id),
+                    sha,
+                    &mut study,
+                )?;
                 task.staged = Some(sha.to_string());
                 finish = Some((
                     Stage::Register,
@@ -496,8 +514,7 @@ impl Lab {
                 );
                 let approved = *op == "approve";
                 if approved {
-                    if crate::submission::latest(task).is_some_and(|v| v["hypotheses"].is_object())
-                    {
+                    if ctx["rank_changed"] == true {
                         ensure!(
                             o.contains_key("rank-checked"),
                             "두 순위표와 쌍대비교 확인 필요"
@@ -510,7 +527,7 @@ impl Lab {
                 if let Some(note) = o.get("advice") {
                     task.event("advice", json!({"text":note,"commit":sha}));
                 }
-                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
+                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"rank_checked":o.contains_key("rank-checked"),"text":need(&o,"text")?});
                 finish = Some((
                     if approved {
                         Stage::Approved

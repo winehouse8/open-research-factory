@@ -194,6 +194,7 @@ pub struct Records {
     pub rows: BTreeMap<String, Record>,
     pub problems: BTreeMap<String, String>,
     pub ranking_error: Option<String>,
+    pub order: [Vec<String>; 2],
     pub provenance: BTreeMap<String, crate::evidence::Trace>,
 }
 impl std::ops::Deref for Records {
@@ -332,6 +333,14 @@ pub fn historical(root: &Path, base: &str, s: &str) -> Result<(String, String)> 
     }
     bail!("{s} 판본 없음")
 }
+pub fn ranking(text: &str) -> Result<[Vec<String>; 2]> {
+    let rank = header(text).context("순위표 머리말 형식")?.0;
+    ensure!(rank["type"] == "Ranking", "type 필요");
+    Ok([
+        strings(&rank, "x-rf-importance")?,
+        strings(&rank, "x-rf-novelty")?,
+    ])
+}
 pub fn load(root: &Path, rev: &str) -> Result<Records> {
     let docs = files(root, rev)?;
     for p in REQUIRED {
@@ -391,17 +400,14 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
     }
     // 머리말 오류가 있는 기록도 원래 순위의 자리를 차지한다.
     let ranking = (|| -> Result<()> {
-        let rank = header(&docs["research/ranking.md"])
-            .context("머리말 형식")?
-            .0;
-        ensure!(rank["type"] == "Ranking", "type 필요");
+        records.order = ranking(&docs["research/ranking.md"])?;
         let expected: BTreeSet<_> = docs
             .keys()
             .filter(|k| k.starts_with("research/hypotheses/H-"))
             .map(|s| key_from_path(s))
             .collect();
-        for key in ["x-rf-importance", "x-rf-novelty"] {
-            let ids = strings(&rank, key)?;
+        for (axis, key) in ["x-rf-importance", "x-rf-novelty"].into_iter().enumerate() {
+            let ids = &records.order[axis];
             ensure!(
                 ids.iter().map(String::as_str).collect::<BTreeSet<_>>() == expected,
                 "{key} 누락 또는 없는 가설"
@@ -494,6 +500,23 @@ pub fn load(root: &Path, rev: &str) -> Result<Records> {
             .related
             .insert(other.clone());
         records.rows.get_mut(&other).unwrap().related.insert(id);
+    }
+    // 직접 연결된 문서가 파싱되지 않았으면 링크가 있어도 검토 근거로 쓸 수 없다.
+    let invalid = &records.problems;
+    let mut invalid_links = Vec::new();
+    for (id, r) in &records.rows {
+        if let Some(other) = links
+            .get(&r.path)
+            .into_iter()
+            .flatten()
+            .map(|p| key_from_path(p))
+            .find(|id| invalid.contains_key(*id))
+        {
+            invalid_links.push((id.clone(), format!("{} · 연결된 기록 오류 {other}", r.path)));
+        }
+    }
+    for (id, reason) in invalid_links {
+        records.problems.entry(id).or_insert(reason);
     }
     crate::evidence::trace(root, rev, &mut records)?;
     Ok(records)

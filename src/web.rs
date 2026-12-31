@@ -173,6 +173,7 @@ fn view(
         Some("proposals") => {
             html.push_str("<h1>연구 단서</h1>");
             if owner {
+                html.push_str("<p>문헌은 제목, 식별자 또는 원문 주소로 제안할 수 있습니다. 경로만 적으면 파일은 전송되지 않습니다.</p>");
                 for (kind, title, field) in [
                     ("literature", "문헌", "source"),
                     ("question", "질문", "text"),
@@ -317,8 +318,13 @@ fn view(
                         ("observation", "관측"),
                         ("limit", "한계"),
                         ("next", "후속 제안"),
+                        ("rank_reason", "순위 변경 이유"),
+                        ("hold_reason", "보류 또는 재개 근거"),
+                        ("resume", "재개 조건"),
                     ] {
-                        write!(html, "<dt>{name}</dt><dd>{}</dd>", text(study, key))?;
+                        if study[key].is_string() {
+                            write!(html, "<dt>{name}</dt><dd>{}</dd>", text(study, key))?;
+                        }
                     }
                     html.push_str("</dl>");
                     for (k, name) in [

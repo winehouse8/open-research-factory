@@ -29,3 +29,4 @@ D-0217	ARC-REVIEW-017,ARC-MERGE-002,ARC-MERGE-003,ARC-MERGE-005,SYS-MERGE-004	Co
 D-0226	ARC-REVIEW-013,ARC-MERGE-009,ARC-MERGE-010	Codex	변경 · D-0216·D-0217의 두 커밋으로 실제 병합 결과를 검사한다. 파일 충돌 없이도 철회된 근거가 새 결론에 들어갈 수 있다.
 D-0227	ARC-MERGE-011,ARC-MERGE-012	Codex	제정 · D-0217의 반영 확인에 기준 저장소의 미커밋 변경과 다음 커밋에서의 연구 기록 보존을 포함한다.
 D-0238	ARC-MERGE-013	Codex	변경 · D-0226의 검토 이후에도 D-0235의 설정만 바뀔 수 있어 해당 과제와 최종 반영에서 확인한다.
+D-0247	ARC-REVIEW-010	PI	→ selection_meta.tsv

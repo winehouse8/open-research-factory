@@ -28,7 +28,7 @@ for verdict in ['실행 실패','중단','관측']:
 begin(criterion='기준 변경',fail=True)
 b=begin('EXP-1-2',criterion='기준 변경',previous='EXP-1-1')
 end(b)
-call('agent','report','--text','실험 네 차례')
+wait_for_input('실험 네 차례')
 """)
         self.study()
         self.run_agent('start','assigned')
@@ -48,7 +48,7 @@ for outcome,detail in [('관측','효과 없음'),('판별력 부족','표본 1�
     a=begin()
     end(a,'성공',fail=True)
     end(a,outcome,detail)
-call('agent','report','--text','상온 대조군과 비교했다. 차이가 없었고 표본이 적다.')
+wait_for_input('상온 대조군과 비교했다. 차이가 없었고 표본이 적다.')
 """)
         self.study()
         self.run_agent('classify','assigned')
@@ -72,7 +72,7 @@ while call('status')['mode']=='running':
     time.sleep(.08)
 end(begin('EXP-'+task['id'].split('-')[1]+'-2',resource=None))
 end(a)
-call('agent','report','--text','종료')
+wait_for_input('종료')
 """)
         self.study()
         for n in [1,2]:
@@ -104,7 +104,7 @@ begin('EXP-1-4',fail=True)
 assert a['resource'] is None and b['resource'] is None
 for row in (a,b,c):
     end(row)
-call('agent','report','--text','종료')
+wait_for_input('종료')
 """)
         self.study()
         self.run_agent('parallel','assigned')
@@ -127,7 +127,7 @@ else:
     begin('EXP-2-1',fail=True)
     end({'id':'A-1'},fail=True)
     end(begin('EXP-2-1','other'))
-call('agent','report','--text','확인')
+wait_for_input('확인')
 """)
         self.study()
         self.pulse('crash')
@@ -159,7 +159,10 @@ elif task['id']=='T-2':
         time.sleep(.04)
 else:
     assert task['id']=='T-1' and len([e for e in task['history'] if e['event']=='reply'])==2
-call('agent','report','--text','진행 상황')
+if task['id']=='T-1' and task['run']==1:
+    call('agent','report','--text','진행 상황')
+else:
+    wait_for_input('진행 상황')
 """)
         self.study()
         self.run_agent('ask','assigned')
@@ -270,7 +273,7 @@ end(begin())
 with open('research/index.md','a') as f:f.write('문서 누락')
 git('commit','-qam','문서 누락')
 call('agent','submit',git('rev-parse','HEAD'),'--text','문서 누락','--study',json.dumps(synthetic_study('실험 보고')),fail=True)
-call('agent','report','--text','확인')
+wait_for_input('확인')
 """)
         self.study()
         self.run_agent('invalid','assigned')
@@ -293,3 +296,24 @@ call('agent','report','--text','재시작 불허')
         self.await_task(lambda t:t['history'][-1]['event']=='report')
         self.assertEqual(self.cli('list','attempts')['total'],1)
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
+
+    @case("5.10d","ARC-EXP-002 ARC-EXP-003 ARC-EXP-004")
+    def test_reuse_plan(self):
+        self.seed()
+        self.worker(PLAN+"""
+a=begin()
+end(a,'중단')
+def again(*args,fail=False):
+    return call('agent','start','EXP-1-1','--code',task['base'],'--input','fixture-2',*args,fail=fail)
+again('--control','새 대조군',fail=True)
+again('--criterion','다른 판정',fail=True)
+for args in [(),('--gap','기존 자료에 저온 대조군이 없다.')]:
+    b=again(*args)
+    assert b['plan']==a['plan'] and b['input']=='fixture-2'
+    end(b)
+call('agent','request','--text','제공자 확인','--reason','다음 자료 필요','--resume','수신')
+call('agent','report','--text','시도 종료')
+""")
+        self.study()
+        self.run_agent('retry','assigned')
+        self.assertEqual(self.cli('list','attempts')['total'],3)

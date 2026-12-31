@@ -84,11 +84,11 @@ python3 tests/run.py --live
 1. `ORF_WORKER`에 실행 가능한 역할 프로그램의 절대 경로를 준다. 서버가 과제별 작업 사본에서 실행하고 `ORF_BIN`, `ORF_URL`, `ORF_LAB`와 현재 실행 전용 `ORF_TOKEN`을 넣는다. 신뢰하는 코드만 지정한다. 계정의 모든 파일 읽기와 네트워크 사용을 막는 보안 경계는 아니다.
 2. `"$ORF_BIN" agent context --json`으로 목적, 지침, 역할, 과제 이력과 기준 커밋을 확인한다. 중단 후 기존 사본에는 미제출 변경이 남아 있을 수 있다. 새 기준과 작업 사본이 다르면 먼저 변경을 보존하고 기준 커밋을 통합한다.
 3. 분석이 필요하면 `"$ORF_BIN" agent infer --file - --json`의 표준 입력에 질문과 필요한 자료만 준다. 역할·목적·범위·지침은 서버가 추가한다. 외부 제공자에게 보낼 수 있는 자료인지 확인한다. Codex는 [비대화 실행](https://learn.chatgpt.com/docs/non-interactive-mode)에서 읽기 전용·임시 세션을 사용하고 셸·앱·플러그인과 웹 검색을 끈다. 서명을 위한 키나 모델 계정 파일을 사본에 복사하지 않는다.
-4. `agent observe`로 관측과 출처를 즉시 남긴다. 결과 보고에는 방법·선택 이유·비용·근거·반례·관측·한계·다음 제안 검토를 적는다. 발굴은 조사 범위, 기존 연구와의 대조 및 각 원문의 URL과 한계를 추가한다. 결과가 없을 때는 조사일과 범위 내에서 내린 결론을 기록한다. 연구자가 작업 사본에 커밋한 뒤 `agent submit <커밋> --text <보고> --study <JSON>`으로 제출한다. `tests/study.py`에 보고 항목, `tests/live_roles.py`에 실제 두 역할이 결과를 전달하는 예가 있다. 새 가설은 두 순위와 비교 기록을 제출하고 검토자는 `--rank-checked`로 대조를 확인한다.
+4. 중간 관측은 `agent observe`로 남긴다. 사람에게 답을 요청해 기다릴 때만 `agent report`로 끝낸다. 연구 성과와 조사 한계는 `agent submit`으로 검토에 넘긴다. [보고 형식](content/prompts/codex.md#researcher)에 따라 연구 문서를 참조한다. 기존 순서나 구성이 바뀌면 `rank_changed`를 확인하고 검토자는 두 축을 대조해 `--rank-checked`를 보낸다.
 5. 검토자는 기준과 제출 커밋을 모두 지정해 `agent revise` 또는 `agent approve`를 호출한다. 서버가 최신 판본과 대상 제한을 다시 확인하고 로컬 Git에 반영한다. 사용자 CLI에 병합 권한은 없다.
 
 연구자는 과제에 맞게 원문과 조사 범위를 정한다. 확인한 단서에만 `agent proposal <접수 ID> --use yes|no --reason <이유>`를 호출한다. 미검토 단서는 다음 실행에도 전달된다.
 
-실험은 `agent start <실험 ID> --gap <공백> --compare <비교> --control <대조군> --criterion <판정 기준> --code <코드 판본> --input <입력 판본>`으로 기록한다. 전용 자원이 필요할 때만 `--resource <이름>`을 덧붙인다. 같은 이름을 사용 중이면 기다린다. 종료를 확인하면 `agent finish <시도 ID> --outcome <분류> --log <로그> --result <결과>`로 보고한다.
+첫 시도에서만 계획을 등록한다. 같은 ID로 재시도할 때는 `--code`와 `--input`을 다시 지정한다. 설계가 바뀌면 새 ID에 `--previous`로 원 실험을 연결한다. 실험은 `agent start <실험 ID> --gap <공백> --compare <비교> --control <대조군> --criterion <판정 기준> --code <코드 판본> --input <입력 판본>`으로 기록한다. 전용 자원이 필요할 때만 `--resource <이름>`을 덧붙인다. 같은 이름을 사용 중이면 기다린다. 종료를 확인하면 `agent finish <시도 ID> --outcome <분류> --log <로그> --result <결과>`로 보고한다.
 
 `ORF_CODEX_HOME`은 서버가 기존 구독 설정 디렉터리를 명시해야 할 때만 사용한다. `ORF_INTERACTIVE_LOGIN=1`이면 로그인하지 않은 서버에서도 사용자가 웹에서 연결을 요청할 때 [공식 Codex 로그인](https://learn.chatgpt.com/docs/auth)을 서버 컴퓨터에서 시작할 수 있다. 기존 로그인 검증에서는 새 계정 인증을 수행하지 않는다.

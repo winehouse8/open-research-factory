@@ -31,3 +31,4 @@ D-0218	SYS-CYCLE-031	PI	→ selection_meta.tsv
 D-0223	ARC-CYCLE-038,ARC-CYCLE-039	PI	제정 · D-0025의 과제별 동시 실행 제한을 유지하고 D-0081의 병렬 과제 사이에서도 같은 가설의 중복 배정을 막는다. "정책을 명확히 해가지고 그게 애초에 불가능하게 트랜잭션을 걸어버리는 거라 생각하거든."
 D-0228	ARC-CYCLE-023,SYS-CYCLE-012	PI	→ evidence_meta.tsv
 D-0230	ARC-CYCLE-023	Codex	→ execution_meta.tsv
+D-0245	ARC-CYCLE-040	Codex	제정 · 할 일이나 대기 사유가 없는 경과 보고가 같은 역할을 반복 호출하는 일을 막는다.

@@ -315,12 +315,7 @@ impl Lab {
                 p.related = Some(v.to_string())
             }
             if p.kind == "literature" {
-                ensure!(
-                    p.source.starts_with("10.") && p.source.contains('/')
-                        || p.source.starts_with("https://")
-                        || p.source.starts_with("http://"),
-                    "문헌 URL 또는 DOI 필요"
-                )
+                ensure!(!p.source.trim().is_empty(), "문헌을 찾을 단서 필요");
             } else {
                 ensure!(!p.text.is_empty(), "본문 필요")
             }

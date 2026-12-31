@@ -16,7 +16,7 @@ class Selection(Lab):
         self.worker("""
 assert task['action']=='discover-question' and not task['focus']
 observe('기존 질문 없는 자료 조사', 'synthetic://survey')
-call('agent','report','--text','검색 범위 정리')
+wait_for_input('검색 범위 정리')
 """)
         self.pulse('fresh')
         t=self.run_agent('scan','assigned')
@@ -178,7 +178,7 @@ call('agent','report','--text',uid)
         self.seed(2)
         self.worker("""
 assert '새 목적' in ctx['intent']
-call('agent','report','--text',task['target'])
+wait_for_input(task['target'])
 """)
         self.study()
         self.cli('set','active','H-001','false')
