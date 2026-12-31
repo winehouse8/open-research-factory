@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "질문별 연구 현황과 과제 이력을 살피고 Inbox에서 연구에 필요한 결정을 내린다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -61,6 +61,10 @@ HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 아직 �
 과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 검토 판정과 반영 상태를 표시해야 한다.
 
 배정 및 실제 실행 여부는 [SYS-CYCLE-003](cycle.md#sys-cycle-003)에서 구분한다.
+
+### SYS-HAI-023
+
+과제 이력에서 보완 요청이나 판정을 열면 시스템은 당시 [검토한 GitHub PR과 커밋 쌍](review.md#arc-review-013)으로 이동할 수 있게 해야 한다.
 
 ## 사람의 결정과 알림
 

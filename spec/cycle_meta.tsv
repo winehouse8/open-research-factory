@@ -17,3 +17,6 @@ D-0170	ARC-CYCLE-006	PI	→ execution_meta.tsv
 D-0173	SYS-CYCLE-031	PI	변경 · D-0076의 대기와 D-0028의 결과 보고를 구분한다. "추가 연구 가치가 없다라는 판단 자체도 미래 연구 비용을 절약해준 지식인 거 맞아."
 D-0182	SYS-CYCLE-012	PI	→ evidence_meta.tsv
 D-0192	ARC-CYCLE-023	PI	→ methods_meta.tsv
+D-0198	ARC-CYCLE-032,ARC-CYCLE-033,ARC-CYCLE-034	PI	제정 · D-0025의 과제마다 한 작업 트리를 인계하고 미반영 작업을 보존한다. "논점 2에 대해서는 그래야 할 것 같아, A."
+D-0200	ARC-CYCLE-023	Codex	→ review_meta.tsv
+D-0201	ARC-CYCLE-035,ARC-CYCLE-036	Codex	제정 · D-0024·D-0118의 과제 이력에서 보완 사유와 D-0199의 판본을 함께 전달해 프롬프트나 댓글이 사라져도 인계를 이어간다.

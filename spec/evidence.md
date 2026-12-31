@@ -3,7 +3,7 @@ type: "Specification"
 title: "가설의 근거 판정"
 description: "누가 언제 가설을 다시 판단하며 그 결과가 무엇을 뜻하는지 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
 sources:
   - id: decisions
     resource: "evidence_meta.tsv"
@@ -99,7 +99,8 @@ flowchart TD
     A["정정·철회·무효가 main에 반영됨 · ARC-EVID-006"] --> B["실행기 · 바뀐 결과를 쓴 결론 찾기 · ARC-EVID-007"]
     B --> C["영향받는 가설마다 과제 하나 · ARC-EVID-013"]
     C --> D["Researcher · 남은 근거로 유지 또는 수정 제안 · ARC-EVID-008"]
-    D --> E{"Research Reviewer · 독립 판정 · ARC-EVID-004"}
+    D --> P["원격 PR 제출본 확인 · ARC-REVIEW-012"]
+    P --> E{"Research Reviewer · 독립 판정 · ARC-EVID-004"}
     E -->|보완 요청| D
     E -->|승인| F["한 건씩 병합하고 원격 확인 · ARC-MERGE-007"]
     F --> G["완료한 가설만 1회 집계 · SYS-CYCLE-012"]

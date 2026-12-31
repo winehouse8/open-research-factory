@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -35,6 +35,12 @@ sources:
 
 과제에서 검토를 마친 기록은 [사이클 기록](cycle.md#arc-cycle-016)으로 남긴다. 화면에 표시할 가설 순위나 판정을 DB에 따로 저장해도, [검토된 원본](#arc-store-001)은 하나다.
 
+## 연구 중 최신 기록을 읽는 법
+
+### ARC-STORE-015
+
+시스템은 Researcher와 Research Reviewer가 실행 중 언제든 Git과 GitHub CLI로 연구실의 원격 `main`과 PR을 직접 조회할 수 있게 해야 한다.
+
 ### ARC-STORE-002
 
 에이전트가 연구실 기록을 읽기 시작하면 시스템은 등록된 인증 정보로 GitHub에서 해당 저장소의 최신 `main`을 직접 확인해야 한다.
@@ -45,11 +51,33 @@ sources:
 
 이 규칙은 Researcher와 Research Reviewer의 첫 실행, 인계, 보완과 재시작에 모두 적용한다. [루트 색인](framework.md#arc-frame-006)에서 이어서 연구 기록을 찾는다.
 
+### ARC-STORE-016
+
+연구 에이전트가 실행을 시작할 때 시스템은 그 실행이 확인한 원격 `main`의 커밋 ID를 과제 이력에 남겨야 한다.
+
+### ARC-STORE-017
+
+서로 연결된 연구 기록을 함께 조회할 때 시스템은 조회를 시작할 때 확인한 커밋에서 각 문서를 제공해야 한다.
+
+새로 조회한 판본과 이전 판본을 비교할 때는 두 커밋을 구분한다. 다른 과제가 최신 기록을 가져와도 이미 읽은 판본의 문서 조합은 바뀌지 않는다.
+
+### ARC-STORE-018
+
+원격 판본 확인에 실패하면 시스템은 그 확인이 필요한 단계를 [사유와 함께 보류](cycle.md#sys-cycle-019)해야 한다.
+
+로컬에 남은 파일이나 이전 조회 결과만으로 최신 여부를 판단할 수 없다. 다시 연결되면 [같은 단계에서 재개](cycle.md#arc-cycle-020)한다.
+
+## 원본을 찾는 방법
+
 ### SYS-STORE-008
 
 연구자가 바뀌어도 시스템은 이전 담당자의 대화 세션 없이 질문에서 관련 가설과 연구 근거를 찾을 수 있게 해야 한다.
 
-## 원본을 찾는 방법
+### ARC-STORE-019
+
+새 연구 기록을 만들 때 시스템은 과제 ID와 과제 안의 일련번호를 이용해 [고유한 기록 ID](../content/install.md)를 부여해야 한다.
+
+보완하거나 다시 제출해도 같은 기록의 ID는 유지한다. 기존 연구실의 ID도 그대로 쓴다.
 
 ### SYS-STORE-006
 

@@ -16,3 +16,4 @@ D-0154	ARC-HAI-008,SYS-HAI-009,SYS-HAI-010,SYS-HAI-011,SYS-HAI-014,SYS-HAI-015,S
 D-0157	SYS-HAI-018	PI	→ execution_meta.tsv
 D-0190	SYS-HAI-021	PI	제정 · D-0187의 원문을 HAI 전역에서 볼 수 있게 한다. "이걸 HAI 페이지에서도 항상 볼 수 있게 해야 하고"
 D-0191	SYS-HAI-022	PI	제정 · D-0190의 읽기와 원본 수정을 한 저장소에 연결한다. "HAI에서 그 래퍼에 있는 intent.md를 읽어서 볼 수 있는 거지. 그리고 해당 intent.md를 수정하는 건 깃허브에다가 하면 되니까"
+D-0199	SYS-HAI-023	PI	→ review_meta.tsv

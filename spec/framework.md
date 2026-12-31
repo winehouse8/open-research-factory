@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -59,12 +59,26 @@ flowchart TD
     AI["PI의 개인 AI · ARC-GOAL-018"] <--> CLI["CLI"] <--> API
     API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
-    Lab <-->|검토된 연구 기록 · ARC-STORE-001| Git["연구실 GitHub 저장소"]
+    Lab <-->|제출 판본 확인과 병합 · ARC-MERGE-002| Git["연구실 GitHub 저장소"]
     Roles["Researcher · Research Reviewer"] <-->|현재 과제 · ARC-FRAME-015| CLI
+    Git -->|main과 PR 직접 조회 · ARC-STORE-015| Roles
+    Roles <-->|차례로 사용 · ARC-CYCLE-032| Work["과제별 Git Worktree"]
     Roles -.->|필요할 때 사용| Tools["연구실이 준비한 도구"]
 ```
 
 [개인 AI](../content/personal-ai.md)는 CLI로 필요한 정보를 읽는다. [운영 상태와 연구 지식](records.md#arc-store-011)은 구분해 저장한다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
+
+## GitHub 연결
+
+### ARC-FRAME-017
+
+시스템은 기본 구성에서 한 연구실의 실행기와 두 연구 역할이 같은 GitHub CLI(`gh`) 로그인 환경을 사용하도록 해야 한다.
+
+### ARC-FRAME-018
+
+시스템은 공유 인증 정보의 저장과 갱신을 GitHub CLI에 맡겨야 한다.
+
+로그인한 계정이 같아도 [과제를 점유한 역할](#arc-frame-016)은 구분된다. 이 구분은 ORF가 받는 요청에 적용된다. 공유 계정으로 GitHub에 직접 할 수 있는 작업은 그 계정의 권한과 저장소 규칙에 달려 있다. [설치 지시서](../content/install.md)에서 연결 조건을 확인한다.
 
 ## 실행기와 담당자의 통신
 
