@@ -82,6 +82,12 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        await a.getByRole('link',{name:'행동 비용이 거리 순서를 결정한다'}).click();
        await v.getByRole('heading',{level:1,name:/가설/}).waitFor();
        await text(v,'이 가설이 답하는 질문');
+       const context=await v.locator('.record').innerText();
+       for(const background of ['관측이 바뀌는 조건을 살핀다.', '판본이 달라졌다.']){
+          assert(context.includes(background));
+          assert(context.indexOf(background)<context.indexOf('조건과 비교 대상이 같다.'));
+       }
+       assert(!context.includes('발상만 인용한 질문이다.'));
        assert.equal(await v.getByRole('link',{name:'학습 속도를 높일 수 있을까?'}).count(),0);
        await link(v,'새 제목으로 바뀐 질문');
        await v.getByRole('heading',{level:1,name:/연구 질문/}).waitFor();
@@ -96,6 +102,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(html.includes('계획 비용을 예측할 수 있을까?'));
     assert(html.includes('id=Q-002&amp;at='+x.before));
     assert(!html.includes('새 제목으로 바뀐 질문'));
+    assert(html.includes('행동 비용과 비교한다.'));
+    assert(!html.includes('판본이 달라졌다.'));
     await link(p,'demo 연구실');
     await text(p,'표현은 언제 전이될까?');
     await fit(p);

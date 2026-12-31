@@ -353,7 +353,13 @@ impl Lab {
                     } else {
                         peer.kind() == "Question" && r.questions().any(|q| q == key)
                     };
-                    answers.then(|| json!({"id":key, "title":peer.meta["title"]}))
+                    answers.then(|| {
+                        let mut link = json!({"id":key, "title":peer.meta["title"]});
+                        if !question {
+                            link["description"] = peer.meta["description"].clone();
+                        }
+                        link
+                    })
                 })
                 .collect();
             value[if question { "hypotheses" } else { "questions" }] = json!(links);

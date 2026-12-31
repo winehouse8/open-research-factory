@@ -590,25 +590,64 @@ fn prose(body: &str, title: &str) -> String {
     out
 }
 
+fn related_research(
+    html: &mut String,
+    name: &str,
+    commit: &str,
+    links: &Value,
+    heading: &str,
+) -> Result<()> {
+    let peers = links.as_array().context("연결 정보 없음")?;
+    write!(html, r#"<div class="connected"><h2>{heading}</h2>"#)?;
+    if peers.is_empty() {
+        html.push_str("<p>아직 연결된 가설이 없습니다.</p>");
+    }
+    for peer in peers {
+        let id = text(peer, "id");
+        write!(
+            html,
+            r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
+            text(peer, "title")
+        )?;
+        if let Some(background) = peer["description"].as_str() {
+            write!(html, "<p>{}</p>", esc(background))?;
+        }
+    }
+    html.push_str("</div>");
+    Ok(())
+}
+
 fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
-    let (kind, links, heading) = match d["type"].as_str() {
-        Some("Question") => ("연구 질문", "hypotheses", "이 질문에 대한 가설"),
-        Some("Hypothesis") => ("가설", "questions", "이 가설이 답하는 질문"),
-        Some("Literature") => ("선행연구", "", ""),
-        Some("Experiment") => ("실험", "", ""),
+    let kind = match d["type"].as_str() {
+        Some("Question") => "연구 질문",
+        Some("Hypothesis") => "가설",
+        Some("Literature") => "선행연구",
+        Some("Experiment") => "실험",
         _ => anyhow::bail!("연구 기록 유형 확인 필요"),
     };
     let commit = text(d, "commit");
     let title = d["title"].as_str().context("제목 없음")?;
     write!(
         html,
-        r#"<div class="record" data-kind="{}"><h1><span class="kind">{kind} <code>{}</code></span>{}</h1>
-        <p>{}</p>"#,
+        r#"<div class="record" data-kind="{}"><h1><span class="kind">{kind} <code>{}</code></span>{}</h1>"#,
         text(d, "type"),
         text(d, "id"),
-        esc(title),
-        text(d, "description")
+        esc(title)
     )?;
+    if d["type"] == "Hypothesis" {
+        related_research(
+            html,
+            name,
+            &commit,
+            &d["questions"],
+            "이 가설이 답하는 질문",
+        )?;
+        html.push_str(r#"<h2 class="claim">가설의 내용</h2>"#);
+    }
+    write!(html, "<p>{}</p>", text(d, "description"))?;
+    if d["type"] == "Question" {
+        related_research(html, name, &commit, &d["hypotheses"], "이 질문에 대한 가설")?;
+    }
     if d["type"] == "Hypothesis" {
         let status = text(d, "evidence");
         let meaning = match status.as_str() {
@@ -628,25 +667,13 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
             r#"<div class="verdict"><span class="evidence" data-state="{status}">{status}{hold}</span><span>{meaning}</span></div>"#
         )?;
     }
-    if !links.is_empty() {
-        write!(html, r#"<div class="connected"><h2>{heading}</h2>"#)?;
-        let peers = d[links].as_array().context("연결 정보 없음")?;
-        if peers.is_empty() {
-            html.push_str("<p>아직 연결된 가설이 없습니다.</p>");
-        }
-        for peer in peers {
-            let id = text(peer, "id");
-            write!(
-                html,
-                r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
-                text(peer, "title")
-            )?;
-        }
-        html.push_str("</div>");
-    }
     let raw = d["text"].as_str().context("원문 없음")?;
     let (_, body) = crate::store::header(raw)?;
-    let open = if links.is_empty() { " open" } else { "" };
+    let open = if matches!(d["type"].as_str(), Some("Question" | "Hypothesis")) {
+        ""
+    } else {
+        " open"
+    };
     write!(
         html,
         r#"<section class="reading"><details{open}><summary>연구 과정과 근거</summary><div class="prose">{}</div></details>

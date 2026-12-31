@@ -27,7 +27,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.cli('set','active','H-002','false')
         browser(self,'dashboard',cause=self.cli('show','H-002')['restricted_by'])
 
-    @case("6.01b", "SYS-HAI-001 SYS-HAI-026 SYS-HAI-027 SYS-HAI-014 ARC-HYP-008")
+    @case("6.01b", "SYS-HAI-001 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
     def test_question_map(self):
         self.descriptions={
             'Q-001':('표현은 언제 전이될까?', '관측이 바뀌는 조건을 살핀다.'),
@@ -52,7 +52,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
     def test_reader_guidance(self):
         for role in ('researcher','research-reviewer'):
             guidance=self.cli('show','instructions',role)['common']
-            for term in ('title','description','영어','예측','world model'):
+            for term in ('title','description','배경','비유','영어','예측','world model'):
                 self.assertIn(term,guidance)
             self.assertIn('비교',guidance)
 
