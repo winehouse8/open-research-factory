@@ -10,3 +10,5 @@ D-0162	ARC-FRAME-003	PI	→ execution_meta.tsv
 D-0163	SYS-FRAME-011,SYS-FRAME-012,ARC-FRAME-013	PI	제정 · D-0108의 공통 지침에 연구실별 안내를 더한다. "그 인스트럭션에 CLI를 통해서 인스트럭션을 수정하는 거지."
 D-0164	ARC-FRAME-014	PI	제정 · D-0162·D-0163에 따라 사용법 안내와 실제 실행 권한을 구분. "미리 환경 설정 해두고 CLI 우리 할 수 있잖아, CLI로."
 D-0167	ARC-FRAME-009	Codex	→ cli_meta.tsv
+D-0178	ARC-FRAME-015	PI	제정 · D-0150의 실행기와 연구 담당자가 같은 통로로 보고를 주고받는다. "오컴의 면도날을 따라서 기존 CLI 구성과 Rust 서버를 재사용하는 쪽이 좋아."
+D-0179	ARC-FRAME-016	Codex	제정 · D-0178의 실행별 제출 권한을 현재 과제와 역할에 묶어 D-0167의 사용자 조작 범위를 유지한다.

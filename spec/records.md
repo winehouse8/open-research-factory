@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -58,3 +58,15 @@ sources:
 한 결과를 다른 문서에서도 사용할 때 시스템은 상세 내용을 복제하지 않고 원본을 가리키는 상대 Markdown 링크를 사용해야 한다.
 
 [근거를 인용하는 법](evidence.md#sys-evid-005)과 [정정·철회의 영향](evidence.md#arc-evid-007)은 근거 판정 명세에서 다룬다.
+
+## 실행기가 읽는 정보
+
+### ARC-STORE-012
+
+연구 기록에서 추첨, 근거 연결과 완료 집계에 쓸 값을 읽을 때 시스템은 [설치 지시서](../content/install.md)에 정의된 YAML 머리말만 사용해야 한다.
+
+### SYS-STORE-013
+
+필수 값이 없거나 서로 모순되면 시스템은 해당 값에 의존하는 처리를 보류하고 문제가 있는 문서와 항목을 알려야 한다.
+
+본문은 자유로운 Markdown이다. 사람과 에이전트가 원문과 판단 이유를 읽고, 실행기는 같은 커밋의 머리말에서 순위와 연결을 재구성한다. 진행 중 과제와 [운영 설정](#arc-store-011)은 별도로 적용한다.

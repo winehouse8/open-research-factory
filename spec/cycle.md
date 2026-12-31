@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:55:03Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -22,20 +22,24 @@ flowchart TD
     B -->|없음| W["추첨 없이 대기 · Inbox 알림 · ARC-PICK-023 · SYS-PICK-043"]
     B -->|있음| C["한 번 추첨 · ARC-PICK-009"]
     C --> D{"연구 방법 선택 · ARC-PICK-005"}
-    D -->|더 할 만한 일이 전혀 없음| W2["이유와 재개 조건 표시 후 대기 · SYS-PICK-016"]
+    X["근거 변경 · 가설별 과제 · ARC-EVID-013"] --> Y["기존 판단을 다시 확인 · ARC-EVID-008"]
+    Y --> F
+    D -->|더 연구할 가치 없음| N["근거와 재개 조건 보고 · SYS-CYCLE-031"]
+    N --> F
     D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
     E --> F["검토 대기 · ARC-REVIEW-005"]
     F --> G{"검토 실행 · ARC-REVIEW-003"}
-    G -->|보완| H["같은 과제에서 보완 · ARC-CYCLE-006"]
+    G -->|보완 또는 충돌| H["같은 과제에서 보완 · ARC-CYCLE-006"]
     H --> F
     G -->|적합 의견| A1["실행 이력 반영 · ARC-CYCLE-016"]
     A1 -->|같은 실행에서 최종 승인| I["반영 대기 · ARC-MERGE-006"]
-    I --> J["자동 병합 · ARC-MERGE-003"]
+    I -->|승인 대상 일치| J["자동 병합 · ARC-MERGE-003"]
+    I -->|기준 또는 변경 판본 달라짐| F
     J --> K["원격 확인 · SYS-MERGE-004"]
     K --> L["완료와 집계 · ARC-CYCLE-010 · SYS-CYCLE-012"]
 ```
 
-위는 새 연구의 정상 경로다. [보완·재개](selection.md#arc-pick-012)는 기존 선택을 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. 아래 이력은 첫 실행부터 쌓인다. 그림의 이력 반영은 병합할 판본에 마지막 검토 의견까지 넣는 시점이다. 다른 과제의 [실행 기회](execution.md#arc-run-005)는 독립적이다.
+새 연구와 [근거 변경으로 시작한 과제](evidence.md#arc-evid-013)는 같은 검토를 거친다. [보완·재개](selection.md#arc-pick-012)는 원래 과제를 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. 이력은 첫 실행부터 쌓인다. 그림의 이력 반영은 병합할 판본에 마지막 검토 의견까지 넣는 시점이다.
 
 ### ARC-CYCLE-023
 
@@ -137,6 +141,12 @@ flowchart TD
 
 연구 결과를 정리할 때 시스템은 Researcher가 방법, 관측과 한계를 포함한 보고를 남기도록 해야 한다.
 
+### SYS-CYCLE-031
+
+연구를 시작한 뒤 더 할 만한 일이 없다고 판단하면 시스템은 확인한 근거와 재개 조건을 연구 결과로 검토에 넘겨야 한다.
+
+효과가 없다는 관측도 연구 결과다. 자료 접근이나 실행 자체가 막혔다면 [차단 사유](#sys-cycle-019)를 남긴다. 추첨 전에 [대기](selection.md#arc-pick-023)한 경우에는 과제가 시작되지 않는다.
+
 ### SYS-CYCLE-014
 
 결과를 정리한 뒤 시스템은 Researcher가 새 질문이나 가설을 제안할 가치가 있는지 검토한 결론을 남기도록 해야 한다.
@@ -184,5 +194,7 @@ flowchart TD
 
 ```text
 가설 A를 연구하다 B를 제안하고 두 번 보완한 뒤 완료 → A +1, B +0
+가설 A의 기존 기록을 대조하고 추가 연구 가치가 없다는 판단을 검토·병합 → A +1
+근거 철회가 A·B·C에 영향. A와 B의 과제는 완료, C는 보완 중 → A +1, B +1, C +0
 새 가설 B를 발굴하기 위해 문헌 조사만 수행한 뒤 완료 → 모든 가설 +0
 ```

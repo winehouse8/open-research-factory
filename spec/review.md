@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -26,7 +26,7 @@ sources:
 
 ### ARC-REVIEW-004
 
-한 Research Reviewer에게 여러 검토가 배정되면 시스템은 그 검토자가 한 번에 한 건만 검토하도록 해야 한다.
+시스템은 연구실마다 한 명의 Research Reviewer가 한 번에 한 건만 검토하도록 해야 한다.
 
 ### ARC-REVIEW-005
 
@@ -61,6 +61,21 @@ Researcher가 검토할 판본을 제출하면 시스템은 [인계 가능한 �
 보완이 필요하면 [ARC-CYCLE-006](cycle.md#arc-cycle-006)에 따라 같은 과제로 돌려보낸다.
 
 ## 반영 조건
+
+### ARC-MERGE-007
+
+연구 변경이 여러 건이면 시스템은 연구실의 최신 `main` 대조부터 병합 결과 확인까지 한 건씩 진행해야 한다.
+
+### ARC-MERGE-008
+
+앞선 병합과 충돌하면 시스템은 최신 `main`에 맞춰 고칠 부분을 [같은 과제의 보완 요청](cycle.md#arc-cycle-006)으로 돌려보내야 한다.
+
+보완이나 [사람의 답을 기다리는 동안](cycle.md#arc-cycle-028)에는 다른 건을 검토할 수 있다. 파일 충돌이 없어도 승인 대상이 달라지면 [최신 커밋 쌍](#arc-merge-002)으로 다시 검토한다.
+
+```text
+A와 B가 같은 순위표에서 출발 → A를 먼저 병합
+B의 삽입 위치가 달라짐 → B의 과제에서 비교 근거를 보완 → 검토자가 최신 판본으로 다시 판정
+```
 
 ### ARC-MERGE-006
 

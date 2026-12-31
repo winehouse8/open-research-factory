@@ -14,3 +14,5 @@ D-0118	ARC-CYCLE-017,ARC-CYCLE-018,SYS-CYCLE-019,ARC-CYCLE-020,ARC-CYCLE-024,ARC
 D-0151	SYS-CYCLE-026,ARC-CYCLE-027	PI	제정 · 최종 보고 전 중단에서 관측을 보존. "중요한 관측과 출처를 즉시 과제에 남기고, 중단되면 다음 담당자가 미검토 상태로 이어받는다"
 D-0157	ARC-CYCLE-028,ARC-CYCLE-029,ARC-CYCLE-030	PI	→ execution_meta.tsv
 D-0170	ARC-CYCLE-006	PI	→ execution_meta.tsv
+D-0173	SYS-CYCLE-031	PI	변경 · D-0076의 대기와 D-0028의 결과 보고를 구분한다. "추가 연구 가치가 없다라는 판단 자체도 미래 연구 비용을 절약해준 지식인 거 맞아."
+D-0182	SYS-CYCLE-012	PI	→ evidence_meta.tsv

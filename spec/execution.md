@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "연구실을 멈추고 다시 가동하는 방법과 제한된 자원에서 과제를 이어 가는 순서를 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:54:45Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -51,7 +51,7 @@ sources:
 
 연구실 가동 중 빈자리에서 이어 갈 수 있는 기존 과제가 있으면 시스템은 해당 과제를 새 연구보다 먼저 배정해야 한다.
 
-여기에는 [보류한 인계](#arc-run-009)와 [답변 후 재개 조건을 충족한 과제](cycle.md#arc-cycle-029)가 포함된다. 기존 과제는 [처음 선택한 연구](selection.md#arc-pick-012)를 이어 간다.
+여기에는 [보류한 인계](#arc-run-009), [답변 후 재개 조건을 충족한 과제](cycle.md#arc-cycle-029)와 [근거 변경으로 생성된 과제](evidence.md#arc-evid-013)가 포함된다. 기존 과제는 [처음 선택한 연구](selection.md#arc-pick-012)를 이어 간다.
 
 ### ARC-RUN-005
 

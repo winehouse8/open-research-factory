@@ -9,3 +9,4 @@ D-0162	SYS-GPU-001,SYS-GPU-002,SYS-GPU-003,SYS-GPU-004	PI	폐기 · D-0083·D-00
 D-0170	SYS-RUN-006,ARC-RUN-007,ARC-RUN-008,ARC-RUN-009,ARC-RUN-012,ARC-RUN-004,ARC-RUN-005	PI	변경 · D-0024·D-0098의 인계는 일시정지 중 보류한다. 현재 실행은 보고까지 마치고 재개 시 D-0157의 우선 배정을 진행 가능한 기존 과제에 적용한다. "논점 2는 연구실 일시 정지, 이거도 좋은 것 같아. 이거도 너가 제안하는 대로 할게."
 D-0171	ARC-RUN-010,ARC-RUN-011	Codex	제정 · D-0166의 자원 한도는 동시 연구자 수와 실험 수로 나눠 이후 시작할 작업에 적용한다.
 D-0172	ARC-RUN-005	PI	→ selection_meta.tsv
+D-0182	ARC-RUN-004	PI	→ evidence_meta.tsv
