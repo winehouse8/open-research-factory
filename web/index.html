@@ -80,7 +80,10 @@ main.addEventListener('submit',async e=>{
   f.dataset.busy='1';
   const args=f.dataset.cmd.split(' ');
   if(e.submitter.value)args.push('--'+e.submitter.value);
-  else for(const [k,v] of new FormData(f))args.push('--'+k,v);
+  else for(const [k,v] of new FormData(f)){
+    if(k==='positional')args.push(v);
+    else args.push('--'+k,v);
+  }
   if(f.dataset.version)args.push('--if-version',f.dataset.version);
   const origin=location.href;
   try{

@@ -120,7 +120,15 @@ impl ServerState {
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut lab = read(&tx, &name)?;
-        let result = if driver {
+        let result = if let [op, provider] = input.args.as_slice()
+            && op == "connect"
+        {
+            ensure!(owner, "운영자만 연결 가능");
+            crate::provider::connect(provider)?;
+            lab.settings.provider = provider.clone();
+            lab.settings.version += 1;
+            json!({"provider":provider,"version":lab.settings.version})
+        } else if driver {
             self.runtime.pulse(&name, &mut lab, root, &input.args)?
         } else if owner || reader {
             lab.apply(&name, root, &input.args, owner)?

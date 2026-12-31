@@ -48,6 +48,8 @@ pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
 }
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Settings {
+    #[serde(default)]
+    pub provider: String,
     pub version: u64,
     pub mode: String,
     pub scope: String,
@@ -62,6 +64,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             version: 1,
+            provider: String::new(),
             mode: "paused".into(),
             scope: String::new(),
             researchers: 2,

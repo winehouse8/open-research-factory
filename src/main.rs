@@ -2,6 +2,7 @@ mod api;
 mod control;
 mod evidence;
 mod merge;
+mod provider;
 mod resources;
 mod runtime;
 mod selection;
@@ -71,6 +72,10 @@ fn client(mut args: Vec<String>) -> Result<Value> {
         args[i] = "--text".into();
         args[i + 1] = buf;
     }
+    ensure!(
+        !args.first().is_some_and(|s| s == "connect"),
+        "모델은 웹 설정에서 연결하세요"
+    );
     let url = env::var("ORF_URL").context("ORF_URL 필요")?;
     let port = url
         .strip_prefix("http://127.0.0.1:")
@@ -80,7 +85,7 @@ fn client(mut args: Vec<String>) -> Result<Value> {
     let config = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
-        .timeout_global(Some(std::time::Duration::from_secs(60)))
+        .timeout_global(Some(std::time::Duration::from_secs(155)))
         .build();
     let agent: ureq::Agent = config.into();
     let data = agent
@@ -106,6 +111,7 @@ fn serve(args: &[String]) -> Result<()> {
     println!("http://{addr}");
     io::stdout().flush()?;
     let mut auto = std::time::Instant::now();
+    let mut busy = std::collections::HashMap::<String, std::thread::JoinHandle<()>>::new();
     loop {
         let tick = auto.elapsed().as_millis() >= 250;
         if tick {
@@ -115,15 +121,53 @@ fn serve(args: &[String]) -> Result<()> {
         let Some(mut req) = server.recv_timeout(std::time::Duration::from_millis(80))? else {
             continue;
         };
-        let (mime, body) =
-            if req.method() == &Method::Get && req.url().split('?').next() == Some("/") {
-                ("text/html", web::page(&mut server_state, &req, &addr))
-            } else {
-                let data = handle(&mut req, &mut server_state, &addr)
-                    .map(|v| json!({"ok":true,"data":v}))
-                    .unwrap_or_else(error);
-                ("application/json", data.to_string())
+        let (mime, body) = if req.method() == &Method::Get
+            && req.url().split('?').next() == Some("/")
+        {
+            ("text/html", web::page(&mut server_state, &req, &addr))
+        } else {
+            busy.retain(|_, h| !h.is_finished());
+            let result = parse(&mut req, &addr).and_then(|(token, mut input)| {
+                if let [a, b, k, question] = input.args.as_slice()
+                    && a == "agent"
+                    && b == "infer"
+                    && k == "--text"
+                {
+                    ensure!(!busy.contains_key(&token), "이미 모델 실행 중");
+                    let text = question.clone();
+                    input.args = vec!["agent".into(), "context".into()];
+                    let ctx = server_state.execute(&token, input)?;
+                    return Ok(Reply::Model(token, ctx, text));
+                }
+                server_state.execute(&token, input).map(Reply::Ready)
+            });
+            let data = match result {
+                Ok(Reply::Model(key, ctx, text)) => {
+                    busy.insert(
+                        key,
+                        std::thread::spawn(move || {
+                            let result = provider::infer(ctx, text)
+                                .map(|v| json!({"ok":true,"data":v}))
+                                .unwrap_or_else(error);
+                            let _ = req.respond(
+                                Response::from_string(result.to_string())
+                                    .with_header(
+                                        Header::from_bytes("Content-Type", "application/json")
+                                            .unwrap(),
+                                    )
+                                    .with_header(
+                                        Header::from_bytes("Cache-Control", "no-store").unwrap(),
+                                    ),
+                            );
+                        }),
+                    );
+                    continue;
+                }
+                Ok(Reply::Ready(v)) => json!({"ok":true,"data":v}),
+                Err(e) => error(e),
             };
+            ("application/json", data.to_string())
+        };
         let _ = req.respond(
             Response::from_string(body)
                 .with_header(
@@ -133,7 +177,11 @@ fn serve(args: &[String]) -> Result<()> {
         );
     }
 }
-fn handle(req: &mut Request, state: &mut api::ServerState, addr: &str) -> Result<Value> {
+enum Reply {
+    Model(String, Value, String),
+    Ready(Value),
+}
+fn parse(req: &mut Request, addr: &str) -> Result<(String, api::Command)> {
     if req.method() != &Method::Post || req.url() != "/api" {
         bail!("지원하지 않는 API")
     }
@@ -150,5 +198,5 @@ fn handle(req: &mut Request, state: &mut api::ServerState, addr: &str) -> Result
         .to_owned();
     let input: api::Command =
         serde_json::from_reader(req.as_reader().take(1048576)).context("요청 형식 오류")?;
-    state.execute(&token, input)
+    Ok((token, input))
 }

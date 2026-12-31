@@ -74,6 +74,11 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await p.getByLabel('질문 제안').fill('새 질문?');
     await p.getByText('질문 보내기').click();
     await text(p,'새 질문?');
+    await p.getByLabel('P-1 수정').fill('보완한 질문?');
+    await p.getByText('수정 저장').click();
+    await text(p,'보완한 질문?');
+    await p.getByText('접수 취소').click();
+    await text(p,'P-1 · 취소');
     await fit(p);
  }else if(x.scenario==='inbox'){
     await link(p,'받은 편지함');

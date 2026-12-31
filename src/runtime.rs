@@ -264,7 +264,7 @@ impl Runtime {
         t.stage = Stage::Running;
         t.base = rev.clone();
         t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposals":proposals.iter().map(|p|&p["id"]).collect::<Vec<_>>()}));
-        let context = json!({"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let context = json!({"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         let token = format!(

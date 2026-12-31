@@ -20,7 +20,12 @@ def git(*args):
 def run():
     parser = argparse.ArgumentParser()
     parser.add_argument("cases", nargs="*", help="예시 A 또는 1.02 1.04")
+    parser.add_argument('--live',action='store_true',help='기존 구독과 로컬 모델 API 및 공개 원문을 사용하는 시험 포함')
     args = parser.parse_args()
+    (ROOT/'target'/'live.json').unlink(missing_ok=True)
+    if args.live:
+        import lab
+        lab.allow_live=True
     for ext in ('json','md'):
         (ROOT / 'target' / ('trace.'+ext)).unlink(missing_ok=True)
     ids = {}
@@ -42,8 +47,10 @@ def run():
                 tests[cid] = (test, dict(stage=test.stage, ids=keys, test=test.id(),
                                         location=f"tests/{Path(inspect.getfile(fn)).name}:{inspect.getsourcelines(fn)[1]}",
                                         status="미실행"))
-    selected = {cid for cid, (_, t) in tests.items() if not args.cases or
-                cid in args.cases or t["stage"] in args.cases}
+    selected = {cid for cid, (_, t) in tests.items() if (args.live or t['stage']!='실환경')
+                and (not args.cases or cid in args.cases or t["stage"] in args.cases)}
+    if not args.live and ('실환경' in args.cases or any(t['stage']=='실환경' and k in args.cases for k,(_,t) in tests.items())):
+        raise SystemExit('외부 원문·기존 구독 사용 시험에는 --live가 필요합니다')
     if not selected or set(args.cases) - tests.keys() - {t["stage"] for _, t in tests.values()}:
         raise SystemExit("시험 선택 오류")
     commit = git("rev-parse", "HEAD")
@@ -70,7 +77,7 @@ def run():
         requirements[key] = dict(source=source, cases=links, status=status)
     counts = dict(collections.Counter(x["status"] for x in requirements.values()))
     changed = commit != git("rev-parse", "HEAD") or bool(git("status", "--porcelain"))
-    report = dict(commit=commit, dirty=dirty or changed, built=built, build_seconds=round(seconds, 3),
+    report = dict(live=args.live,commit=commit, dirty=dirty or changed, built=built, build_seconds=round(seconds, 3),
                   system=platform.system(), architecture=platform.machine(), python=platform.python_version(),
                   rust=sp.check_output(['rustc','--version'],text=True).strip(),
                   git=sp.check_output(['git','--version'],text=True).strip(),
@@ -86,17 +93,20 @@ def run():
         summary += f" · 가장 긴 시험 {longest} ({duration}초)"
     print(summary)
     (out / "trace.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
-    rows = [f"# ORF A·B 검증 결과\n\n{commit}" + (" (작업본)" if report["dirty"] else ""),
+    rows = [f"# ORF 요구사항별 검증 결과\n\n{commit}" + (" (작업본)" if report["dirty"] else ""),
             "\n" + summary,
             "\n" + " · ".join(f"{s} {n}" for s, n in counts.items()),
-            "\n통과는 연결된 A·B 시험 범위에 한한다. 미연결과 미실행은 미검증이다. 실제 모델의 연구 품질은 검증하지 않았다.",
+            "\n통과는 이 실행에서 연결된 시험을 모두 통과했다는 뜻이다. 미연결과 미실행은 미검증이다. 개별 사례가 연구의 일반적 품질을 보장하지 않는다.",
             "\n|요구사항|판정|시험|\n|---|---|---|"]
     rows += [f"|{k}|{v['status']}|{', '.join(v['cases'])}|" for k,v in requirements.items()]
     rows += ["\n|시험|판정|구현|초|\n|---|---|---|---|"]
     rows += [f"|{k}|{v['status']}|{v['location']} {v['test']}|{v.get('seconds','')}|" for k,v in sorted(cases.items())]
     (out / "trace.md").write_text("\n".join(rows)+"\n")
     print(commit[:10], len(selected), "시험", counts, "target/trace.md")
-    return int(not built or any(cases[x]["status"] != "통과" for x in selected)
+    if '미연결' in counts:
+        print('시험에 연결되지 않은 요구사항이 있습니다.')
+    return int(not built or '미연결' in counts or any(cases[x]["status"] != "통과" for x in selected)
+               or (args.live and not args.cases and counts!={"통과":len(ids)})
                or git("rev-parse","HEAD") != commit)
 
 

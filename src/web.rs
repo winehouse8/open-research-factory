@@ -196,6 +196,20 @@ fn view(
                     text(p, "source"),
                     text(p, "text")
                 )?;
+                if owner && p["allowed"].as_array().is_some_and(|a| !a.is_empty()) {
+                    let id = text(p, "id");
+                    let field = if p["kind"] == "literature" {
+                        "source"
+                    } else {
+                        "text"
+                    };
+                    let version = &p["version"];
+                    write!(
+                        html,
+                        r#"<form data-cmd="edit {id}" data-version="{version}"><label>{id} 수정<textarea name="{field}" required>{}</textarea></label><button>수정 저장</button></form><form data-cmd="delete {id}" data-version="{version}"><button>접수 취소</button></form>"#,
+                        text(p, field)
+                    )?;
+                }
             }
         }
         Some("intent") => {
@@ -318,6 +332,31 @@ fn view(
                     r#"<p>{} · <a href="/?lab={name}&amp;id={route}&amp;at={commit}">{source}</a></p>"#,
                     text(link, "role")
                 )?;
+            }
+            if owner && d["allowed"].as_array().is_some_and(|a| !a.is_empty()) {
+                let key = text(&d, "id");
+                let cfg = read(&["show", "settings"])?;
+                let version = &cfg["version"];
+                write!(
+                    html,
+                    r#"<div class="meta">현재 설정 {version}판 · 이 기록의 모든 판본에 적용</div>"#
+                )?;
+                let (flag, name) = if d["active"] == true {
+                    ("false", "사용 중지")
+                } else {
+                    ("true", "사용 재개")
+                };
+                write!(
+                    html,
+                    r#"<form data-cmd="set active {key} {flag}" data-version="{version}"><button>{name}</button></form>"#
+                )?;
+                if d["type"] == "Hypothesis" {
+                    write!(
+                        html,
+                        r#"<form data-cmd="set priority {key}" data-version="{version}"><label>활용 우선순위<input type="number" name="positional" value="{}" required></label><button>우선순위 저장</button></form>"#,
+                        d["priority"]
+                    )?;
+                }
             }
             if let Ok(tasks) = read(&["list", "tasks", "--related", doc, "--limit", "1000000"]) {
                 for t in tasks["items"].as_array().into_iter().flatten().rev() {
@@ -453,6 +492,19 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         )?;
         return Ok(());
     }
+    let model = match c["provider"].as_str() {
+        Some("codex") => "연결됨 · Codex",
+        Some("local") => "연결됨 · 로컬 모델 API",
+        _ => "연결 안 됨",
+    };
+    write!(
+        html,
+        r#"<section><h2>연구 모델</h2><p>{model}</p>
+    <small>다음 실행부터 적용됩니다. Codex를 선택하면 역할의 요청과 연구 문맥이 구독 제공자에게 전송됩니다. 서버에서 허용한 연결만 사용할 수 있습니다.</small>
+    <form data-cmd="connect codex"><button>기존 Codex 구독 연결</button></form>
+    <form data-cmd="connect local"><button>로컬 모델 API 연결</button></form>
+    <form data-cmd="connect off"><button>연결 해제</button></form></section>"#
+    )?;
     let (op, title) = if c["mode"] == "running" {
         ("paused", "일시정지")
     } else {
