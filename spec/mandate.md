@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:22:18Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -16,17 +16,19 @@ sources:
 
 | 주체 | 맡은 일 |
 |---|---|
-| PI | 연구할 문제와 중요한 가치 판단 |
-| Director | [사람과의 대화](hai.md), 연구 범위와 자원 한도 관리 |
+| PI | 연구할 문제, 중요한 가치 판단과 자원 한도 |
+| [개인 AI](../content/personal-ai.md) | PI가 필요할 때 부르는 조력자. 연구 현황 설명과 위임받은 조작 |
 | Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
 | Research Reviewer | [연구 변경의 독립 판정](review.md) |
 | 실행기 | [다음 연구 선택](selection.md), [과제 인계](cycle.md), 자원 관리와 승인된 변경의 반영 |
 
 ## 목적과 범위
 
-### ARC-GOAL-010
+### ARC-GOAL-014
 
-시스템은 연구 에이전트의 역할을 Director, Researcher, Research Reviewer 세 가지로 구성해야 한다.
+시스템은 연구 에이전트의 역할을 Researcher와 Research Reviewer 두 가지로 한정해야 한다.
+
+PI는 [웹 화면](hai.md)에서 직접 운영할 수 있다. [개인 AI와의 대화](hai.md#arc-hai-020)는 사용자가 선택한 도구에서 이뤄진다.
 
 ### SYS-GOAL-011
 
@@ -54,26 +56,22 @@ PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 이를 후
 
 사실 확인으로 해결할 수 있는 문제가 생기면 시스템은 PI에게 묻기 전에 기존 기록 검토나 추가 조사를 먼저 시도해야 한다.
 
-### SYS-GOAL-007
+### SYS-GOAL-015
 
-연구 의도나 중요한 가치 판단이 필요하면 시스템은 Director를 통해 PI에게 결정을 요청해야 한다.
+연구 의도나 중요한 가치 판단이 필요하면 시스템은 [Inbox](hai.md#sys-hai-015)에서 PI에게 결정을 요청해야 한다.
 
-### SYS-GOAL-008
+### SYS-GOAL-016
 
-연구 결과가 논문화할 단계라고 판단하면 시스템은 Director를 통해 근거와 한계를 제시하며 PI에게 논문 작성 여부를 물어야 한다.
+연구 결과가 논문화할 단계라고 판단하면 시스템은 Inbox에서 근거와 한계를 제시하며 PI에게 논문 작성 여부를 물어야 한다.
 
 ## 실행기 조작 범위
 
-### ARC-GOAL-009
+### SYS-GOAL-017
 
-연구 범위나 자원 한도를 설정할 때 시스템은 Director가 PI의 위임 범위 안에서 한도를 관리할 수 있게 해야 한다.
+시스템은 PI가 연구 범위와 자원 한도를 설정할 수 있게 해야 한다.
 
-### ARC-GOAL-012
+### ARC-GOAL-018
 
-Director가 연구 운영을 변경할 때 시스템은 [운영 매뉴얼](../content/prompts/director.md)에 명시한 실행기 기능으로만 변경을 허용해야 한다.
+개인 AI가 답변을 제출하거나 운영 변경을 요청하면 시스템은 PI가 위임한 범위 안에서 [운영 매뉴얼](../content/personal-ai.md)에 있는 조작만 허용해야 한다.
 
-### SYS-GOAL-013
-
-Director가 위임 범위에서 탐험 비율을 조정하면 시스템은 [연구 선택 설정](selection.md#sys-pick-027)에 반영해야 한다.
-
-이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).
+[연구 선택 비율](selection.md#sys-pick-027)을 바꿔도 이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).

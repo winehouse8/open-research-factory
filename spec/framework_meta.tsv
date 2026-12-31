@@ -4,3 +4,5 @@ D-0109	SYS-FRAME-004,ARC-FRAME-005	PI	제정 · 설치와 실행기가 공유할
 D-0115	ARC-FRAME-002	PI	제정 · 사이클 전이는 실행기에서 담당. "아까 연구 사이클에 대한 다이어그램은 파이썬 실행기로 코드화해서 실행기화할 거고"
 D-0143	ARC-FRAME-006	PI	제정 · 두 역할 모두 같은 색인에서 시작. "인덱스닷md를 먼저 루트로 줘야 돼"
 D-0150	ARC-FRAME-002,ARC-FRAME-007,ARC-FRAME-008	PI	변경 · D-0115의 ARC-FRAME-002를 폐기하고 프로그램 구성과 과제 관리 책임을 구분. "Rust 서버·실행기와 Git·로컬 DB 역할 분리 확정"
+D-0152	ARC-FRAME-009	PI	→ mandate_meta.tsv
+D-0156	ARC-FRAME-010	Codex	제정 · D-0152의 두 창구에서 같은 요청을 두 번 처리하지 않도록 함.

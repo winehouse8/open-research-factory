@@ -11,3 +11,6 @@ D-0120	SYS-HAI-007	PI	변경 · D-0105·D-0117. 보완과 재실행을 같은 �
 D-0144	SYS-HAI-011	PI	제정 · 같은 연구실을 기기에 맞춰 표시. "그 웹은 컴퓨터에서도 가능해야 하고 아이폰에서도 볼 수 있어야 하는 거지, 반응형으로."
 D-0147	SYS-HAI-012	PI	제정 · 제공자가 지원하는 방법으로 사용자 본인의 이용 계정을 연결. "HAI 페이지에서 설정 같은 거 만들어서 그 설정에 내 구독 붙일 수 있게 해야 될 것 같아."
 D-0148	SYS-HAI-013	PI	제정 · 구독 연결과 별도로 API 연결을 확인. "클라우드나 코덱스 구독을 또는 API를 붙여서 사용해야 하잖아, 우리 오픈소스 코드에."
+D-0152	SYS-HAI-014,SYS-HAI-015,SYS-HAI-017,SYS-HAI-019,ARC-HAI-020	PI	→ mandate_meta.tsv
+D-0154	ARC-HAI-008,SYS-HAI-009,SYS-HAI-010,SYS-HAI-011,SYS-HAI-014,SYS-HAI-015,SYS-HAI-016,SYS-HAI-017,SYS-HAI-019	Codex	변경 · D-0152에 따라 D-0106·D-0107·D-0144의 대화 창구를 폐기. 방향은 설정에서, 요청과 알림은 Inbox에서 처리.
+D-0157	SYS-HAI-018	PI	→ execution_meta.tsv

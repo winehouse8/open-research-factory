@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "구현 저장소의 책임 경계와 새 연구실이 사용할 설치 문서의 역할을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:27:58Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -24,9 +24,10 @@ open-research-factory/
 ├── spec/                     시스템 요구사항과 핵심 아키텍처
 ├── content/                  배포할 설치 지시서와 에이전트 지침
 │   ├── install.md
+│   ├── personal-ai.md
 │   └── prompts/
-├── src/                      Rust 서버·연구 실행기와 외부 시스템 연결
-├── web/                      연구 현황과 대화 화면
+├── src/                      Rust 서버·연구 실행기·CLI와 외부 시스템 연결
+├── web/                      연구 현황·Inbox·설정 화면
 └── tests/                    요구사항 ID로 추적하는 검증
 ```
 
@@ -44,17 +45,26 @@ open-research-factory/
 
 시스템은 [연구 사이클](cycle.md)의 과제 상태 전이와 실행 인계를 연구 실행기가 관리하도록 해야 한다.
 
+### ARC-FRAME-009
+
+시스템은 웹 화면과 명령줄 도구(CLI)가 같은 서버 API를 통해 연구 현황 조회, Inbox 처리와 운영 설정을 수행하도록 해야 한다.
+
+### ARC-FRAME-010
+
+같은 Inbox 요청에 여러 응답이 들어오면 시스템은 웹과 CLI를 통틀어 요청 ID당 한 번만 답변 또는 거절을 확정해야 한다.
+
 ```mermaid
 flowchart TD
-    Web["컴퓨터 · iPhone의 웹 브라우저"] <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
-    Lab <-->|운영 상태 · ARC-STORE-010| DB[("로컬 DB")]
+    Web["컴퓨터 · iPhone의 웹 화면"] <--> API["공용 API · ARC-FRAME-009"]
+    AI["PI의 개인 AI · ARC-GOAL-018"] <--> CLI["CLI"] <--> API
+    API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
+    Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
     Lab <-->|검토된 연구 기록 · ARC-STORE-001| Git["연구실 GitHub 저장소"]
-    Lab <-->|대화와 운영 · ARC-GOAL-012| Dir["Director"]
     Lab <-->|과제와 보고 · ARC-CYCLE-004| Roles["Researcher · Research Reviewer"]
     Lab <-->|실험 실행과 회수 · SYS-EXP-001| Exp["연구실의 실험 환경"]
 ```
 
-[무엇을 어디에 저장하는지](records.md#arc-store-010)는 연구실마다 같다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
+[개인 AI](../content/personal-ai.md)는 CLI로 필요한 정보를 읽는다. [운영 상태와 연구 지식](records.md#arc-store-011)은 구분해 저장한다. 실험 코드는 Python 등 실험에 적합한 언어로 작성할 수 있다.
 
 ### ARC-FRAME-003
 

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:27:58Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -18,7 +18,7 @@ sources:
 
 ```mermaid
 flowchart TD
-    A["새 선택 기회 · ARC-RUN-001"] --> B{"지금 할 수 있는 일 · ARC-PICK-008"}
+    A["새 선택 기회 · ARC-RUN-005"] --> B{"지금 할 수 있는 일 · ARC-PICK-008"}
     B -->|없음| W["대기 · ARC-PICK-023 · SYS-PICK-016"]
     B -->|있음| C["한 번 추첨 · ARC-PICK-009"]
     C --> D{"연구 방법 선택 · ARC-PICK-005"}
@@ -35,7 +35,7 @@ flowchart TD
     K --> L["완료와 집계 · ARC-CYCLE-010 · SYS-CYCLE-012"]
 ```
 
-위는 새 연구의 정상 경로다. [보완·재개](selection.md#arc-pick-012)는 기존 선택을 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. 아래 이력은 첫 실행부터 쌓인다. 그림의 이력 반영은 병합할 판본에 마지막 검토 의견까지 넣는 시점이다. 다른 과제의 [실행 기회](execution.md#arc-run-001)는 독립적이다.
+위는 새 연구의 정상 경로다. [보완·재개](selection.md#arc-pick-012)는 기존 선택을 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. 아래 이력은 첫 실행부터 쌓인다. 그림의 이력 반영은 병합할 판본에 마지막 검토 의견까지 넣는 시점이다. 다른 과제의 [실행 기회](execution.md#arc-run-005)는 독립적이다.
 
 ### ARC-CYCLE-023
 
@@ -105,7 +105,31 @@ flowchart TD
 
 점유를 잃은 실행의 늦은 응답이 도착하면 시스템은 이 응답으로 현재 과제의 단계를 변경하지 않아야 한다.
 
-[Paperclip의 점유 조건](https://github.com/paperclipai/paperclip/blob/f5ed6c430eaae358e0312eaaebfc5c9ea036c9d7/server/src/services/issues.ts#L13594-L13654)과 [검토 인계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. [로컬 DB](records.md#arc-store-010)에서 점유를 관리하는 방식은 구현에서 정한다.
+[Paperclip의 점유 조건](https://github.com/paperclipai/paperclip/blob/f5ed6c430eaae358e0312eaaebfc5c9ea036c9d7/server/src/services/issues.ts#L13594-L13654)과 [검토 인계](https://docs.paperclip.ing/guides/power/execution-policy/)를 참고했다. [로컬 DB](records.md#arc-store-011)에서 점유를 관리하는 방식은 구현에서 정한다.
+
+## 사람의 답이 필요할 때
+
+### ARC-CYCLE-028
+
+[요청](hai.md#sys-hai-015)에 대한 답 없이는 과제에서 더 진행할 수 없으면 시스템은 그 과제만 대기시키고 해당 실행 자리를 비워야 한다.
+
+### ARC-CYCLE-029
+
+답변이나 거절이 도착하면 시스템은 같은 과제의 현재 대기 사유가 모두 해소된 경우에만 [재개](#arc-cycle-020)를 허용해야 한다.
+
+### ARC-CYCLE-030
+
+답을 받은 뒤에도 과제가 막혀 있으면 시스템은 남은 제약에 변화가 보고될 때 [재개 조건](#sys-cycle-019)을 다시 확인해야 한다.
+
+[재개 순서](execution.md#arc-run-004)는 실행기가 정한다. 재개하면 [같은 단계](#arc-cycle-020)에서 [기존 선택](selection.md#arc-pick-012)을 이어 간다.
+
+```text
+검토자 한 명이 과제 A의 원자료를 열 수 없을 때
+1. 검토자가 A에 필요한 권한과 이유를 기록한다. 다른 확인까지 끝나면 A만 대기한다.
+2. 검토자가 B를 맡는다. PI가 A에 답해도 B의 검토는 계속한다.
+3. A의 자료를 실제로 읽을 수 있게 되면 A는 재개할 수 있다.
+4. 검토 자리가 비면 A의 검토를 이어 간다. PI의 답으로 검토를 통과시키지 않는다.
+```
 
 ## 한 사이클을 마칠 때
 

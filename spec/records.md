@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:27:58Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:55:29Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -27,9 +27,11 @@ sources:
 
 시스템은 각 연구실의 GitHub 저장소에서 검토 후 `main`에 반영된 판본을 연구 지식의 기준으로 삼아야 한다.
 
-### ARC-STORE-010
+### ARC-STORE-011
 
-시스템은 진행 중인 과제와 실행 이력, Director와의 대화 및 연구실 설정을 서버의 로컬 DB에서 관리해야 한다.
+시스템은 과제와 실행 이력, Inbox 요청과 답변, 알림 및 연구실 설정을 서버의 로컬 DB에서 관리해야 한다.
+
+개인 AI의 대화는 연구실에 저장하지 않는다. 운영에 필요한 것은 [공용 API](framework.md#arc-frame-009)로 제출된 내용이다.
 
 과제에서 검토를 마친 기록은 [사이클 기록](cycle.md#arc-cycle-016)으로 남긴다. 화면에 표시할 가설 순위나 판정을 DB에 따로 저장해도, [검토된 원본](#arc-store-001)은 하나다.
 

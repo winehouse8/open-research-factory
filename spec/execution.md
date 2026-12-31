@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "독립적으로 진행할 수 있는 일과 자원을 기다려야 하는 일을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:50:11Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T03:56:24Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -16,9 +16,15 @@ sources:
 
 ## 실행 기회
 
-### ARC-RUN-001
+### ARC-RUN-004
 
-상시 연구 중 실행 자리가 비고 독립적으로 할 일이 있으면 시스템은 추가 지시 없이 다음 연구 선택을 시작해야 한다.
+빈자리에서 [답변 확인을 마친 과제](cycle.md#arc-cycle-029)를 재개할 수 있으면 시스템은 그 과제를 새 연구보다 먼저 배정해야 한다.
+
+### ARC-RUN-005
+
+상시 연구 중 빈자리에서 재개할 과제가 없고 독립적으로 할 일이 있으면 시스템은 추가 지시 없이 다음 연구 선택을 시작해야 한다.
+
+답이 와도 진행 중인 다른 실행을 중단하지 않는다. 검토는 [검토자](review.md#arc-review-004)가 맡는다. 실험에 필요한 자원은 [실제 점유 상태](#arc-run-003)를 따른다.
 
 ### ARC-RUN-002
 

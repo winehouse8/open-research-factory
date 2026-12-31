@@ -2,14 +2,14 @@
 
 Open Research Factory는 AI와 함께 가설을 세우고 실험을 검토하는 오픈소스 프레임워크입니다. 각 연구실이 검토한 근거를 쌓아 다음 연구에 활용하도록 설계합니다.
 
-**현재는 명세를 검토하고 있습니다.** 연구실 저장소를 초기화할 수 있습니다. Rust 서버와 연구 실행기, 웹 화면은 아직 구현 전입니다.
+**현재는 명세를 검토하고 있습니다.** 연구실 저장소를 초기화할 수 있습니다. Rust 서버와 연구 실행기, 웹 화면과 CLI는 아직 구현 전입니다.
 
 ## 새 연구실 준비
 
 [설치 지시서 한 파일](content/install.md)을 코딩 에이전트에게 전달하고 새 저장소 이름과 로컬 경로를 알려 주세요. 에이전트가 새 GitHub 저장소를 만들고 빈 연구실을 구성하는 절차입니다. 실제 연구 데이터와 인증 정보는 이 프로젝트에 넣지 마세요.
 
 - [제품 구성](spec/framework.md)에서 개발할 디렉터리와 시스템의 역할을 확인하세요.
-- [Director 매뉴얼](content/prompts/director.md)에서 대화로 조정할 수 있는 범위를 확인하세요.
+- [개인 AI 운영 매뉴얼](content/personal-ai.md)에서 웹 Inbox와 CLI로 같은 요청을 검토하고 답하는 흐름을 확인하세요.
 - [Research Reviewer 지침](content/prompts/research-reviewer.md)에서 근거와 저장소를 검토하는 기준을 확인하세요.
 - [Researcher 지침](content/prompts/researcher.md)에서 조사·재분석·실험을 고르는 방법을 확인하세요.
 
