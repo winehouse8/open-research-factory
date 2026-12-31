@@ -55,7 +55,11 @@ assert '연구 색인' in ctx['index'] and 'index.md' in ctx['instructions']['co
 assert 'T-1' in ctx['history_command']
 assert call('show','intent')['text']==ctx['intent']
 observe(ctx['intent'],ctx['commit'])
-if author: submit()
+if author:
+    if task['submitted']:
+        git('merge','--no-edit',task['base'])
+        assert '새로운 목적 전문' in Path('intent.md').read_text()
+    submit()
 else: revise()
 """)
         self.study()
@@ -66,6 +70,7 @@ else: revise()
         self.run_agent('review','assigned')
         t=self.run_agent('fix','assigned')
         seen=[e['detail'] for e in t['history'] if e['event']=='observation']
+        self.git('merge-base','--is-ancestor',latest,t['submitted'])
         self.assertEqual([x['source'] for x in seen],[first,latest,latest])
         self.assertEqual(seen[-1]['text'],(self.root/'intent.md').read_text())
         self.assertEqual([e['detail']['commit'] for e in t['history'] if e['event']=='started'],
