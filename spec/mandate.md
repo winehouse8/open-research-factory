@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -12,7 +12,7 @@ sources:
 
 # 연구 목적과 결정권
 
-**연구 책임자(PI)는 방향을 정한다.** 그 안에서 실행기는 다음 연구를 고르고, Researcher는 방법을 정한다.
+**연구실 운영자(PI)가 직접 쓴 `intent.md`가 연구실의 최종 목적이다.** 그 목적 안에서 실행기는 다음 연구를 고르고, Researcher는 방법을 정한다.
 
 | 주체 | 맡은 일 |
 |---|---|
@@ -30,9 +30,15 @@ sources:
 
 PI는 [웹 화면](hai.md)에서 직접 운영할 수 있다. [개인 AI와의 대화](hai.md#arc-hai-020)는 사용자가 선택한 도구에서 이뤄진다.
 
-### SYS-GOAL-011
+### SYS-GOAL-019
 
-시스템은 연구실 목적 문서가 없어도 PI가 제시한 연구 방향 안에서 연구를 시작할 수 있게 해야 한다.
+시스템은 PI가 직접 작성한 [연구실 GitHub 저장소 루트의 `intent.md`](../content/install.md)를 모든 연구와 검토의 목적 기준으로 사용해야 한다.
+
+### ARC-GOAL-020
+
+연구실의 최신 `main`에서 `intent.md` 본문을 읽을 수 없거나 내용이 비어 있으면 시스템은 새 연구 선택과 에이전트 실행 시작을 보류해야 한다.
+
+PI는 [HAI에서 원문](hai.md#sys-hai-021)을 읽고 GitHub에서 수정한다. 원문을 확인할 수 없으면 [Inbox](hai.md#sys-hai-019)에 이유와 재개 방법을 알린다. [연구 범위 설정](#sys-goal-017)은 그 목적 안에서 지금 다룰 문제를 정한다. 목적 변경은 [연구 자동 병합](review.md#arc-merge-005) 범위 밖이다.
 
 ### SYS-GOAL-002
 

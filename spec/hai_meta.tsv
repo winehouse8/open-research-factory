@@ -14,3 +14,5 @@ D-0148	SYS-HAI-013	PI	제정 · 구독 연결과 별도로 API 연결을 확인.
 D-0152	SYS-HAI-014,SYS-HAI-015,SYS-HAI-017,SYS-HAI-019,ARC-HAI-020	PI	→ mandate_meta.tsv
 D-0154	ARC-HAI-008,SYS-HAI-009,SYS-HAI-010,SYS-HAI-011,SYS-HAI-014,SYS-HAI-015,SYS-HAI-016,SYS-HAI-017,SYS-HAI-019	Codex	변경 · D-0152에 따라 D-0106·D-0107·D-0144의 대화 창구를 폐기. 방향은 설정에서, 요청과 알림은 Inbox에서 처리.
 D-0157	SYS-HAI-018	PI	→ execution_meta.tsv
+D-0190	SYS-HAI-021	PI	제정 · D-0187의 원문을 HAI 전역에서 볼 수 있게 한다. "이걸 HAI 페이지에서도 항상 볼 수 있게 해야 하고"
+D-0191	SYS-HAI-022	PI	제정 · D-0190의 읽기와 원본 수정을 한 저장소에 연결한다. "HAI에서 그 래퍼에 있는 intent.md를 읽어서 볼 수 있는 거지. 그리고 해당 intent.md를 수정하는 건 깃허브에다가 하면 되니까"

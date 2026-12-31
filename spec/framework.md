@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -92,7 +92,7 @@ flowchart TD
 
 ### ARC-FRAME-006
 
-Researcher나 Research Reviewer가 작업을 시작하면 시스템은 연구실 루트의 `index.md`부터 읽고 질문·가설·근거·사이클 기록을 찾는 방법을 역할 지침으로 제공해야 한다.
+시스템은 두 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거·사이클 기록을 찾는 방법을 역할 지침으로 제공해야 한다.
 
 [연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
 

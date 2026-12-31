@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T17:34:12Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -12,7 +12,23 @@ sources:
 
 # 문헌 조사와 실험
 
-**연구 방법은 Researcher가 선택한다.** 실행기에서 [연구 수행](cycle.md#sys-cycle-007)은 한 단계다. [연구자 지침](../content/prompts/researcher.md)은 상황에 맞게 적용한다. 문헌(Literature)은 다른 연구가 확인한 결과다. 실험(Experiment)은 연구실이 직접 수행한 비교다. 같은 기록을 여러 가설에서 [재사용](records.md#arc-store-007)할 수 있다.
+**새 질문과 새 가설을 찾을 때는 인터넷 선행연구와 연구실 기록을 함께 살핀다.** Researcher가 [연구자 지침](../content/prompts/researcher.md)에 따라 구체적인 방법과 순서를 정한다. 문헌(Literature)은 다른 연구가 확인한 결과다. 실험(Experiment)은 연구실이 직접 수행한 비교다. 같은 기록을 여러 가설에서 [재사용](records.md#arc-store-007)할 수 있다.
+
+## 새 질문과 새 가설 발굴
+
+### SYS-METHOD-007
+
+발굴 과제를 마칠 때 시스템은 Researcher가 이번에 인터넷에서 조사한 선행연구와 연구실의 누적 기록을 대조한 결과를 보고하도록 해야 한다.
+
+### SYS-METHOD-008
+
+새 가설 발굴(Discover Hypothesis)이 선택되면 시스템은 Researcher가 뽑힌 질문에 답하면서 [연구실 목적](mandate.md#sys-goal-019)에 기여할 [새 예측](questions.md#sys-hyp-001)이 있는지 보고하도록 해야 한다.
+
+### SYS-METHOD-009
+
+새 질문 발굴(Discover Question)이 선택되면 시스템은 Researcher가 [연구실 목적](mandate.md#sys-goal-019)에서 출발해 여러 연구 접근의 원문과 한계를 비교하고 [독립적인 질문](questions.md#arc-question-004)으로 삼을 만한 공백이 있는지 보고하도록 해야 한다.
+
+두 경우 모두 [제안할 가치가 없다는 결론](cycle.md#sys-cycle-014)도 가능하다. 첫 연구라면 비교할 내부 기록이 없음을 밝힌다. [검색 결과가 없는 경우](#sys-lit-005)와 인터넷에 접근하지 못해 [조사가 막힌 경우](cycle.md#sys-cycle-019)는 구분한다.
 
 ## 방법 선택
 
@@ -26,7 +42,7 @@ sources:
 
 ### ARC-METHOD-005
 
-기존 자료를 재분석해 새 설명을 제안할 때 시스템은 새 문헌 수집이나 새 실험 없이도 해당 분석을 기록할 수 있게 해야 한다.
+[발굴 과제](#sys-method-007) 외에 기존 자료를 재분석할 때 시스템은 새 문헌 수집이나 새 실험 없이도 해당 분석을 기록할 수 있게 해야 한다.
 
 ### ARC-METHOD-002
 
@@ -40,7 +56,7 @@ sources:
 
 ### ARC-LIT-001
 
-연구 방향과 단서만 있는 경우에도 시스템은 새 질문이나 가설을 먼저 등록하지 않고 문헌 조사를 시작할 수 있게 해야 한다.
+[연구실 목적](mandate.md#sys-goal-019)만 있고 기존 질문과 가설이 없어도 시스템은 문헌 조사를 시작할 수 있게 해야 한다.
 
 ### SYS-LIT-002
 

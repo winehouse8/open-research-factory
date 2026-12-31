@@ -1,10 +1,10 @@
 # 연구실 저장소 설치 지시서
 
-이 문서 하나를 코딩 에이전트에게 건네면 새 GitHub 연구실을 준비할 수 있다. 이 문서는 실행기가 읽는 연구실 구조의 원본이다. 프레임워크 설치와 연구 실행은 별도 작업이다.
+연구실 운영자(PI)는 연구실의 최종 목적을 직접 쓴다. 무엇을 알아내고 싶은지, 왜 중요한지 자유롭게 적고 이 지시서와 함께 코딩 에이전트에게 건넨다. 이 문서는 실행기가 읽는 연구실 구조의 원본이다. 프레임워크 설치와 연구 실행은 별도 작업이다.
 
 > 에이전트에게 보낼 말
 >
-> 이 문서에 따라 내 계정에 새 비공개 연구실 저장소를 만들고 지정한 새 로컬 폴더에 초기화해 줘. 완료하면 원격 주소, 첫 커밋과 구조 검사 결과를 알려 줘. 연구는 시작하지 마.
+> 내 계정에 새 비공개 연구실 저장소를 만들고 지정한 새 로컬 폴더에 초기화해 줘. 내가 쓴 연구 목적을 루트의 intent.md에 그대로 넣어 줘. 완료하면 원격 주소, 첫 커밋과 구조 검사 결과를 알려 줘. 연구는 시작하지 마.
 
 ## 1. 설치 대상 확인
 
@@ -13,15 +13,18 @@
 - 사용자가 지정한 GitHub 소유자, 새 저장소 이름과 새 로컬 경로를 사용한다. 모르는 값은 한 번에 확인한다. 공개를 명시하지 않으면 비공개로 만든다.
 - 기존 인증으로 GitHub 저장소 생성과 첫 푸시가 가능한지 확인한다. 인증 정보는 표시하거나 파일에 복사하지 않는다. 접근이 막히면 필요한 조치만 알려 준다.
 - 원격의 같은 이름이나 이미 존재하는 로컬 경로에 덮어쓰지 않는다. 경로가 다른 Git 작업 트리 안에 있어도 중단한다. 이미 설치된 대상이라면 변경 없이 4절만 검사한다.
-- 기존 저장소의 이력과 데이터를 복사하지 않는다. 아래의 빈 구조만 만든다. 문서에 없는 다른 파일이나 연구 자료는 포함하지 않는다.
+- 새 연구실에는 PI가 직접 쓴 원문과 아래 초기 구조만 넣는다. 목적이 비어 있거나 예시뿐이면 PI에게 원문을 요청한다. 연구 목적을 대신 작성하거나 요약하지 않는다.
 
 ## 2. 새 작업 공간 만들기
 
-`git`과 GitHub CLI가 준비된 환경의 예시다. `OWNER`, `NAME`, `LAB_DIR`에 위에서 확인한 값을 사용한다. `LAB_DIR`은 부모 폴더가 존재하는 새 절대 경로다. 오류가 나면 그 단계에서 멈춘다.
+`git`과 GitHub CLI가 준비된 환경의 예시다. `OWNER`, `NAME`, `LAB_DIR`에 위에서 확인한 값을 사용한다. `LAB_DIR`은 부모 폴더가 존재하는 새 절대 경로다. `INTENT_FILE`은 PI가 제공한 Markdown 본문 파일의 절대 경로다. 이 예시는 본문 앞에 OKF 머리말만 붙인다. 오류가 나면 그 단계에서 멈춘다.
 
 ```sh
 set -eu
-: "${LAB_DIR:?}" "${OWNER:?}" "${NAME:?}"
+: "${LAB_DIR:?}" "${OWNER:?}" "${NAME:?}" "${INTENT_FILE:?}"
+case "$INTENT_FILE" in /*) ;; *) exit 1 ;; esac
+test -f "$INTENT_FILE"
+grep -q '[^[:space:]]' "$INTENT_FILE"
 case "$LAB_DIR" in /*) ;; *) exit 1 ;; esac
 parent=$(dirname "$LAB_DIR")
 test -d "$parent"
@@ -30,6 +33,14 @@ mkdir "$LAB_DIR"
 cd "$LAB_DIR"
 git init -b main
 mkdir -p research/questions research/hypotheses research/literature research/experiments research/cyclememory
+cat > intent.md <<'INTENT'
+---
+type: "Intent"
+title: "연구실의 최종 목적"
+description: "연구실 운영자가 직접 작성한 연구 방향과 목적이다."
+---
+INTENT
+cat "$INTENT_FILE" >> intent.md
 cat > index.md <<'ROOT'
 ---
 okf_version: "0.3"
@@ -39,6 +50,7 @@ description: "연구 질문에서 검토된 결과와 실행 이력까지 찾아
 
 # 연구실
 
+- [연구실의 최종 목적](intent.md) — 운영자가 직접 쓴 원문
 - [연구 색인](research/index.md) — 질문, 가설, 근거와 사이클을 찾는다.
 ROOT
 cat > research/index.md <<'RESEARCH'
@@ -69,20 +81,20 @@ x-rf-novelty: []
 
 머리말의 두 목록은 각각 1위부터 시작한다. [가설 색인](hypotheses/index.md)에서 원문을 찾는다.
 RANK
-git add -- index.md research/index.md research/ranking.md research/*/index.md
+git add -- intent.md index.md research/index.md research/ranking.md research/*/index.md
 git diff --cached --check
 git diff --cached --stat
 ```
 
 ## 3. 첫 게시
 
-먼저 스테이징한 파일 여덟 개와 커밋 작성자 공개 범위를 확인한다. 개인 경로, 비밀값이나 가상 연구 결과가 보이면 게시하지 않는다. 새 저장소를 소유할 권한이 있는 대상에만 실행한다.
+먼저 스테이징한 파일 아홉 개와 커밋 작성자 공개 범위를 확인한다. `intent.md` 본문이 PI의 원문과 일치하는지 확인한다. 개인 경로, 비밀값이나 가상 연구 결과가 보이면 게시하지 않는다. 새 저장소를 소유할 권한이 있는 대상에만 실행한다.
 
 ```sh
 set -eu
 cd "$LAB_DIR"
-test "$(git diff --cached --name-only | wc -l)" -eq 8
-git commit -m '빈 연구실과 지식 색인 준비'
+test "$(git diff --cached --name-only | wc -l)" -eq 9
+git commit -m '연구실의 최종 목적과 지식 색인 준비'
 gh repo create "$OWNER/$NAME" --private --source=. --remote=origin
 git push -u origin main
 ```
@@ -99,12 +111,13 @@ gh repo view "$OWNER/$NAME" --json nameWithOwner,url,visibility,defaultBranchRef
 git ls-tree -r --name-only HEAD
 ```
 
-요청한 저장소, 원격 주소와 공개 범위, 기본 브랜치 `main`, 파일과 색인 링크가 모두 일치하는지 확인한다. 첫 설치에서는 아래 여덟 파일만 있어야 한다. 이후 검사에서는 사용자가 추가한 기록을 보존한다. GitHub에 접근하지 못했다면 로컬 준비와 원격 미확인을 구별해서 보고한다.
+요청한 저장소, 원격 주소와 공개 범위, 기본 브랜치 `main`, 파일과 색인 링크가 모두 일치하는지 확인한다. 첫 설치에서는 아래 아홉 파일만 있어야 한다. 이후 검사에서는 사용자가 추가한 기록을 보존한다. GitHub에 접근하지 못했다면 로컬 준비와 원격 미확인을 구별해서 보고한다.
 
 ## 5. 실행기와 연구자가 공유하는 구조
 
 ```text
 <연구실>/
+├── intent.md
 ├── index.md
 └── research/
     ├── index.md
@@ -116,7 +129,9 @@ git ls-tree -r --name-only HEAD
     └── cyclememory/index.md
 ```
 
-연구실마다 같은 구조를 사용한다. `intent.md`는 원하는 사용자가 루트에 추가할 수 있다. 없을 때도 PI가 [연구실 설정](../spec/mandate.md#sys-goal-017)에서 방향을 정할 수 있도록 설계한다. 공통 지침과 실행기 코드는 프레임워크에서 관리한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다. 이 설정은 저장소 초기화에 필요하지 않다.
+[운영자가 쓴 목적](../spec/mandate.md#sys-goal-019)의 원본은 각 연구실 GitHub 저장소의 `main` 루트에 있는 `intent.md` 하나다. 운영자는 [HAI에서 원문을 열고](../spec/hai.md#sys-hai-021) GitHub에서 수정한다. 변경이 `main`에 반영되면 다음 실행부터 새 원문을 읽는다.
+
+기존 연구실에 이 문서가 없으면 PI가 직접 작성해 반영한 뒤 연구를 시작한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다.
 
 ### 연구가 시작된 뒤에만 추가할 파일
 

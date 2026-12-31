@@ -16,3 +16,4 @@ D-0157	ARC-CYCLE-028,ARC-CYCLE-029,ARC-CYCLE-030	PI	→ execution_meta.tsv
 D-0170	ARC-CYCLE-006	PI	→ execution_meta.tsv
 D-0173	SYS-CYCLE-031	PI	변경 · D-0076의 대기와 D-0028의 결과 보고를 구분한다. "추가 연구 가치가 없다라는 판단 자체도 미래 연구 비용을 절약해준 지식인 거 맞아."
 D-0182	SYS-CYCLE-012	PI	→ evidence_meta.tsv
+D-0192	ARC-CYCLE-023	PI	→ methods_meta.tsv

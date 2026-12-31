@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -16,7 +16,7 @@ sources:
 
 | 무엇을 찾나 | 출발점 |
 |---|---|
-| 연구 목적 | [목적과 범위](mandate.md#sys-goal-011) |
+| 연구 목적 | [PI가 작성한 `intent.md`](mandate.md#sys-goal-019) |
 | 진행 중인 작업과 담당자 | [과제 이력](cycle.md) |
 | 한 사이클에서 남긴 판단 | [사이클 기록](cycle.md#arc-cycle-016) |
 | 답을 바꾼 근거 | [질문과 가설](questions.md), [문헌과 실험](methods.md) |
@@ -39,9 +39,11 @@ sources:
 
 에이전트가 연구실 기록을 읽기 시작하면 시스템은 등록된 인증 정보로 GitHub에서 해당 저장소의 최신 `main`을 직접 확인해야 한다.
 
-### ARC-STORE-009
+### ARC-STORE-014
 
-연구실에 목적 문서가 있으면 시스템은 해당 판본의 목적과 하위 목표를 실행 문맥에 제공해야 한다.
+연구 에이전트가 실행을 시작할 때마다 시스템은 [최신 `main`](#arc-store-002)의 [`intent.md`](mandate.md#sys-goal-019) 전문을 먼저 읽도록 실행 문맥에 제공해야 한다.
+
+이 규칙은 Researcher와 Research Reviewer의 첫 실행, 인계, 보완과 재시작에 모두 적용한다. [루트 색인](framework.md#arc-frame-006)에서 이어서 연구 기록을 찾는다.
 
 ### SYS-STORE-008
 

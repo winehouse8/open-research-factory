@@ -14,3 +14,6 @@ D-0146	SYS-GOAL-013	PI	제정 · D-0036의 위임 범위에서 연구 선택 조
 D-0152	ARC-GOAL-010,ARC-GOAL-014,SYS-GOAL-007,SYS-GOAL-015,SYS-GOAL-008,SYS-GOAL-016	PI	변경 · D-0111의 세 역할과 D-0035·D-0034의 대화 경유 규칙 폐기. "독립 Director와 내장 채팅 제거, 개인 AI 역할·공용 API·CLI·Inbox로 전환"
 D-0153	ARC-GOAL-009,SYS-GOAL-017,ARC-GOAL-012,ARC-GOAL-018,SYS-GOAL-013	Codex	변경 · D-0152로 D-0036·D-0145·D-0146의 Director 전용 조작을 폐기. PI가 직접 설정하거나 위임한다. 비율은 SYS-PICK-027에서 관리.
 D-0167	ARC-GOAL-018	Codex	→ cli_meta.tsv
+D-0187	SYS-GOAL-011,SYS-GOAL-019	PI	변경 · D-0112의 SYS-GOAL-011을 폐기하고 SYS-GOAL-019로 대체한다. "이 연구실의 최종 의도가 필요해, 이런 활동을 할 때 intent.md 를 이 연구실을 운영하는 사람이 직접 작성하게 해야 해."
+D-0189	ARC-GOAL-020	Codex	제정 · D-0187·D-0188을 지키기 위해 목적을 읽을 수 없는 동안 새 선택과 실행을 보류한다.
+D-0191	SYS-GOAL-019	PI	→ hai_meta.tsv

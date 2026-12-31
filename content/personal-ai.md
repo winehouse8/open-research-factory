@@ -1,6 +1,6 @@
 # 개인 AI로 연구실 운영하기
 
-**처음에는 `orf status --json`으로 연구실과 계정을 확인하세요.** 궁금한 기록은 결과에 나온 ID로 여세요. 설명 요청은 조회로 마치고, 변경은 [PI가 위임한 범위](../spec/mandate.md#arc-goal-018)에서만 수행하세요.
+**처음에는 `orf status --json`으로 연구실과 계정을 확인하세요.** 연구를 돕기 전에 해당 연구실의 최신 `main`에서 [PI가 직접 쓴 `intent.md`](../spec/mandate.md#sys-goal-019)를 읽으세요. 설명 요청은 조회로 마치고, 변경은 [PI가 위임한 범위](../spec/mandate.md#arc-goal-018)에서만 수행하세요.
 
 이 문서는 연구실에 접속할 수 있는 개인 AI에 건네는 운영 매뉴얼입니다. **서버와 CLI는 설계 중입니다.** 아래는 이미 연결된 가상 연구실을 가정한 예시입니다.
 
@@ -52,7 +52,7 @@ orf list proposals
 | 예시 | 확인할 내용 |
 |---|---|
 | `orf show Q-001` | 질문, 현재 답과 남은 문제, 관련 가설 |
-| `orf show H-003` | 명제, 중요도·신규성 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 재검토 우선순위 |
+| `orf show H-003` | 명제, 중요도·신규성 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 활용 우선순위 |
 | `orf show LIT-001` / `orf show EXP-001` | 조사나 실험의 원문, 출처와 한계, 근거를 사용한 기록 |
 | `orf show T-17` | 선택 당시 이유, 배정과 실제 착수, 현재 단계와 재개 조건, 검토·병합 여부 |
 | `orf show T-17 --history` | 관측·보고·중단·보완·재검토가 일어난 순서 |
@@ -94,11 +94,13 @@ orf show R-17 --json
 
 `set`에 `--preview`를 붙이면 저장 없이 변경 전후와 적용 시점을 확인한다. 다른 편집을 덮어쓰지 않으려면 조회한 설정 판본을 `--if-version 값`으로 넘긴다. 판본이 달라지면 최신 값을 다시 읽는다. 응답이 끊겨 저장 여부가 불분명할 때도 먼저 조회한다.
 
-### 1. 재검토 우선순위
+### 1. 활용 우선순위
+
+[`priority`](../spec/selection.md#arc-pick-047)는 Exploitation에만 적용된다. [선택 예시](../spec/selection.md#arc-pick-033)에서 A부터 D를 차례로 H-001부터 H-004라고 하자. 네 가설 모두 연구 가능하고 지금은 H-002만 우선순위가 2다.
 
 ```sh
 orf show H-003 --json
-orf set priority H-003 1 --preview --json
+orf set priority H-003 2 --preview --json
 ```
 
 ```json
@@ -106,20 +108,20 @@ orf set priority H-003 1 --preview --json
   "lab": "demo",
   "hypothesis": "H-003",
   "saved": false,
-  "priority": {"before": 0, "after": 1},
-  "revisit_probability_percent": {"before": 2.5, "after": 10},
+  "priority": {"before": 0, "after": 2},
+  "exploit_probability_percent": {"before": 0, "after": 70},
   "effective_from": "next_draw"
 }
 ```
 
-재검토 확률이 10%이고 가능한 가설 네 개의 우선순위가 모두 0인 예다. H-003만 1로 올리면 다음 추첨에서 재검토 기회가 H-003에 집중된다. 활용으로 뽑힐 확률은 별도다.
+활용 70%, 재검토 10%, 두 발굴 각각 10%인 예다. H-003도 2로 올리면 H-002와 H-003 중 Minimax로 H-003이 선택된다. 재검토는 변경 전후 모두 가설마다 2.5%다. 두 발굴에도 변화가 없다.
 
 ```sh
-orf set priority H-003 1
+orf set priority H-003 2
 orf show selection --json
 ```
 
-[우선순위](../spec/selection.md#arc-pick-042)는 음수를 포함한 정수다. 기본값은 0이고 직접 바꿀 때까지 유지된다. 반증되거나 추가 연구가 보류된 가설은 우선순위를 높여도 재검토에서 빠진다. [근거가 바뀌어 판정을 다시 확인하는 과제](../spec/evidence.md#arc-evid-013)는 추첨과 무관하다.
+[우선순위](../spec/selection.md#sys-pick-038)는 음수를 포함한 정수다. 기본값은 0이고 직접 바꿀 때까지 유지된다. [반증·보류된 가설](../spec/selection.md#arc-pick-049)을 먼저 뺀 뒤 남은 가설에서만 최고 우선순위를 찾는다. [근거가 바뀌어 판정을 다시 확인하는 과제](../spec/evidence.md#arc-evid-013)는 추첨과 무관하다.
 
 ### 2. 연구 선택 비율
 
@@ -147,7 +149,7 @@ orf show settings --json
 orf set scope --file ./scope.md
 ```
 
-[PI가 동의한 연구 범위](../spec/mandate.md#arc-goal-005)를 설정한다. 아이디어 하나를 전달할 때는 `propose`를 쓴다. 연구실 저장소에 있는 목적 문서는 자동 편집하지 않는다.
+[연구실의 최종 목적](../spec/mandate.md#sys-goal-019) 안에서 PI가 동의한 현재 연구 범위를 설정한다. 이 명령은 `intent.md`를 수정하지 않는다. 아이디어 하나를 전달할 때는 `propose`를 쓴다.
 
 ### 5. 역할별 추가 지침
 

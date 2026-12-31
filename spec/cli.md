@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T04:45:43Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -22,7 +22,7 @@ sources:
 
 | 설정 | 결정하는 내용 |
 |---|---|
-| 재검토 우선순위 | [재검토할 가설](selection.md#arc-pick-042)을 고를 때만 쓰는 정수 |
+| 활용 우선순위 | [활용할 가설](selection.md#arc-pick-048)을 Minimax로 비교하기 전에 적용하는 정수 |
 | 연구 선택 비율 | [네 가지 일의 기본 확률](selection.md#sys-pick-027) |
 | 자원 한도 | [동시에 실행할 연구자와 실험 수](execution.md#arc-run-010) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
@@ -75,9 +75,9 @@ sources:
 
 설정 변경을 미리 보면 시스템은 값을 저장하지 않고 변경 전후의 차이와 예상 적용 시점을 표시해야 한다.
 
-### SYS-CLI-018
+### SYS-CLI-019
 
-재검토 우선순위 변경을 미리 보면 시스템은 해당 가설이 [재검토로 선택될 확률](selection.md#arc-pick-041)의 변화를 표시해야 한다.
+활용 우선순위 변경을 미리 보면 시스템은 해당 가설이 [활용으로 선택될 확률](selection.md#arc-pick-047)을 변경 전후로 나눠 표시해야 한다.
 
 ### SYS-CLI-011
 

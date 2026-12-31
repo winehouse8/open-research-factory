@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "질문별 연구 현황과 과제 이력을 살피고 Inbox에서 연구에 필요한 결정을 내린다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T03:57:21Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -17,6 +17,16 @@ sources:
 ### SYS-HAI-014
 
 시스템은 컴퓨터와 스마트폰(iPhone 포함)의 웹 브라우저에서 화면 크기에 맞춰 연구 현황, 과제 이력, Inbox와 설정을 사용할 수 있게 해야 한다.
+
+### SYS-HAI-021
+
+시스템은 연구실의 모든 HAI 화면에서 해당 연구실 [GitHub 저장소의 `main`에 있는 `intent.md`](mandate.md#sys-goal-019) 전문을 바로 열어 읽을 수 있게 해야 한다.
+
+### SYS-HAI-022
+
+HAI에서 연구 목적을 열면 시스템은 PI가 수정할 수 있도록 해당 연구실의 GitHub 원본으로 가는 링크를 제공해야 한다.
+
+HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 아직 없거나 연구실이 일시정지돼도 볼 수 있다. [원문을 확인할 수 없는 경우](mandate.md#arc-goal-020)에는 그 상태를 표시한다.
 
 ## 기본 화면
 

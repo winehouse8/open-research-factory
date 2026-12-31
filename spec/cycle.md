@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:24:05Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -16,12 +16,16 @@ sources:
 
 ## 실행기가 관리하는 흐름
 
+모든 실행은 [PI가 작성한 연구 목적](records.md#arc-store-014)을 읽고 시작한다. 새 질문과 새 가설을 발굴할 때는 [인터넷 선행연구와 연구실 기록](methods.md#sys-method-007)을 함께 살핀다.
+
 ```mermaid
 flowchart TD
     A["새 선택 기회 · ARC-RUN-005"] --> B{"추첨 후보 · ARC-PICK-008"}
     B -->|없음| W["추첨 없이 대기 · Inbox 알림 · ARC-PICK-023 · SYS-PICK-043"]
     B -->|있음| C["한 번 추첨 · ARC-PICK-009"]
-    C --> D{"연구 방법 선택 · ARC-PICK-005"}
+    C -->|기존 가설| D{"연구 방법 선택 · ARC-PICK-005"}
+    C -->|질문 또는 가설 발굴| S["인터넷 선행연구와 누적 기록 대조 · SYS-METHOD-007"]
+    S --> E
     X["근거 변경 · 가설별 과제 · ARC-EVID-013"] --> Y["기존 판단을 다시 확인 · ARC-EVID-008"]
     Y --> F
     D -->|더 연구할 가치 없음| N["근거와 재개 조건 보고 · SYS-CYCLE-031"]
@@ -196,5 +200,5 @@ flowchart TD
 가설 A를 연구하다 B를 제안하고 두 번 보완한 뒤 완료 → A +1, B +0
 가설 A의 기존 기록을 대조하고 추가 연구 가치가 없다는 판단을 검토·병합 → A +1
 근거 철회가 A·B·C에 영향. A와 B의 과제는 완료, C는 보완 중 → A +1, B +1, C +0
-새 가설 B를 발굴하기 위해 문헌 조사만 수행한 뒤 완료 → 모든 가설 +0
+새 가설 B를 발굴하기 위해 인터넷 선행연구와 기존 연구 기록을 대조한 뒤 완료 → 모든 가설 +0
 ```
