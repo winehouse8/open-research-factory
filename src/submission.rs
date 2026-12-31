@@ -39,6 +39,20 @@ pub fn check_records(
     if let Some(reason) = &docs.ranking_error {
         bail!("{reason}")
     }
+    // 판본은 작업 사본의 커밋 횟수와 무관하다. 검토 전과 병합 직전에 같은 main 기준을 쓴다.
+    for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
+        let n = r.meta["x-rf-rev"].as_u64().unwrap();
+        if let Some(previous) = before.get(id) {
+            let prior = previous.meta["x-rf-rev"].as_u64().unwrap();
+            ensure!(n > prior, "{id} · x-rf-rev를 main의 {prior}보다 높이세요");
+        } else {
+            ensure!(task.owns(id), "{id} 과제 ID와 일련번호 필요");
+            ensure!(
+                n == 1,
+                "{id} · main에 없는 새 기록은 보완해도 x-rf-rev가 1입니다. 인용은 1판에 맞추고 초안 간 정정은 제외하세요"
+            );
+        }
+    }
     for (id, reason) in &docs.problems {
         ensure!(
             before.problems.get(id) == Some(reason)

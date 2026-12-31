@@ -147,16 +147,6 @@ impl Task {
                     crate::submission::compare(settings, &docs, id, &study["pairs"][id])?;
                 }
             }
-            let n = r.meta["x-rf-rev"].as_u64().unwrap();
-            if let Some(previous) = old.get(id) {
-                ensure!(
-                    n > previous.meta["x-rf-rev"].as_u64().unwrap(),
-                    "{id} · x-rf-rev 증가 필요"
-                );
-            } else {
-                ensure!(self.owns(id), "{id} 과제 ID와 일련번호 필요");
-                ensure!(n == 1, "{id} 새 기록 판본은 1");
-            }
             for u in r.meta["x-rf-uses"].as_array().into_iter().flatten() {
                 let source = u["ref"].as_str().context("인용 오류")?;
                 let (name, ver, result) = store::reference(source)?;

@@ -666,3 +666,33 @@ else:
         self.assertIn('같은 실행에서 링크 수정',str(t['history']))
         self.assertEqual([e['event'] for e in t['history']].count('started'),2)
         self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
+
+    @case("3.22d", "ARC-REVIEW-020 SYS-STORE-013 ARC-STORE-001 SYS-EVID-005")
+    def test_revision_is_relative_to_main(self):
+        self.seed()
+        t=self.one(r"""
+if author:
+    add_doc('LIT-1-1','관측','x-rf-results: [R1]\n','첫 초안')
+    p=Path('research/literature/LIT-1-1.md')
+    h=Path('research/hypotheses/H-001.md')
+    initial=p.read_text()
+    claim=h.read_text().replace('x-rf-hold:', 'x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}]\nx-rf-hold:')
+    claim+='[관측](../literature/LIT-1-1.md)\n'
+    git('add','research')
+    git('commit','-qm','미검토 초안')
+    p.write_text(initial.replace('rev: 1','rev: 2')+'수정한 관측\n')
+    # 사본의 Git 이력만 보면 첫 초안도 인용할 수 있는 것처럼 보인다.
+    h.write_text(claim.replace('rev: 1','rev: 2'))
+    error=offer(draft(),fail=True)
+    assert 'LIT-1-1' in error and 'x-rf-rev' in error and '1' in error, error
+    p.write_text(initial+'수정한 관측\n')
+    h.write_text(claim)
+    error=offer(draft(),fail=True)
+    assert 'H-001' in error and 'x-rf-rev' in error, error
+    h.write_text(claim.replace('rev: 1','rev: 2'))
+    offer(draft())
+else:approve()
+""")
+        events=[e['event'] for e in t['history']]
+        self.assertEqual((events.count('started'),events.count('registered')),(2,1))
+        self.assertIn('수정한 관측',self.cli('show','LIT-1-1@1#R1')['text'])
