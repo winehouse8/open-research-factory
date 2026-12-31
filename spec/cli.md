@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -45,7 +45,7 @@ sources:
 
 사용자가 기록 ID를 지정하면 시스템은 같은 연구실에서 기록 종류를 따로 입력하지 않고도 해당 기록을 열 수 있게 해야 한다.
 
-[과제 이력](hai.md#sys-hai-007)은 진행 중에도 읽을 수 있다. 완료한 과제에서는 [사이클 기록](cycle.md#sys-cycle-021)으로 이동한다.
+진행 중이거나 완료한 사이클은 같은 과제 ID로 찾는다. [과제 이력](cycle.md#sys-cycle-021)에서 검토 의견과 관련 연구 기록을 함께 연다.
 
 ### SYS-CLI-005
 

@@ -19,3 +19,6 @@ D-0177	ARC-MERGE-008	PI	제정 · D-0170의 보완 절차로 충돌을 해소한
 D-0199	ARC-REVIEW-013,SYS-REVIEW-007	PI	제정 · 원격 PR이 검토 기준이다. D-0096의 판정 대상과 HAI에서 보는 판본을 일치시킨다. "로컬에 있는 건 골든으로 쓰면 안 돼. PR 올라간 변화가 뭔지를 커밋을 체크해야지 리뷰어는."
 D-0200	ARC-REVIEW-005,ARC-REVIEW-011,ARC-REVIEW-012,ARC-REVIEW-015	Codex	변경 · D-0098의 ARC-REVIEW-005를 폐기하고 ARC-REVIEW-012·015로 대체한다. D-0170의 인계 시점과 D-0199의 원격 기준을 보완본에도 적용한다.
 D-0202	ARC-REVIEW-014,ARC-MERGE-002,ARC-MERGE-006	Codex	변경 · D-0092·D-0094의 내부 판정과 GitHub 필수 조건을 구분한다. D-0119의 최종 판본은 같은 PR에서 확인한다.
+D-0205	ARC-REVIEW-016,ARC-REVIEW-011	PI	변경 · D-0200의 최초 제출과 보완은 연구자가 지정한 커밋을 실행기가 푸시하고 같은 PR에 게시한다. "PR 제출은 제안대로 B로가자"
+D-0207	ARC-REVIEW-017,ARC-MERGE-001	Codex	→ framework_meta.tsv
+D-0208	ARC-MERGE-006,SYS-REVIEW-007	Codex	폐기 · D-0119·D-0202의 ARC-MERGE-006을 폐기한다. D-0203에 따라 최종 검토 의견은 판정과 함께 과제에 남겨 승인 대상 커밋을 바꾸지 않는다.

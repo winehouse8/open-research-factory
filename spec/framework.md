@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -43,7 +43,7 @@ open-research-factory/
 
 ### ARC-FRAME-008
 
-시스템은 [연구 사이클](cycle.md)의 과제 상태 전이와 실행 인계를 연구 실행기가 관리하도록 해야 한다.
+시스템은 [연구 사이클](cycle.md)에서 실행기만 DB의 과제 단계와 담당자를 변경할 수 있게 해야 한다.
 
 ### ARC-FRAME-009
 
@@ -59,7 +59,7 @@ flowchart TD
     AI["PI의 개인 AI · ARC-GOAL-018"] <--> CLI["CLI"] <--> API
     API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
-    Lab <-->|제출 판본 확인과 병합 · ARC-MERGE-002| Git["연구실 GitHub 저장소"]
+    Lab <-->|제출 · 원격 대조 · 병합 · ARC-REVIEW-016| Git["연구실 GitHub 저장소"]
     Roles["Researcher · Research Reviewer"] <-->|현재 과제 · ARC-FRAME-015| CLI
     Git -->|main과 PR 직접 조회 · ARC-STORE-015| Roles
     Roles <-->|차례로 사용 · ARC-CYCLE-032| Work["과제별 Git Worktree"]
@@ -78,7 +78,7 @@ flowchart TD
 
 시스템은 공유 인증 정보의 저장과 갱신을 GitHub CLI에 맡겨야 한다.
 
-로그인한 계정이 같아도 [과제를 점유한 역할](#arc-frame-016)은 구분된다. 이 구분은 ORF가 받는 요청에 적용된다. 공유 계정으로 GitHub에 직접 할 수 있는 작업은 그 계정의 권한과 저장소 규칙에 달려 있다. [설치 지시서](../content/install.md)에서 연결 조건을 확인한다.
+[현재 과제의 역할](#arc-frame-016)에 따라 ORF가 허용하는 요청은 다르다. 실행기만 제출하고 병합하는 규칙은 ORF가 관리하는 절차에 적용된다. 같은 계정으로 GitHub에 직접 할 수 있는 작업은 그 계정의 권한과 저장소 규칙에 달려 있다. [설치 지시서](../content/install.md)에서 연결 조건을 확인한다.
 
 ## 실행기와 담당자의 통신
 
@@ -93,10 +93,10 @@ flowchart TD
 | 실행 주체 | 과제에 제출하는 내용 |
 |---|---|
 | 두 역할 공통 | [관측과 출처](cycle.md#sys-cycle-026), [Inbox 요청](hai.md#sys-hai-015), [실행 보고](cycle.md#arc-cycle-004) |
-| Researcher | 검토할 연구 변경과 보완본 |
+| Researcher | [최초 제출과 보완](review.md#arc-review-016)에 쓸 로컬 커밋 ID |
 | Research Reviewer | 보완 요청 또는 [해당 판본의 병합 판정](review.md#sys-review-007) |
 
-[사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.
+[사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [제출본 게시](review.md#arc-review-016), [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.
 
 ## 공통 지침과 연구실별 지침
 
@@ -106,7 +106,7 @@ flowchart TD
 
 ### ARC-FRAME-006
 
-시스템은 두 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거·사이클 기록을 찾는 방법을 역할 지침으로 제공해야 한다.
+시스템은 두 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거를 찾고 CLI에서 관련 [과제 이력](cycle.md#sys-cycle-021)을 찾는 방법을 역할 지침으로 제공해야 한다.
 
 [연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
 

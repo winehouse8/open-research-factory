@@ -14,3 +14,6 @@ D-0178	ARC-FRAME-015	PI	제정 · D-0150의 실행기와 연구 담당자가 같
 D-0179	ARC-FRAME-016	Codex	제정 · D-0178의 실행별 제출 권한을 현재 과제와 역할에 묶어 D-0167의 사용자 조작 범위를 유지한다.
 D-0188	ARC-FRAME-006	PI	→ records_meta.tsv
 D-0194	ARC-FRAME-017,ARC-FRAME-018	PI	제정 · 기본 로그인은 공유한다. 역할은 D-0179의 과제 점유로 식별한다. "동일 인증을 공유하는 건 어쩔 수 없는, 어쩔 수 없는 지금 현상인 거야."
+D-0203	ARC-FRAME-006	PI	→ cycle_meta.tsv
+D-0205	ARC-FRAME-015	PI	→ review_meta.tsv
+D-0207	ARC-FRAME-008	Codex	변경 · D-0150의 실행기가 D-0205의 제출부터 D-0097의 병합까지 관리한다. 응답을 놓쳐도 과제를 중복 처리하지 않도록 결과부터 확인한다.

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T05:46:06Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -20,7 +20,7 @@ sources:
 | [개인 AI](../content/personal-ai.md) | PI가 필요할 때 부르는 조력자. 연구 현황 설명과 위임받은 조작 |
 | Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
 | Research Reviewer | [연구 변경의 독립 판정](review.md) |
-| 실행기 | [다음 연구 선택](selection.md), [과제 인계](cycle.md), 자원 관리와 승인된 변경의 반영 |
+| 실행기 | [다음 연구 선택](selection.md), [과제 인계](cycle.md), 자원 관리, [제출과 병합](review.md#arc-review-016) |
 
 ## 목적과 범위
 

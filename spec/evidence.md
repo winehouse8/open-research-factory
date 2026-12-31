@@ -3,7 +3,7 @@ type: "Specification"
 title: "가설의 근거 판정"
 description: "누가 언제 가설을 다시 판단하며 그 결과가 무엇을 뜻하는지 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
 sources:
   - id: decisions
     resource: "evidence_meta.tsv"
@@ -99,7 +99,7 @@ flowchart TD
     A["정정·철회·무효가 main에 반영됨 · ARC-EVID-006"] --> B["실행기 · 바뀐 결과를 쓴 결론 찾기 · ARC-EVID-007"]
     B --> C["영향받는 가설마다 과제 하나 · ARC-EVID-013"]
     C --> D["Researcher · 남은 근거로 유지 또는 수정 제안 · ARC-EVID-008"]
-    D --> P["원격 PR 제출본 확인 · ARC-REVIEW-012"]
+    D --> P["실행기 제출 처리와 판본 대조 · ARC-REVIEW-016 · ARC-REVIEW-012"]
     P --> E{"Research Reviewer · 독립 판정 · ARC-EVID-004"}
     E -->|보완 요청| D
     E -->|승인| F["한 건씩 병합하고 원격 확인 · ARC-MERGE-007"]
@@ -114,7 +114,9 @@ flowchart TD
 
 같은 근거 변경이 여러 경로로 같은 가설에 닿거나 다시 통지되면 시스템은 해당 변경과 가설에 이미 연결한 과제를 재사용해야 한다.
 
-반증되거나 보류된 가설도 이 과정을 거친다. [추첨을 거치지 않으며](selection.md#arc-pick-037) [가동·인계 규칙](execution.md#arc-run-004)은 그대로 적용한다. 판단을 유지해도 [검토 기록을 반영한 과제](cycle.md#arc-cycle-010)는 한 번 센다.
+[DB의 과제](records.md#arc-store-011)에 변경을 알린 원본 ID와 새 판본, 확인할 가설 ID를 함께 남긴다.
+
+반증되거나 보류된 가설도 이 과정을 거친다. [추첨을 거치지 않으며](selection.md#arc-pick-037) [가동·인계 규칙](execution.md#arc-run-004)은 그대로 적용한다. 판단을 유지해도 [그 근거를 반영한 과제](cycle.md#arc-cycle-010)는 한 번 센다.
 
 ```text
 문헌의 결과 하나가 철회됨 → A, B, C가 그 결과에 의존했다면 세 과제

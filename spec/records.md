@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T06:21:56Z"}
+generated: {"by": "process:codex", "at": "2026-12-31T06:47:33Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -18,7 +18,7 @@ sources:
 |---|---|
 | 연구 목적 | [PI가 작성한 `intent.md`](mandate.md#sys-goal-019) |
 | 진행 중인 작업과 담당자 | [과제 이력](cycle.md) |
-| 한 사이클에서 남긴 판단 | [사이클 기록](cycle.md#arc-cycle-016) |
+| 한 사이클의 실행 순서와 최종 판정 | [같은 과제의 이력](cycle.md#sys-cycle-021) |
 | 답을 바꾼 근거 | [질문과 가설](questions.md), [문헌과 실험](methods.md) |
 
 ## 지식의 기준
@@ -33,7 +33,7 @@ sources:
 
 개인 AI의 대화는 연구실에 저장하지 않는다. 운영에 필요한 것은 [공용 API](framework.md#arc-frame-009)로 제출된 내용이다.
 
-과제에서 검토를 마친 기록은 [사이클 기록](cycle.md#arc-cycle-016)으로 남긴다. 화면에 표시할 가설 순위나 판정을 DB에 따로 저장해도, [검토된 원본](#arc-store-001)은 하나다.
+[과제 이력](cycle.md#arc-cycle-037)은 실행 과정을 남긴다. 예를 들어 검토자가 중복 표본을 지적한 과정은 과제에, 바로잡은 표본 수와 그에 따른 판단 근거는 연구 문서에 남긴다. 화면에 순위나 판정을 표시할 때도 [검토된 원본](#arc-store-001)이 기준이다.
 
 ## 연구 중 최신 기록을 읽는 법
 
@@ -93,10 +93,10 @@ sources:
 
 ### ARC-STORE-012
 
-연구 기록에서 추첨, 근거 연결과 완료 집계에 쓸 값을 읽을 때 시스템은 [설치 지시서](../content/install.md)에 정의된 YAML 머리말만 사용해야 한다.
+연구 기록에서 추첨과 근거 연결에 쓸 값을 읽을 때 시스템은 [설치 지시서](../content/install.md)에 정의된 YAML 머리말만 사용해야 한다.
 
 ### SYS-STORE-013
 
 필수 값이 없거나 서로 모순되면 시스템은 해당 값에 의존하는 처리를 보류하고 문제가 있는 문서와 항목을 알려야 한다.
 
-본문은 자유로운 Markdown이다. 사람과 에이전트가 원문과 판단 이유를 읽고, 실행기는 같은 커밋의 머리말에서 순위와 연결을 재구성한다. 진행 중 과제와 [운영 설정](#arc-store-011)은 별도로 적용한다.
+본문은 자유로운 Markdown이다. 실행기는 같은 커밋의 머리말에서 순위와 연결을 재구성한다. [운영 설정과 과제](#arc-store-011)는 DB에서 읽고 [사이클 수](cycle.md#sys-cycle-012)는 완료된 과제로 센다.
