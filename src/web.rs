@@ -1,4 +1,4 @@
-//! HAI 읽기 화면. 웹과 CLI가 같은 권한 검사와 조회를 거친다.
+//! HAI. 웹과 CLI가 같은 권한 검사와 조회를 거친다.
 use crate::api::{Command, ServerState};
 use anyhow::{Context, Result};
 use serde_json::Value;
@@ -91,7 +91,8 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
             )
         };
         if let Ok(s) = read(&["status"]) {
-            content = view(&s, get("id"), get("at"), &mut read).unwrap_or_else(|e| {
+            let route = get("id").map(|x| x.replace("%23", "#"));
+            content = view(&s, route.as_deref(), get("at"), &mut read).unwrap_or_else(|e| {
                 format!(
                     "<h1>조회 보류</h1><p class=\"warn\">{}</p>",
                     esc(&e.to_string())
@@ -108,8 +109,106 @@ fn view(
     read: &mut impl FnMut(&[&str]) -> Result<Value>,
 ) -> Result<String> {
     let name = text(s, "lab");
-    let mut html = format!(r#"<a href="/?lab={name}">{name} 연구실</a>"#);
+    let owner = s["account"] == "operator";
+    let mut html = format!(
+        r#"<nav data-lab="{name}"><a href="/?lab={name}">{name} 연구실</a>
+    <a href="/?lab={name}&amp;id=intent">연구 목적</a>
+    <a href="/?lab={name}&amp;id=inbox">받은 편지함</a>
+    <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
+    <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
+    );
     match id {
+        Some("settings") => settings(&mut html, &read(&["show", "settings"])?, owner)?,
+        Some("inbox") => {
+            html.push_str("<h1>받은 편지함</h1>");
+            let inbox = read(&["list", "inbox", "--limit", "1000000"])?;
+            let items = inbox["items"].as_array().context("편지함 없음")?;
+            if items.is_empty() {
+                html.push_str("<section>도착한 소식이 없습니다.</section>");
+            }
+            for item in items.iter().rev() {
+                let rid = text(item, "id");
+                let request = rid.starts_with("R-");
+                let kind = if !request {
+                    "알림"
+                } else if item["answer"].is_null() {
+                    "답변 필요"
+                } else {
+                    "답변 완료"
+                };
+                write!(
+                    html,
+                    r#"<section><small>{rid}</small><h2>{}</h2><p>{}</p><p>{}</p>"#,
+                    text(item, "text"),
+                    text(item, "reason"),
+                    text(item, "resume")
+                )?;
+                if let Some(tid) = item["task"].as_str() {
+                    let t = read(&["show", tid])?;
+                    write!(
+                        html,
+                        r#"<div class="meta"><a href="/?lab={name}&amp;id={tid}">{tid}</a> · 과제 {}</div>{}"#,
+                        label(&t["stage"]),
+                        alert(&t["problem"])
+                    )?;
+                }
+                write!(html, "<p>{kind} · {}</p>", text(item, "answer"))?;
+                if request && owner && item["answer"].is_null() {
+                    write!(
+                        html,
+                        r#"<form data-cmd="reply {rid}"><label>{rid} 답변<input required name="text"></label><button>답변 보내기</button><button value="decline" formnovalidate>거절</button></form>"#
+                    )?;
+                }
+                html.push_str("</section>");
+            }
+        }
+        Some("proposals") => {
+            html.push_str("<h1>연구 단서</h1>");
+            if owner {
+                for (kind, title, field) in [
+                    ("literature", "문헌", "source"),
+                    ("question", "질문", "text"),
+                    ("hypothesis", "가설", "text"),
+                ] {
+                    write!(
+                        html,
+                        r#"<form data-cmd="propose {kind}"><label>{title} 제안<textarea name="{field}" required></textarea></label><button>{title} 보내기</button></form>"#
+                    )?;
+                }
+            }
+            for p in read(&["list", "proposals", "--limit", "1000000"])?["items"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .rev()
+            {
+                write!(
+                    html,
+                    "<section><b>{} · {}</b><p>{}</p><p>{}</p></section>",
+                    text(p, "id"),
+                    if p["cancelled"] == true {
+                        "취소"
+                    } else if p["task"].is_null() {
+                        "접수"
+                    } else {
+                        "전달"
+                    },
+                    text(p, "source"),
+                    text(p, "text")
+                )?;
+            }
+        }
+        Some("intent") => {
+            write!(
+                html,
+                "<h1>연구 목적</h1><p class=\"meta\">{}/intent.md</p>",
+                text(s, "root")
+            )?;
+            match read(&["show", "intent"]) {
+                Ok(d) => write!(html, "<section><pre>{}</pre></section>", text(&d, "text"))?,
+                Err(e) => write!(html, "<p class=\"warn\">{}</p>", esc(&e.to_string()))?,
+            }
+        }
         Some(task) if task.starts_with("T-") => {
             let t = read(&["show", task, "--history", "--limit", "1000000"])?;
             let action = label(&t["action"]);
@@ -172,6 +271,13 @@ fn view(
                         )?;
                     }
                 }
+                if e["diff"].is_string() {
+                    write!(
+                        html,
+                        "<details><summary>검토한 변경</summary><pre>{}</pre></details>",
+                        text(e, "diff")
+                    )?;
+                }
                 html.push_str("<div class=\"links\">");
                 for l in e["links"].as_array().into_iter().flatten() {
                     write!(
@@ -203,9 +309,30 @@ fn view(
                 text(&d, "commit"),
                 text(&d, "text")
             )?;
+            let commit = text(&d, "commit");
+            for link in d["uses"].as_array().into_iter().flatten() {
+                let source = text(link, "ref");
+                let route = source.replace('#', "%23");
+                write!(
+                    html,
+                    r#"<p>{} · <a href="/?lab={name}&amp;id={route}&amp;at={commit}">{source}</a></p>"#,
+                    text(link, "role")
+                )?;
+            }
+            if let Ok(tasks) = read(&["list", "tasks", "--related", doc, "--limit", "1000000"]) {
+                for t in tasks["items"].as_array().into_iter().flatten().rev() {
+                    let tid = text(t, "id");
+                    write!(
+                        html,
+                        r#"<p><a href="/?lab={name}&amp;id={tid}">{tid} · 판단 이력</a></p>"#
+                    )?;
+                }
+            }
         }
         None => {
-            let intent = read(&["show", "intent"])?;
+            let intent = read(&["show", "intent"]).unwrap_or_else(
+                |e| serde_json::json!({"text":format!("---\n---\n연구 목적 확인 불가 · {e}")}),
+            );
             let purpose = intent["text"]
                 .as_str()
                 .and_then(|s| s.split_once("\n---\n"))
@@ -222,24 +349,33 @@ fn view(
                 alert(&s["problem"]),
                 esc(purpose.trim())
             )?;
-            let qs = read(&["list", "questions"])?;
+            let qs = read(&["list", "questions", "--limit", "1000000"])?;
             if qs["total"] == 0 {
                 html.push_str("<p>아직 등록된 질문이 없습니다.</p>")
             }
             for q in qs["items"].as_array().into_iter().flatten() {
                 write!(
                     html,
-                    r#"<div class="entry"><a href="{}">{}</a><p>{}</p></div>"#,
+                    r#"<article data-question="{}"><div class="entry"><a href="{}">{}</a><p>{}</p></div>"#,
+                    text(q, "id"),
                     text(q, "url"),
                     text(q, "title"),
                     text(q, "description")
                 )?;
-                let hs = read(&["list", "hypotheses", "--related", q["id"].as_str().unwrap()])?;
+                let hs = read(&[
+                    "list",
+                    "hypotheses",
+                    "--related",
+                    q["id"].as_str().unwrap(),
+                    "--limit",
+                    "1000000",
+                ])?;
                 for h in hs["items"].as_array().into_iter().flatten() {
                     write!(
                         html,
-                        r#"<div class="entry"><div class="row"><a href="{}">{}</a><span class="pill">{}{}</span></div>
+                        r#"<div class="entry" data-hypothesis="{}"><div class="row"><a href="{}">{}</a><span class="pill">{}{}</span></div>
          <p>{}</p><div class="stats"><span>중요도 <b>{}위</b></span><span>신규성 <b>{}위</b></span><span>완료 <b>{}회</b></span></div>{}</div>"#,
+                        text(h, "id"),
                         text(h, "url"),
                         text(h, "title"),
                         text(h, "evidence"),
@@ -248,9 +384,10 @@ fn view(
                         h["importance"],
                         h["novelty"],
                         h["cycles"],
-                        alert(&h["restricted_by"])
+                        alert(&h["restriction"])
                     )?;
                 }
+                html.push_str("</article>");
             }
             html.push_str("</section><div>");
             if let Some(requests) = s["inbox"].as_array().filter(|r| !r.is_empty()) {
@@ -295,4 +432,60 @@ fn view(
         text(s, "root")
     )?;
     Ok(html)
+}
+
+fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
+    let version = &c["version"];
+    write!(
+        html,
+        r#"<h1>설정</h1><p class="meta">설정 {version}판 · {} · 연구자 {}/{} · 실험 {}/{}</p>"#,
+        label(&c["mode"]),
+        c["usage"]["researchers"],
+        c["researchers"],
+        c["usage"]["experiments"],
+        c["experiments"]
+    )?;
+    if !owner {
+        write!(
+            html,
+            "<section>읽기 전용 · 연구 범위<p>{}</p></section>",
+            text(c, "scope")
+        )?;
+        return Ok(());
+    }
+    let (op, title) = if c["mode"] == "running" {
+        ("paused", "일시정지")
+    } else {
+        ("running", "연구 시작")
+    };
+    write!(
+        html,
+        r#"<form data-cmd="set mode {op}" data-version="{version}"><button>{title}</button></form>
+    <form data-cmd="set scope" data-version="{version}"><label>연구 범위<textarea name="text" required>{}</textarea></label><button>범위 저장</button></form>
+    <form data-cmd="set limits" data-version="{version}"><h2>동시 실행 한도</h2>
+    <label>연구자<input type="number" name="researchers" min="1" required value="{}"></label>
+    <label>실험<input type="number" name="experiments" min="1" required value="{}"></label><button>한도 저장</button></form>
+    <form data-cmd="set selection" data-version="{version}"><h2>연구 선택 비율</h2><small>합계 100% 또는 모두 0%</small>"#,
+        text(c, "scope"),
+        c["researchers"],
+        c["experiments"]
+    )?;
+    for key in crate::control::ACTIONS {
+        write!(
+            html,
+            r#"<label>{} (%)<input type="number" min="0" step="any" max="100" name="{key}" value="{}" required></label>"#,
+            label(&Value::from(key)),
+            c["selection"][key]
+        )?;
+    }
+    html.push_str("<button>비율 저장</button></form>");
+    for role in [crate::api::RESEARCHER, crate::api::REVIEWER] {
+        write!(
+            html,
+            r#"<form data-cmd="set instructions {role}" data-version="{version}"><label>{} 추가 지침<textarea name="text" required>{}</textarea></label><button>지침 저장</button><button value="clear" formnovalidate>지침 지우기</button></form>"#,
+            label(&Value::from(role)),
+            text(&c["instructions"], role)
+        )?;
+    }
+    Ok(())
 }

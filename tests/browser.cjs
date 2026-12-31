@@ -1,0 +1,105 @@
+const {chromium}=require(process.env.ORF_PLAYWRIGHT||'playwright-core');
+const assert=require('node:assert/strict');
+const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
+(async()=>{
+ const b=await chromium.launch({executablePath:process.env.ORF_CHROME,headless:true,
+     args:['--disable-background-networking','--disable-sync','--disable-default-apps']});
+ try{
+ const errors=[];
+ async function open(width,key=x.pi) {
+    const p=await b.newPage({viewport:{width,height:844}});
+    p.setDefaultTimeout(5000);
+    p.on('pageerror',e=>errors.push(e.message));
+    await p.route('**/*',r=>r.request().url().startsWith(x.url+'/')?r.continue():r.abort());
+    await p.goto(x.url+'/?lab=demo');
+    await p.locator('[name=key]').fill(key);
+    await p.locator('button[type=submit],form button').first().click();
+    await p.locator('h1').filter({hasText:'연구 현황'}).waitFor();
+    return p;
+ }
+ const text=async(p,s)=>p.getByText(s,{exact:false}).first().waitFor();
+ const link=async(p,s)=>p.getByRole('link',{name:s,exact:true}).first().click();
+ async function fit(p){
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    assert(!await p.locator('main').innerText().then(s=>s.includes(x.pi)||s.includes(x.read)));
+    assert.equal(await p.locator('[name=chat]').count(),0);
+ }
+ const p=await open(390);
+ if(x.scenario==='dashboard'){
+    for(const v of [p,await open(1280,x.read)]){
+       for(const q of ['Q-001','Q-002']){
+          const card=v.locator('[data-question="'+q+'"]');
+          const a=await card.locator('[data-hypothesis="H-001"]').innerText();
+          const h=await card.locator('[data-hypothesis="H-002"]').innerText();
+          for(const s of ['근거 상충','보류','완료 0회','신규성 2위','중요도 1위'])assert(a.includes(s),s);
+          for(const s of ['관측 H-002','조건부 지지','완료 1회','중요도 2위','신규성 1위','제한',x.cause])assert(h.includes(s),s);
+       }
+       await fit(v);
+    }
+ }else if(x.scenario==='sources'){
+    await text(p,x.root);
+    await link(p,'연구 목적');
+    await text(p,x.root+'/intent.md');
+    await text(p,'반복 관측의 독립성');
+    await fit(p);
+    for(const [what,result] of [['LIT-001@1#R1','문헌 원본 판본'],['EXP-001@1','실험 원본 판본']]){
+       await link(p,'demo 연구실');
+       await link(p,'H-001');
+       await link(p,what);
+       await text(p,result);
+       await fit(p);
+    }
+    await link(p,'demo 연구실');
+    await p.getByRole('link',{name:/^T-1 ·/}).first().click();
+    await text(p,'판정 사유');
+    await text(p,x.base);
+    await text(p,x.submitted);
+    await p.locator('summary').filter({hasText:'검토한 변경'}).click();
+    await text(p,'+연구자 변경 부분');
+    await fit(p);
+ }else if(x.scenario==='settings'){
+    const reader=await open(1280,x.read);
+    for(const v of [reader,p]){
+       await link(v,'설정');
+       await text(v,'설정 '+x.version+'판');
+       await fit(v);
+    }
+    assert.equal(await reader.locator('form').count(),0);
+    const scope=p.getByLabel('연구 범위');
+    assert.equal(await scope.inputValue(),'기존 범위');
+    await scope.fill('새 범위');
+    await p.getByText('범위 저장').click();
+    await text(p,'설정 '+(x.version+1)+'판');
+    await link(p,'연구 단서');
+    await p.getByLabel('질문 제안').fill('새 질문?');
+    await p.getByText('질문 보내기').click();
+    await text(p,'새 질문?');
+    await fit(p);
+ }else if(x.scenario==='inbox'){
+    await link(p,'받은 편지함');
+    await text(p,'접근 필요');
+    await text(p,'자료 부족');
+    await text(p,'원문 확인 후 재개');
+    assert.equal(await p.locator('a[href*="id=T-1"]').count(),2);
+    await p.getByLabel('R-1 답변').fill('동의');
+    await p.locator('form[data-cmd="reply R-1"]').getByText('답변 보내기').click();
+    await text(p,'답변 완료 · 동의');
+    await text(p,'답변 대기 · 응답 후 재개');
+    await p.getByRole('button',{name:'거절'}).click();
+    await text(p,'답변 완료 · 거절');
+    await fit(p);
+ }else if(x.scenario==='model'){
+    await link(p,'설정');
+    await p.getByRole('button',{name:x.button,exact:true}).click();
+    await text(p,x.connected);
+    await fit(p);
+ }else if(x.scenario==='live'){
+    await text(p,x.question);
+    await text(p,x.hypothesis);
+    await text(p,'완료 '+x.cycles+'회');
+    await text(p,'누적 과제 '+x.tasks);
+    await fit(p);
+ }else throw Error('알 수 없는 시험');
+ assert.deepEqual(errors,[]);
+ }finally{await b.close()}
+})().catch(e=>{console.error(e.message);process.exitCode=1});

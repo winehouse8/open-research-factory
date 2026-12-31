@@ -473,6 +473,9 @@ impl Lab {
         }
         if let Some((stage, detail)) = finish {
             task.event("report", detail);
+            if !author && ctx["diff"].is_string() {
+                task.history.last_mut().unwrap()["diff"] = ctx["diff"].clone();
+            }
             task.run = None;
             task.stage = stage;
         }

@@ -31,6 +31,13 @@ section,.purpose{background:white;padding:21px;border:1px solid var(--rule);bord
 pre{font:15px/1.75 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}footer{margin-top:26px}
 @media(max-width:700px){header div,main{padding-left:16px;padding-right:16px}header div{min-height:56px}header a{font-size:15px}header button{font-size:13px}
 main{padding-top:20px}.grid{display:block}section,.purpose{padding:16px}form{padding:20px}.stats{gap:6px 13px}h2{font-size:17px}}
+nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-bottom:20px}
+article+article{margin-top:24px;border-top:3px solid var(--rule)}article>.entry:first-child{font-weight:600}article>.entry:first-child p{font-weight:400}
+form[data-cmd]{margin:14px 0;max-width:640px;padding:20px}section form[data-cmd]{padding:0;border:none}
+form[data-cmd] button{width:auto;margin:4px 6px 0 0}button[value]{color:var(--green);background:white}
+textarea{display:block;margin:6px 0 12px;width:100%;min-height:80px;border-radius:7px;border:1px solid #b3c8c2;font:inherit;padding:10px}
+summary{color:var(--green);cursor:pointer;margin-top:8px}nav+p[role=alert]:not(:empty){color:#933e1d;padding-bottom:12px}
+@media(max-width:700px){input,textarea{font-size:16px}.row{flex-wrap:wrap}.pill{white-space:normal}}
 </style></head>
 <body><header><div><a href="/" id="home"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 22 16 6 25 22ZM16 6v11M7 22l9-5 9 5"/><g fill="#133b35"><circle cx="16" cy="6" r="4"/><circle cx="7" cy="22" r="4"/><circle cx="25" cy="22" r="4"/><circle cx="16" cy="17" r="2"/></g></svg>Open Research Factory</a><button id="refresh" hidden>새로고침</button></div></header>
 <main><!--content--></main>
@@ -40,7 +47,7 @@ let key='';
 async function load(url,push){
   const response=await fetch(url,{headers:{Authorization:'Bearer '+key},cache:'no-store'});
   const result=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('main');
-  if(!result||result.querySelector('form')){
+  if(!result||result.querySelector('[name=key]')){
     if(form)form.querySelector('p').textContent='접속 키와 연구실 이름을 확인해 주세요.';
     return;
   }
@@ -64,6 +71,30 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a');
   if(!a||!key||a.origin!==location.origin)return;
   e.preventDefault();load(a.href,true).then(()=>scrollTo(0,0));
+});
+main.addEventListener('submit',async e=>{
+  const f=e.target;
+  if(!f.dataset.cmd)return;
+  e.preventDefault();
+  if(f.dataset.busy)return;
+  f.dataset.busy='1';
+  const args=f.dataset.cmd.split(' ');
+  if(e.submitter.value)args.push('--'+e.submitter.value);
+  else for(const [k,v] of new FormData(f))args.push('--'+k,v);
+  if(f.dataset.version)args.push('--if-version',f.dataset.version);
+  const origin=location.href;
+  try{
+    const response=await fetch('/api',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify({lab:main.querySelector('nav').dataset.lab,args})});
+    const data=await response.json();
+    if(!data.ok)throw Error(data.error);
+    if(location.href===origin)await load(origin,false);
+  }catch(err){
+    if(f.isConnected){
+      main.querySelector('[role=alert]').textContent=err.message;
+      scrollTo(0,0);
+    }
+  }finally{delete f.dataset.busy}
 });
 refresh.onclick=()=>load(location.href,false);
 onpopstate=()=>{if(key)load(location.href,false)};
