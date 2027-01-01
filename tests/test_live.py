@@ -115,6 +115,9 @@ def survey(lab):
         lab.cli('set','instructions',role,'--text','공개된 논문의 결과만 직접 근거로 사용한다. 표본의 독립성이 핵심이다.')
     lab.assertEqual(lab.git('remote'),'')
     summary=[]
+    # 같은 구독으로 실행 중인 연구실과 시험 요청이 몰리지 않게 시작 간격을 조절한다.
+    interval=float(os.getenv('ORF_LIVE_INTERVAL_SECONDS','0'))
+    next_start=time.monotonic()
     for n in range(1,5):
         sources=public_sources(lab.base)
         if n==1:
@@ -127,6 +130,8 @@ def survey(lab):
         lab.assertEqual(lab.pulse('reserve'+str(n))['task'],key)
         before=lab.cli('list','hypotheses')['total']
         for attempt in range(6):
+            time.sleep(max(0,next_start-time.monotonic()))
+            next_start=time.monotonic()+interval
             signal=f'{n}-{attempt}'
             print('실환경',key,lab.task(key)['role'],flush=True)
             lab.assertEqual(lab.pulse(signal)['task'],key)
