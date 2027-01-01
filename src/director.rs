@@ -170,7 +170,7 @@ impl Lab {
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
        "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
-        if let Some(text) = &self.strategy {
+        if let Some(text) = self.current_strategy() {
             summary["strategy"] = json!(text);
         }
         Ok(summary)
@@ -224,7 +224,9 @@ impl Lab {
         decision["exploration"] = json!(self.settings.exploration);
         self.seen = serde_json::from_value(basis["checkpoint"].clone())?;
         self.notice = None;
-        self.assign(action, target, decision)
+        let id = self.assign(action, target, decision)?;
+        self.deferred_strategy = None;
+        Ok(id)
     }
     pub fn direct(
         &mut self,
@@ -254,6 +256,7 @@ impl Lab {
                 );
                 // 초안은 이 Director 실행에만 남긴다. 거절된 제안은 같은 실행에서 고칠 수 있다.
                 ctx["pending_strategy"] = json!(text);
+                ctx["assignment_only"] = json!(false);
                 Ok(json!({"draft":true}))
             }
             ["agent", "assign", action, rest @ ..] => {
@@ -271,11 +274,13 @@ impl Lab {
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
                     Ok(id) => {
-                        self.strategy = ctx["pending_strategy"].take().as_str().map(str::to_owned);
+                        ctx["pending_strategy"].take();
                         Ok(json!({"accepted":true,"task":id}))
                     }
                     Err(e) => {
+                        // 거절한 배정의 초안은 같은 실행에서 배정을 고칠 때만 재사용한다.
                         self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));
+                        ctx["assignment_only"] = json!(true);
                         Err(e)
                     }
                 }
@@ -292,8 +297,10 @@ impl Lab {
                     o.get("reason").context("보류 이유 필요")?,
                     o.get("resume").context("재개 조건 필요")?,
                 );
-                if let Some(text) = ctx["pending_strategy"].take().as_str() {
-                    self.strategy = Some(text.to_owned());
+                if ctx["assignment_only"] != true
+                    && let Some(text) = ctx["pending_strategy"].take().as_str()
+                {
+                    self.deferred_strategy = Some(text.to_owned());
                 }
                 Ok(json!({"deferred":true}))
             }

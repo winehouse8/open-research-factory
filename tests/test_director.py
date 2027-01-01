@@ -132,6 +132,33 @@ wait_for_input('입력 대기')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
 
+    @case('7.02a','ARC-STORE-011 ARC-STORE-027 ARC-STORE-029 ARC-PICK-065 ARC-PICK-066')
+    def test_rejection_then_defer(self):
+        self.seed(1)
+        path=self.base/'state/strategies/demo/strategy.md'
+        path.parent.mkdir(parents=True,exist_ok=True)
+        path.write_text('예전 실행이 남긴 미확정 초안')
+        self.assertIsNone(self.cli('show','strategy')['text'])
+        self.run_lab("""
+assert 'strategy' not in ctx
+call('agent','strategy','--text','첫 과제를 진행한다')
+assign('exploit','H-001')
+call('agent','strategy','--text','중복 과제의 초안')
+assign('exploit','H-001',fail=True)
+defer()
+""",worker="""
+while not call('list','inbox')['items']: time.sleep(.05)
+wait_for_input('자료 요청')
+""")
+        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        self.assertEqual(self.cli('list','rejected')['total'],1)
+        self.assertEqual(self.cli('show','strategy'),{'task':'T-1','text':'첫 과제를 진행한다'})
+        self.stop()
+        path.write_text('중복 과제의 초안')
+        self.start()
+        self.assertEqual(path.read_text(),'첫 과제를 진행한다')
+        self.assertEqual(self.cli('show','strategy')['text'],'첫 과제를 진행한다')
+
     @case('7.02b','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
     def test_observation_during_assignment(self):
         self.run_lab("""
@@ -226,8 +253,9 @@ if not ctx['recent']['total']:
         assert cue in guide,cue
     call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')
     assign('exploit','H-001')
+else:
     call('agent','strategy','--text','반복 측정 때문에 결과가 달라졌을까?\\n\\n집단을 바꿔서 대조한다. <표본 A & B>')
-else: defer()
+    defer()
 """,slots=1)
         self.tasks(1)
         self.await_task(lambda t:t['problem'])

@@ -126,9 +126,16 @@ else:
     @case("6.01f", "SYS-HAI-001 SYS-HAI-014 SYS-HAI-035 SYS-HAI-050 SYS-HAI-051 SYS-HAI-052 SYS-PICK-073")
     def test_filtered_tabs(self):
         self.seed(25,evidence={1:'반증',2:'조건부 지지',3:'조건부 지지',4:'근거 상충'},hold=[2])
-        strategy=self.base/'state/strategies/demo/strategy.md'
-        strategy.parent.mkdir(parents=True,exist_ok=True)
-        strategy.write_text('질문을 구분할 예측을 먼저 찾는다.\n\n'+'집단별 차이를 비교한다. '*40)
+        import time
+        self.worker('',automatic=True,director=r"""
+call('agent','strategy','--text','질문을 구분할 예측을 먼저 찾는다.\n\n'+'집단별 차이를 비교한다. '*40)
+call('agent','defer','--reason','자료 요청','--resume','표본 도착')
+""")
+        self.cli('set','mode','running')
+        deadline=time.monotonic()+10
+        while not self.cli('show','strategy')['text']:
+            self.assertLess(time.monotonic(),deadline)
+            time.sleep(.08)
         before=self.cli('show','settings')['exploration']
         browser(self,'filtered')
         self.assertEqual(before,self.cli('show','settings')['exploration'])

@@ -35,7 +35,7 @@ pub struct Lab {
     pub rounds: u64,
     pub rejected: Vec<Value>,
     pub seen: Vec<usize>,
-    pub strategy: Option<String>,
+    pub deferred_strategy: Option<String>,
     pub requests: BTreeMap<String, crate::task::Request>,
     pub tasks: Vec<crate::task::Task>,
     pub receipts: BTreeMap<String, Value>,
@@ -179,7 +179,7 @@ impl ServerState {
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut lab = read(&tx, &name)?;
-        let previous_strategy = lab.strategy.clone();
+        let previous_strategy = lab.current_strategy().map(str::to_owned);
         let result = if let [op, provider, flag, version] = input.args.as_slice()
             && op == "connect"
         {
@@ -239,7 +239,7 @@ impl ServerState {
             save(&tx, &name, &mut lab)?;
         }
         tx.commit()?;
-        if lab.strategy != previous_strategy {
+        if lab.current_strategy() != previous_strategy.as_deref() {
             lab.export_strategy(&self.runtime.state, &name);
         }
         with_diff(&self.db, &name, result)
@@ -278,26 +278,24 @@ fn read(db: &Connection, name: &str) -> Result<Lab> {
     let raw = db.query_row("SELECT data FROM lab WHERE name=?", [name], |r| {
         r.get::<_, String>(0)
     })?;
-    let mut lab: Lab = serde_json::from_str(&raw)?;
-    // 기존 연구실은 현재 전략이 파일에만 있다. 첫 저장부터 확정된 판단과 함께 읽는다.
-    if lab.strategy.is_none() {
-        let state = Path::new(db.path().context("DB 경로 없음")?)
-            .parent()
-            .context("상태 경로 없음")?;
-        let path = strategy_path(state, name);
-        if path.try_exists()? {
-            lab.strategy = Some(fs::read_to_string(path)?);
-        }
-    }
-    Ok(lab)
+    Ok(serde_json::from_str(&raw)?)
 }
 fn strategy_path(state: &Path, name: &str) -> PathBuf {
     state.join("strategies").join(name).join("strategy.md")
 }
 impl Lab {
+    fn last_assignment(&self) -> Option<&crate::task::Task> {
+        self.tasks.iter().rev().find(|t| t.action != "verify")
+    }
+    pub fn current_strategy(&self) -> Option<&str> {
+        self.deferred_strategy
+            .as_deref()
+            .or_else(|| self.last_assignment()?.choice["strategy"].as_str())
+    }
+
     // DB 확정 뒤에만 파일을 갱신한다. 그 사이에 중단되면 서버를 다시 열 때 복원한다.
     fn export_strategy(&self, state: &Path, name: &str) {
-        let Some(text) = self.strategy.as_deref() else {
+        let Some(text) = self.current_strategy() else {
             return;
         };
         let path = strategy_path(state, name);
@@ -463,16 +461,11 @@ impl Lab {
                 )
             }
             ["show", "strategy"] => {
+                let text = self.current_strategy();
                 let assigned = self
-                    .tasks
-                    .iter()
-                    .rev()
-                    .find(|t| t.action != "verify")
-                    .filter(|t| {
-                        self.strategy.is_some()
-                            && t.choice["strategy"].as_str() == self.strategy.as_deref()
-                    });
-                Ok(json!({"text":self.strategy,"task":assigned.map(|t|&t.id)}))
+                    .last_assignment()
+                    .filter(|t| text.is_some() && t.choice["strategy"].as_str() == text);
+                Ok(json!({"text":text,"task":assigned.map(|t|&t.id)}))
             }
             ["show", "assignments"] => Ok(self.recent()),
             ["show", "selection"] => Ok(json!(
