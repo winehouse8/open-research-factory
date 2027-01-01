@@ -207,6 +207,8 @@ else:
     def test_no_new_claim(self):
         import time
         self.seed(2,hold=(2,),evidence={1:'반증'})
+        # 이 시나리오는 한 자리에서 두 번 연속 발굴한다. 두 자리의 부분 배정은 7.02에서 확인한다.
+        self.cli('set','limits','--researchers',1)
         self.prefer='exploit'
         self.worker(STUDY+r"""
 if author and task['id']=='T-1':
@@ -239,8 +241,12 @@ else:
         self.assertFalse([t for _,t in self.choices() if t and t.startswith("H-")])
         self.assertEqual(self.cli('status')['tasks'],2)
         until=time.monotonic()+4
-        while not self.cli('list','inbox')['items'] and time.monotonic()<until:time.sleep(.05)
-        self.assertIn('겹치는 표본',str(self.cli('list','inbox')['items']))
+        while time.monotonic()<until:
+            items=self.cli('list','inbox')['items']
+            if any(m['id']=='R-0' for m in items):break
+            time.sleep(.05)
+        self.assertTrue(any(m['id']=='R-0' and m['reason']=='겹치는 표본' and m['resume']=='새 표본 제공' for m in items),items)
+        self.assertEqual(self.cli('list','rejected')['total'],0)
         self.assertIn('공개 표본 부족',str(self.task()['history']))
 
     @case("3.18", "ARC-EVID-003 ARC-EVID-004 SYS-REVIEW-008 ARC-REVIEW-010 ARC-PICK-002 SYS-CYCLE-007")
