@@ -250,7 +250,10 @@ if author:
         assert reports[-1]['detail']['decision']=='revise'
         with open('research/index.md','a') as f:f.write('\n독립 대조군 추가\n')
     pairs={k:f'H-001 > {uid} | 선행 관측' for k in ['importance','novelty']}
-    offer(draft(hypotheses={uid:h},pairs={uid:pairs}))
+    comparisons={uid:pairs}
+    if task['focus']:
+        comparisons[task['focus']]=pairs
+    offer(draft(hypotheses={uid:h},pairs=comparisons))
 elif len(reports)==1:
     revise()
 else:
@@ -266,6 +269,11 @@ else:
             for k in range(4):
                 out=self.run_agent(f'{i}-{k}','done' if k==3 else 'assigned', task)
             self.assertEqual(out['focus'],'H-001' if i==1 else None)
+            records=[e['detail']['study']['pairs'] for e in out['history']
+                     if e['event']=='report' and e['role']=='researcher']
+            self.assertEqual(len(records),2)
+            for comparisons in records:
+                self.assertEqual(set(comparisons),{'H-001','H-1-1'} if i==1 else {'H-2-1'})
             self.assertEqual(self.cli('show','H-001')['cycles'],1)
             for j in range(1,i+1):
                 self.assertEqual(self.cli('show',f'H-{j}-1')['cycles'],0)
