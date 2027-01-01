@@ -56,6 +56,19 @@ fn label(v: &Value) -> String {
     }
     .to_string()
 }
+fn record_notice(doc: &Value) -> String {
+    let mut notice = alert(&doc["restriction"]);
+    let changes = doc["recheck"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(val)
+        .collect::<Vec<_>>();
+    if !changes.is_empty() {
+        notice.push_str(&format!(r#"<p class="warn">원자료 변경으로 재검토 중 · {}. 표시된 판단은 재검토 전 기록입니다.</p>"#, changes.join(", ")));
+    }
+    notice
+}
 fn alert(s: &Value) -> String {
     if s.is_string() {
         format!("<p class=\"warn\">{}</p>", val(s))
@@ -707,7 +720,7 @@ fn question_list(html: &mut String, questions: &[Value]) -> Result<()> {
             text(q, "title"),
             answer_summary(q),
             text(q, "description"),
-            alert(&q["restriction"])
+            record_notice(q)
         )?;
     }
     html.push_str("</div>");
@@ -795,7 +808,7 @@ fn hypothesis_list(
             fmt("importance"),
             fmt("novelty"),
             h["cycles"],
-            alert(&h["restriction"])
+            record_notice(h)
         )?;
     }
     html.push_str("</div>");
@@ -878,6 +891,7 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         text(d, "id"),
         esc(title)
     )?;
+    html.push_str(&record_notice(d));
     if let Some(id) = d["origin"]["task"].as_str() {
         write!(
             html,
@@ -1086,12 +1100,18 @@ fn relationships(html: &mut String, name: &str, d: &Value) -> Result<()> {
                 text(item, "role"),
                 text(item, "title")
             )?;
-            if item["refuted"] == true {
+            if item["current_evidence"].is_string() {
                 let target = source.split('@').next().unwrap_or_default();
+                let (style, note) = if item["refuted"] == true {
+                    (r#" class="warn""#, " · 이 논증의 전제를 확인하세요.")
+                } else {
+                    ("", "")
+                };
                 write!(
                     html,
-                    r#"<p class="warn">인용 당시 {} → <a href="/?lab={name}&amp;id={target}&amp;at={commit}">현재 반증</a> · 이 논증의 전제를 확인하세요.</p>"#,
-                    text(item, "cited_evidence")
+                    r#"<p{style}>인용 당시 {} → <a href="/?lab={name}&amp;id={target}&amp;at={commit}">현재 {}</a>{note}</p>"#,
+                    text(item, "cited_evidence"),
+                    text(item, "current_evidence")
                 )?;
             }
         }

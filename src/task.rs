@@ -117,9 +117,10 @@ impl Lab {
     pub fn waiting_for_target(&self, idx: usize) -> bool {
         let t = &self.tasks[idx];
         t.action == "verify"
+            && t.focus.is_some()
             && self.tasks[..idx]
                 .iter()
-                .any(|earlier| !earlier.done() && earlier.target == t.target)
+                .any(|earlier| !earlier.done() && earlier.focus == t.focus)
     }
     pub fn vacancies(&self) -> usize {
         let used = self

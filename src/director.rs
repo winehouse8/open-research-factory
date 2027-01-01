@@ -100,6 +100,14 @@ impl Lab {
           "slots":self.vacancies(),"count":self.tasks.len(),"checkpoint":self.checkpoint(),
           "leads":self.proposals.values().map(|p|p.version).sum::<u64>()})
     }
+    // 이번에 배정한 과제도 보류를 확정하기 전에 관측을 보낼 수 있다.
+    pub fn decision_current(&self, basis: &Value, commit: &str) -> Result<bool> {
+        let checkpoint: Vec<usize> = serde_json::from_value(basis["checkpoint"].clone())?;
+        Ok(basis["commit"] == commit
+            && basis["version"] == self.settings.version
+            && basis["leads"] == self.basis(commit)["leads"]
+            && self.updates(&checkpoint).is_empty())
+    }
     pub fn waiting(&mut self, commit: &str) -> bool {
         let Some(notice) = &self.notice else {
             return false;
@@ -239,13 +247,8 @@ impl Lab {
             ["agent", "defer", rest @ ..] => {
                 let o = options(rest, &["reason", "resume"])?;
                 let head = store::head(root)?;
-                let count = basis["count"].as_u64().unwrap() as usize;
                 ensure!(
-                    basis["commit"] == head
-                        && basis["version"] == self.settings.version
-                        && basis["leads"] == self.basis(&head)["leads"]
-                        && self.checkpoint()[..count]
-                            == serde_json::from_value::<Vec<usize>>(basis["checkpoint"].clone())?,
+                    self.decision_current(basis, &head)?,
                     "새 자료나 실행 조건 변경"
                 );
                 self.defer(

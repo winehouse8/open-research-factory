@@ -240,7 +240,7 @@ else:
         self.assertNotIn('반영 T-2',data)
         self.assertEqual([self.cli('show',h)['cycles'] for h in ['H-001','H-002']],[1,1])
 
-    @case("5.12", "ARC-GOAL-005 SYS-GOAL-006 SYS-GOAL-015 SYS-GOAL-016")
+    @case("5.12", "ARC-GOAL-005 SYS-GOAL-006 SYS-GOAL-015")
     def test_pi_decision(self):
         self.seed()
         self.doc('EXP-001','','독립 표본 1개')
@@ -251,7 +251,7 @@ assert '독립 표본' in call('show','EXP-001')['text']
 call('set','scope','--text','비공개 포함',fail=True)
 observe('공개 근거는 한 표본뿐','EXP-001')
 call('agent','request','--text','비공개 접근 여부','--reason','공개 표본 부족','--resume','범위 변경 전에는 추가 조사 보류')
-call('agent','request','--text','논문화 검토','--reason','EXP-001 근거 · 독립 재현 미확인','--resume','사람이 판단해야 외부 발행')
+call('agent','request','--text','연구 범위 재확인','--reason','EXP-001 대상 외 다른 집단도 연구할지 결정 필요','--resume','PI가 대상 집단을 결정하면 계속')
 call('agent','report','--text','승인 전 대기')
 """)
         self.study()

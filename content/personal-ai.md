@@ -68,7 +68,7 @@ orf recheck H-001 --source 'EXP-002@1#R1' --reason '조건 변경 전에도 두 
 ```sh
 orf --help
 orf set --help
-orf set selection --help
+orf set exploration --help
 orf --lab demo status --json
 ```
 

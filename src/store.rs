@@ -622,6 +622,17 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                 edges.push((id.clone(), q.to_owned()));
             }
             if r.kind() == "Question" {
+                // 질문의 변화는 본문 링크로도 이어진다. 인용한 근거로 계산하지 않는다.
+                for path in links.get(&r.path).into_iter().flatten() {
+                    let other = key_from_path(path);
+                    if id != other
+                        && records
+                            .get(other)
+                            .is_some_and(|q| q.kind() == "Question" && &q.path == path)
+                    {
+                        edges.push((id.clone(), other.to_owned()));
+                    }
+                }
                 for key in ["x-rf-answer", "x-rf-open"] {
                     if r.meta.get(key).is_some() {
                         string(&r.meta, key)?;

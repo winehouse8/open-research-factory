@@ -25,6 +25,9 @@ else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 
         self.run_agent('write','assigned')
         self.run_agent('review','done')
         self.cli('set','active','H-002','false')
+        q=self.cli('show','Q-002')
+        self.assertEqual([(h['id'], h['cycles'],h['evidence']) for h in q['hypotheses']],
+                         [('H-001',0,'근거 상충'), ('H-002',1,'조건부 지지')])
         browser(self,'dashboard',cause=self.cli('show','H-002')['restricted_by'])
 
     @case("6.01b", "SYS-HAI-001 SYS-HAI-035 SYS-HAI-036 SYS-HAI-038 SYS-HAI-039 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
@@ -150,6 +153,27 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.doc('EXP-001','','바뀐 실험',rev=2)
         self.commit()
         browser(self,'sources',base=t['base'],submitted=t['submitted'])
+
+    @case('6.02d','SYS-HAI-042 SYS-HAI-045 SYS-QUESTION-008 SYS-EVID-010 SYS-STORE-024 SYS-PICK-004')
+    def test_source_change_and_premise(self):
+        from test_lineage import Lineage
+        self.seed(3,questions=2,evidence={2:'조건부 지지'})
+        self.doc('EXP-001','','장비의 첫 측정')
+        Lineage.record(self,'H-001',[('H-002@1','전제'),('H-003@1','전제'),('EXP-001@1','원자료')],state='조건부 지지')
+        self.doc('Q-001','x-rf-answer: 같은 장비에서만 차이가 났다.\nx-rf-open: 다른 장비에서는 어떤가?\n'
+            'x-rf-uses: [{ref: "EXP-001@1", role: 원자료}]\n','[측정](../experiments/EXP-001/experiment.md)')
+        self.doc('Q-002','','[이전 질문](Q-001.md)에서 장비 차이를 확인한다.')
+        self.commit()
+        self.doc('EXP-001','x-rf-changes: [{ref: "EXP-001@1", kind: 무효}]\n','장비 고장',2)
+        Lineage.record(self,'H-002',[],state='반증',rev=2)
+        self.commit()
+        self.cli('set','active','H-003','false')
+        q=self.cli('show','Q-001')
+        self.assertEqual((q['answer'],q['open']),('같은 장비에서만 차이가 났다.','다른 장비에서는 어떤가?'))
+        self.assertEqual([(h['id'],h['evidence'],h['cycles']) for h in q['hypotheses']],
+            [('H-001','조건부 지지',0), ('H-002','반증',0), ('H-003','미판별',0)])
+        self.assertEqual(q['recheck'],['EXP-001@2'])
+        browser(self,'correction')
 
     @case("6.03", "ARC-FRAME-009 SYS-HAI-014 ARC-HAI-020 ARC-GOAL-018 ARC-CLI-001 SYS-CLI-022 SYS-HAI-048 SYS-HAI-049")
     def test_ui_settings(self):

@@ -315,6 +315,24 @@ call('agent','report','--text','응답 대기')
         self.assertEqual(self.pulse('other')['task'],'T-3')
         self.assertEqual(self.task('T-3')['target'],'H-002')
 
+    @case('4.06d','ARC-PICK-008 ARC-RUN-004 ARC-EVID-016')
+    def test_question_is_not_reserved(self):
+        self.seed(0)
+        self.source()
+        self.record('Q-001',[('LIT-001@1#R1','전제')])
+        self.commit()
+        self.cli('set','limits','--researchers',1)
+        self.worker("wait_for_input('PI 응답 필요')")
+        self.prefer='revisit'
+        self.cli('set','mode','running')
+        self.assertEqual(self.pulse('first')['task'],'T-1')
+        self.assertEqual(self.task()['target'],'Q-001')
+        self.run_agent('ask','assigned')
+        self.retract()
+        self.assertEqual(self.task('T-2')['action'],'verify')
+        self.assertEqual(self.pulse('verify')['task'],'T-2')
+        self.assertTrue(self.task('T-1')['problem'])
+
     @case('4.22','SYS-CLI-031 ARC-CLI-001 ARC-REVIEW-022 ARC-EVID-008')
     def test_reported_counterexample(self):
         from lab import READ

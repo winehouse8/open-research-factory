@@ -20,7 +20,10 @@ class Controls(Lab):
 
     @case("1.08", "SYS-CLI-014 SYS-CLI-015 SYS-CLI-016 ARC-CLI-017")
     def test_usage(self):
-        self.assertIn('--discover-question',self.cli('set','selection','--help'))
+        help_text = self.cli('set','exploration','--help')
+        self.assertIn('orf set exploration 30', help_text)
+        self.assertNotIn('orf set selection', help_text)
+        self.assertNotIn('--discover-question', help_text)
         self.cli('status',token='invalid-token',fail=True)
         self.cli('set','mode',PI,fail=True)
         self.cli('set','mode','running','--wrong',fail=True)

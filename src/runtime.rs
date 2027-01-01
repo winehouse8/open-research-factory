@@ -105,8 +105,7 @@ impl Runtime {
                         .count();
                     if lab.notice.is_none()
                         && accepted < basis["slots"].as_u64().unwrap_or(0) as usize
-                        && basis["commit"] == store::head(root)?
-                        && basis["version"] == lab.settings.version
+                        && lab.decision_current(basis, &store::head(root)?)?
                     {
                         let error = s
                             .diagnostic

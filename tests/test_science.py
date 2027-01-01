@@ -325,8 +325,8 @@ if author:
     assert '근거' in call('show',uid)['text']
     p=Path('research/questions/Q-001.md')
     answer=f'답 {n} · 적용 범위는 표본 {n} · 남은 설명은 편향 [{uid}](../literature/{uid}.md)'
-    raw=re.sub('x-rf-uses: .*\n','',p.read_text())
-    p.write_text(raw.replace(f'rev: {n}',f'rev: {n+1}\nx-rf-uses: [{{ref: "{uid}@1#R1", role: 전제, argument: 1}}]')+'\n'+answer)
+    raw=re.sub('x-rf-(?:answer|open|uses): .*\n','',p.read_text())
+    p.write_text(raw.replace(f'rev: {n}',f'rev: {n+1}\nx-rf-answer: 답 {n}\nx-rf-open: 표본 {n}의 편향 여부\nx-rf-uses: [{{ref: "{uid}@1#R1", role: 전제, argument: 1}}]')+'\n'+answer)
     offer(draft(observation=answer,next='별도 가설 불필요'))
 else:
     assert '남은 설명' in ctx['diff']
@@ -339,9 +339,13 @@ else:
             self.run_agent('write'+str(i),'assigned',f'T-{i}')
             t=self.run_agent('read'+str(i),'done',f'T-{i}')
             self.assertIsNone(t['focus'])
-        self.assertNotIn('답 2',self.cli('show','Q-001@2')['text'])
+        prior=self.cli('show','Q-001@2')
+        self.assertNotIn('답 2',prior['text'])
+        self.assertEqual((prior['answer'],prior['open']),('답 1','표본 1의 편향 여부'))
         new=self.cli('show','Q-001')
-        self.assertLess(new['text'].index('답 1'),new['text'].index('답 2'))
+        self.assertEqual((new['answer'],new['open']),('답 2','표본 2의 편향 여부'))
+        body=new['text'].split('\n---\n',1)[1]
+        self.assertLess(body.index('답 1'),body.index('답 2'))
         self.assertEqual(new['uses'][0]['ref'],'LIT-002@1#R1')
         self.assertEqual(self.cli('list','hypotheses')['total'],0)
 
@@ -926,7 +930,7 @@ else:
         self.assertEqual(b['result'],'양수 여부 True, True')
         self.assertNotEqual(a['code_commit'],b['code_commit'])
 
-    @case("3.21i","SYS-PICK-035 ARC-REVIEW-010 ARC-EVID-003 ARC-EVID-004 SYS-EVID-001")
+    @case("3.21i","ARC-REVIEW-025 SYS-PICK-035 ARC-REVIEW-010 ARC-EVID-003 ARC-EVID-004 SYS-EVID-001")
     def test_prior_result_and_weakened_evidence(self):
         """보완 때 가장 가까운 선행 결과를 비교한다. 지지 근거가 사라져도 순위는 유지할 수 있다."""
         self.seed(2,evidence={1:'조건부 지지'})
@@ -947,7 +951,7 @@ if author:
     else:
         assert reports[-1]['decision']=='revise' and 'LIT-001' in reports[-1]['text']
         h=h.replace('조건부 지지','미판별').replace('x-rf-rev: 2','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 반례, argument: 1}]')
-        h+='[재분석](../literature/LIT-001.md)에서 입력을 맞추자 우위가 사라져 새 입력의 효과는 미판별이다.\n'
+        h+='논증 1. 새 입력으로 전이되어야 한다. [재분석](../literature/LIT-001.md)에서 입력을 맞추자 우위가 사라져 새 입력의 효과는 미판별이다.\n'
         why='LIT-001@1#R1은 새 입력을 다루지 않았다. H-002의 예측은 LIT-002@1#R1이 이미 확인해 H-001만 새 입력에 대한 예측이 남는다'
     path.write_text(h)
     offer(draft(observation=why,pairs={'H-001':dict(
@@ -963,7 +967,9 @@ else:
         call('agent','revise',*pair,'--text','LIT-001과 비교하고 우위의 근거를 다시 확인','--reason','방법 차이만 제시')
     else:
         assert '새 입력' in why and ctx['rank_check_required'] and not ctx['rank_changed']
-        approve('새 입력의 효과를 검증한 자료가 없어 미판별. 그 예측의 새로움은 유지한다.','--rank-checked')
+        assert '전제를 빼도' in guide and '판정에 이유' in guide
+        assert '논증 1' in ctx['diff'] and 'LIT-001@1#R1' in ctx['diff'] and 'argument: 1' in ctx['diff']
+        approve('논증 1에서 전이 가정을 빼도 LIT-001@1#R1의 두 방법은 같은 입력에서 성공한다. 새 입력의 효과는 미판별. 예측의 새로움은 유지한다.','--rank-checked')
 """)
         self.study()
         for run in range(4):
@@ -972,3 +978,7 @@ else:
                           if e['event']=='report' and e['role']=='research-reviewer'],['revise','approve'])
         h=self.cli('show','H-001')
         self.assertEqual((h['evidence'],h['importance'],h['novelty'],h['cycles']),('미판별',1,1,1))
+        verdict=next(e['detail'] for e in t['history'] if e['role']=='research-reviewer'
+                     and e['event']=='report' and e['detail']['decision']=='approve')
+        self.assertIn('전이 가정을 빼도',verdict['text'])
+        self.assertIn(h['arguments']['1'][0]['ref'],verdict['text'])

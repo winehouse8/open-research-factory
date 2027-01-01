@@ -106,6 +106,25 @@ wait_for_input('입력 대기')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
 
+    @case('7.02b','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
+    def test_observation_during_assignment(self):
+        self.run_lab("""
+if not ctx['recent']['total']:
+    assign()
+    while not call('show','T-1')['problem']: time.sleep(.05)
+    assert '새 자료' in call('agent','defer','--reason','표본 요청 중','--resume','관측 도착',fail=True)
+else:
+    assert any(item['summary']=='두 표본이 같다' for item in ctx['updates']['items'])
+    call('agent','strategy','--text','중복 표본 대조')
+    defer()
+""",worker="""
+observe('두 표본이 같다')
+wait_for_input('새 표본 요청')
+""")
+        self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='중복 표본 대조')
+        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        self.assertEqual(self.cli('show','assignments')['total'],1)
+
     @case('7.03','SYS-PICK-059 SYS-PICK-067 SYS-CLI-033 ARC-PICK-037 ARC-PICK-012')
     def test_recent(self):
         self.seed(10)
@@ -156,7 +175,7 @@ else: defer()
         self.assertTrue(self.task()['problem'])
         self.assertEqual(self.cli('status')['tasks'],1)
 
-    @case('7.05','ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008 ARC-REVIEW-025')
+    @case('7.05','ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008')
     def test_revisit_question(self):
         self.seed(1,questions=2)
         self.doc('EXP-001','','반복 관측을 묶으면 차이가 사라짐')
@@ -199,6 +218,8 @@ else:
         self.tasks(3)
         q=self.cli('show','Q-1-1')
         self.assertIn('Q-001.md',q['text'])
+        self.assertIn('Q-001',q['related'])
+        self.assertIn('Q-1-1',self.cli('show','Q-001')['related'])
         self.assertEqual(q['uses'][0]['ref'],'EXP-001@1')
         self.assertEqual(q['origin']['target'],'Q-001')
         t=self.task()
