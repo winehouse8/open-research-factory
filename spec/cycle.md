@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:09:59Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:22:19Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -50,6 +50,7 @@ flowchart TD
     P -->|일치| F["검토 인계 · ARC-REVIEW-012"]
     P -->|불일치 또는 미확인| Z["인계 보류 · ARC-REVIEW-015"]
     Z -->|해소| P
+    F -.->|연구자 실행 종료로 생긴 빈자리 · ARC-RUN-016| A
     F --> G{"기준 main과 제출본, 질문에 대한 판단 검토 · ARC-REVIEW-013 · ARC-REVIEW-023 · ARC-REVIEW-025"}
     G -->|보완 또는 충돌| H["과제에 요청 기록 · ARC-CYCLE-035"]
     H --> R["Researcher가 같은 과제에서 보완 · ARC-CYCLE-006"]
@@ -65,7 +66,7 @@ flowchart TD
     O -->|미반영| I
     O -->|반영됨| K
     K -->|확인됨| L["완료와 집계 · ARC-CYCLE-010 · SYS-CYCLE-012"]
-    L -.->|다음 선택 기회| A
+    L -.->|점유 해제 후 빈자리 재확인 · ARC-CYCLE-039| A
 ```
 
 새 연구와 [원자료 변경으로 시작한 과제](evidence.md#arc-evid-013)는 같은 검토를 거친다. [보완·재개](selection.md#arc-pick-012)는 원래 과제를 이어 간다. [방법 선택](methods.md)은 Researcher가 맡는다. [과제 확정 전의 제안](selection.md#sys-pick-064)에서 시작해 최종 판정과 반영 확인까지 [과제 이력](#arc-cycle-037)에 남는다.
@@ -94,7 +95,7 @@ flowchart TD
 
 시스템은 시작한 과제가 완료되거나 취소될 때까지 해당 과제의 연구 대상 점유를 유지해야 한다.
 
-인계·보완·중단·답변 대기 중에도 같다. [실행 자리](#arc-cycle-028)는 다른 과제에 쓸 수 있다. 가설에 여러 사이클이 쌓여도 [과제별 완료 횟수](#sys-cycle-012)는 구분된다.
+인계·보완·중단·답변 대기 중에도 같다. 담당자의 실행이 끝나면 [빈자리](execution.md#arc-run-016)는 다른 과제에 쓸 수 있다. 가설에 여러 사이클이 쌓여도 [과제별 완료 횟수](#sys-cycle-012)는 구분된다.
 
 ```text
 T-1이 활용으로 H-1을 연구 중 → 다른 자리에서는 H-1을 Revisit으로도 배정하지 않는다.
