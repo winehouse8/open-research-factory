@@ -14,7 +14,7 @@ def browser(lab, scenario, **expect):
 class Web(Lab):
     stage='웹'
 
-    @case("6.01", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
+    @case("6.01", "SYS-HAI-044 SYS-HAI-001 SYS-HAI-002 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
     def test_dashboard(self):
         self.seed(2,questions=2,multi=True,order=[2,1],hold=(1,),evidence={1:'근거 상충',2:'조건부 지지'})
         self.worker("""

@@ -15,6 +15,9 @@ use std::{
 pub fn strategy_path(state: &Path, lab: &str) -> PathBuf {
     state.join("strategies").join(lab).join("strategy.md")
 }
+fn valid_strategy(text: &str) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= 1000
+}
 pub fn brief(text: &Value) -> Value {
     if let Some(t) = text.as_str()
         && t.chars().count() > 200
@@ -194,6 +197,10 @@ impl Lab {
                 .any(|c| c.action == action && c.target == target),
             "현재 배정할 수 없는 활동 또는 대상"
         );
+        ensure!(
+            decision["strategy"].as_str().is_some_and(valid_strategy),
+            "배정 전에 orf agent strategy --text 로 연구실의 현재 전략을 1~1,000자로 저장한 뒤 다시 제안하세요"
+        );
         decision["commit"] = json!(commit);
         decision["version"] = basis["version"].clone();
         decision["round"] = basis["round"].clone();
@@ -222,7 +229,7 @@ impl Lab {
             ),
             ["agent", "strategy", "--text", text] => {
                 ensure!(
-                    !text.trim().is_empty() && text.chars().count() <= 1000,
+                    valid_strategy(text),
                     "전략을 1~1,000자로 줄여 주세요. 기존 전략을 유지했습니다"
                 );
                 ensure!(
@@ -244,7 +251,10 @@ impl Lab {
                         .copied()
                         .context("의문, 이유, 판단을 바꿀 관측 필요")
                 };
-                let decision = json!({"question":read("question")?,"reason":read("reason")?,"observation":read("observation")?});
+                let decision = json!({
+                    "question":read("question")?, "reason":read("reason")?,
+                    "observation":read("observation")?, "strategy":self.strategy
+                });
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
                     Ok(id) => Ok(json!({"accepted":true,"task":id})),

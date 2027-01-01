@@ -22,6 +22,8 @@ class EndToEnd(Lab):
 if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
     call('agent','defer','--reason','같은 표본의 독립성 확인 중','--resume','다음 표본')
 else:
+    if 'strategy' not in ctx:
+        call('agent','strategy','--text','먼저 중복을 제거하고 독립 표본을 대조한다')
     why='표본이 독립적인지 확인'
     if ctx['recent']['total']:
         assert any(x['reviewed'] and x['task']=='T-1' for x in ctx['updates']['items'])

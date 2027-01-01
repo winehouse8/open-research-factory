@@ -29,7 +29,7 @@ class Director(Lab):
     def tasks(self,count):
         return self.until(lambda:self.cli('list','tasks'),lambda x:x['total']>=count)['items']
 
-    @case('7.01','ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
+    @case('7.01','ARC-PICK-065 ARC-PICK-066 SYS-PICK-064 ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
     def test_parallel(self):
         self.seed(0,12)
         self.cli('set','direction','--text','분포가 바뀌어도 성립하는지 확인')
@@ -50,6 +50,10 @@ else:
     assert 'hypotheses' in call('show', q['items'][0]['id'],'--at',q['items'][0]['commit'])
     assert len(q['items'])==3 and q['next']==3 and q['total']==12
     assert call('list','questions','--cursor',q['next'])['items'][0]['id']=='Q-004'
+    assert 'agent strategy' in assign(fail=True)
+    assert call('status')['tasks']==0
+    assert '전략' in call('list','rejected')['items'][0]['reason']
+    call('agent','strategy','--text','   ',fail=True)
     call('agent','strategy','--text','가'*1000)
     call('agent','strategy','--text','나'*1001,fail=True)
     call('agent','assign','revisit','--target','Q-001','--reason','의문 누락',fail=True)
@@ -66,7 +70,10 @@ else:
         self.assertIn('표본',rows[0]['choice']['observation'])
         self.assertEqual(self.cli('show','strategy')['text'],'가'*1000)
         self.until(lambda:self.cli('list','inbox'),lambda x:'모두 사용함' in str(x))
-        self.assertEqual(self.cli('list','rejected')['total'],2)
+        self.assertEqual(self.cli('list','rejected')['total'],3)
+        for r in rows:
+            self.assertNotIn('strategy',r['choice'])
+            self.assertEqual(self.cli('show',r['id'])['choice']['strategy'],'가'*1000)
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
@@ -76,6 +83,7 @@ else:
         self.run_lab("""
 n=ctx['recent']['total']
 if n==0:
+    call('agent','strategy','--text','첫 가설부터 확인한다')
     assign('exploit','H-001')
     raise SystemExit(7)
 elif n==1 and ctx['recent']['goal']!=19:
@@ -93,7 +101,7 @@ assert '허용' in call('agent','assign','discover-question',fail=True)
 while call('status')['tasks']<2:time.sleep(.06)
 wait_for_input('입력 대기')
 """)
-        self.until(lambda:self.cli('show','strategy'),lambda x:x['text'])
+        self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='다른 가설 검토 중')
         self.cli('set','exploration',19)
         rows=self.tasks(2)
         self.assertEqual([r['target'] for r in rows],['H-001','H-002'])
@@ -110,6 +118,7 @@ wait_for_input('입력 대기')
     def test_observation_during_assignment(self):
         self.run_lab("""
 if not ctx['recent']['total']:
+    call('agent','strategy','--text','두 표본이 다른지 확인한다')
     assign()
     while not call('show','T-1')['problem']: time.sleep(.05)
     assert '새 자료' in call('agent','defer','--reason','표본 요청 중','--resume','관측 도착',fail=True)
@@ -131,6 +140,7 @@ wait_for_input('새 표본 요청')
         self.seed()
         self.run_lab("""
 if not ctx['recent']['total']:
+    call('agent','strategy','--text','실험으로 두 설명을 구분한다')
     assign('exploit','H-001')
 else:
     result=next(u for u in ctx['updates']['items'] if u['event']=='finished')
@@ -143,7 +153,7 @@ trial=begin()
 # 시작만으로는 Director를 다시 부르지 않는다. 서버의 배정 확인 주기를 여러 차례 지난다.
 time.sleep(1)
 end(trial)
-while not call('show','strategy')['text']: time.sleep(.05)
+while call('show','strategy')['text']!='실험 결과 도착': time.sleep(.05)
 """)
         self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='실험 결과 도착' or self.cli('status')['director_runs']>2)
         self.assertEqual(self.cli('status')['director_runs'],2)
@@ -171,7 +181,7 @@ while not call('show','strategy')['text']: time.sleep(.05)
         self.assertEqual((v['total'],v['explored'],v['percent'],v['goal']),(10,3,30,100))
         self.assertTrue(all(i['reason'] for i in v['items']))
 
-    @case('7.04','ARC-GOAL-025 SYS-GOAL-016 ARC-FRAME-024 ARC-PICK-060 SYS-HAI-043 SYS-HAI-044 SYS-HAI-045 SYS-HAI-046 SYS-HAI-047')
+    @case('7.04','SYS-PICK-064 SYS-HAI-007 ARC-PICK-071 ARC-GOAL-025 SYS-GOAL-016 ARC-FRAME-024 ARC-PICK-060 SYS-HAI-043 SYS-HAI-044 SYS-HAI-045 SYS-HAI-046 SYS-HAI-047')
     def test_paper(self):
         from test_web import browser
         self.seed(1,2)
@@ -184,10 +194,13 @@ if not ctx['recent']['total']:
     call(*proposal,'H-555',fail=True)
     call(*proposal,'H-001','--preview')
     assert not call('list','inbox')['items']
-    call('agent','strategy','--text','집단을 바꿔서 대조한다')
     p=call(*proposal,'H-001')
     assert p==call(*proposal,'H-001')
+    guide=ctx['instructions']['common']
+    assert '전략이 없거나' in guide and '어느 단계' in guide and '무엇을 알게 되면' in guide
+    call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')
     assign('exploit','H-001')
+    call('agent','strategy','--text','반복 측정 때문에 결과가 달라졌을까?\\n\\n집단을 바꿔서 대조한다. <표본 A & B>')
 else: defer()
 """,slots=1)
         self.tasks(1)
@@ -220,6 +233,7 @@ if not ctx['recent']['total']:
         assert term in record['text']
         if kind=='experiments':
             assert '0%p' in record['text'] and row['id']=='EXP-002'
+    call('agent','strategy','--text','가설에 아직 연결되지 않은 반례를 먼저 살핀다')
     assign('revisit','H-001',why='EXP-002에서 중복 제거 후 차이가 사라졌다')
 else: defer()
 """,slots=1)
@@ -227,7 +241,7 @@ else: defer()
         self.assertIn('EXP-002',self.task()['choice']['reason'])
         self.assertEqual(self.cli('list','rejected')['total'],0)
 
-    @case('7.05','ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008')
+    @case('7.05','SYS-PICK-064 ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008')
     def test_revisit_question(self):
         self.seed(1,questions=2)
         self.doc('EXP-001','','반복 관측을 묶으면 차이가 사라짐')
@@ -235,6 +249,7 @@ else: defer()
         self.run_lab("""
 n=ctx['recent']['total']
 if n==0:
+    call('agent','strategy','--text','먼저 두 집단이 독립적인지 확인한다')
     assign('revisit','Q-001','집단별 평균이 달라지는가?','독립성 가정이 아직 검토되지 않음')
     assign('revisit','Q-002','중복을 어떻게 찾는가?','ID를 대조해 중복 원인을 구분')
 elif n==2 and any(row['reviewed'] and row['task']=='T-1' for row in ctx['updates']['items']):
@@ -284,4 +299,6 @@ else:
         self.assertIn('차이가 사라짐',follow)
         self.assertIn('중복 의심',follow)
         self.assertEqual(self.cli('show','strategy')['text'],follow)
+        self.assertEqual(self.task('T-3')['choice']['strategy'],follow)
+        self.assertEqual(t['choice']['strategy'],'먼저 두 집단이 독립적인지 확인한다')
         self.assertEqual(self.cli('show','H-001')['cycles'],0)

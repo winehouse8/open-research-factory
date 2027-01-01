@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:13:28Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T12:47:27Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -51,6 +51,8 @@ sources:
 
 시스템은 Director가 연구실마다 현재 연구의 큰 흐름을 하나의 `strategy.md` 파일에 1,000자 이내로 갱신할 수 있게 해야 한다.
 
+첫 줄에 연구실이 지금 어느 단계여서 무엇을 먼저 하는지 한 문장으로 쓴다. 이어서 검토된 결과와 남은 의문을 바탕으로, 병행하는 연구들이 어떻게 연결되며 무엇을 알게 되면 다음 단계로 넘어갈지 설명한다. 개별 실험 설계는 과제에 둔다.
+
 [PI의 의도](mandate.md#sys-goal-019)와 [현재 방향](mandate.md#sys-goal-024)을 우선한다. 전략은 운영 메모다. 검토된 연구 지식과 분리하고 [과제별 이력](cycle.md#sys-cycle-021)은 원문에서 찾는다.
 
 ### ARC-STORE-028
@@ -61,7 +63,7 @@ sources:
 
 새 배정 판단을 시작하면 시스템은 현재 전략이 있을 때에만 그 내용을 Director에게 제공해야 한다.
 
-첫 배정은 파일 없이도 가능하다. 전략과 최신 연구 결과가 다르면 [현재 근거](#arc-store-001)에서 다시 판단한다.
+전략이 없으면 Director가 [첫 배정을 확정하기 전](selection.md#arc-pick-065)에 작성한다. 전략과 최신 연구 결과가 다르면 [현재 근거](#arc-store-001)에서 다시 판단한다.
 
 ```text
 여러 가설이 같은 전제에 기대고 있다. 입력을 다시 보지 못해도 값을 읽을 수 있다는 전제다.

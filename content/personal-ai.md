@@ -189,7 +189,7 @@ orf show assignments --json
 orf show strategy --json
 ```
 
-`orf set direction --clear`로 현재 방향을 지운 뒤에도 `intent.md`의 목적은 유지된다. Director가 정리한 `strategy.md`는 연구의 큰 흐름이다. 판단의 근거는 해당 과제와 검토된 원문에서 확인한다.
+`orf set direction --clear`로 현재 방향을 지운 뒤에도 `intent.md`의 목적은 유지된다. HAI 연구 현황과 `orf show strategy`는 Director가 정리한 연구실의 현재 단계와 다음 판단 기준을 보여 준다. 배정 당시의 전략과 선택 이유는 `orf show T-1`처럼 해당 과제를 열어 확인한다.
 
 ### 2. 탐험 목표
 

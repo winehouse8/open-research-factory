@@ -159,6 +159,9 @@ fn view(
             s["tasks"],
             alert(&s["problem"])
         )?;
+        if id != Some("inbox") {
+            strategy(&mut html, &read(&["show", "strategy"])?)?;
+        }
         let pending = s["inbox"]
             .as_array()
             .into_iter()
@@ -357,6 +360,17 @@ fn view(
                     "<p>당시 Exploration 목표 {}%</p>",
                     choice["exploration"]
                 )?;
+                if let Some(saved) = choice["strategy"].as_str() {
+                    write!(
+                        html,
+                        "<details><summary>배정 당시 Director 전략</summary><p>{}</p></details>",
+                        esc(saved)
+                    )?;
+                } else {
+                    html.push_str(
+                        r#"<p class="meta">배정 당시의 전략은 과제에 저장되지 않았습니다.</p>"#,
+                    );
+                }
             }
             for (i, ms) in t["review_wait_ms"]
                 .as_array()
@@ -491,12 +505,7 @@ fn view(
         }
         None | Some("questions" | "tasks") => {
             if id == Some("tasks") {
-                assignments(
-                    &mut html,
-                    &name,
-                    &read(&["show", "assignments"])?,
-                    &read(&["show", "strategy"])?,
-                )?;
+                assignments(&mut html, &name, &read(&["show", "assignments"])?)?;
                 let refused = read(&["list", "rejected"])?;
                 if refused["total"] != 0 {
                     html.push_str("<details><summary>배정하지 못한 이유</summary>");
@@ -1037,7 +1046,22 @@ fn answer_summary(q: &Value) -> String {
     )
 }
 
-fn assignments(html: &mut String, name: &str, v: &Value, strategy: &Value) -> Result<()> {
+fn strategy(html: &mut String, value: &Value) -> Result<()> {
+    let body = value["text"].as_str().unwrap_or_default().trim();
+    if let Some(lead) = body.lines().next() {
+        write!(
+            html,
+            r#"<details class="strategy"><summary><strong>Director의 현재 전략</strong><span aria-hidden="true">{}</span></summary><p>{}</p></details>"#,
+            esc(lead),
+            esc(body)
+        )?;
+    } else {
+        html.push_str(r#"<p class="meta">Director가 아직 전략을 작성하지 않았습니다.</p>"#);
+    }
+    Ok(())
+}
+
+fn assignments(html: &mut String, name: &str, v: &Value) -> Result<()> {
     let direction = text(v, "direction");
     let ratio = if let Some(p) = v["percent"].as_f64() {
         format!("{}/{}건 ({p:.1}%)", v["explored"], v["total"])
@@ -1054,13 +1078,6 @@ fn assignments(html: &mut String, name: &str, v: &Value, strategy: &Value) -> Re
         },
         v["goal"]
     )?;
-    if strategy["text"].is_string() {
-        write!(
-            html,
-            r#"<details><summary>Director의 현재 전략</summary><p>{}</p></details>"#,
-            text(strategy, "text")
-        )?;
-    }
     if v["total"] != 0 {
         html.push_str("<details><summary>최근 선택과 이유</summary>");
         for item in v["items"].as_array().into_iter().flatten() {

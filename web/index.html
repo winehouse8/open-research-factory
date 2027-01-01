@@ -37,6 +37,14 @@ a,button,summary{touch-action:manipulation;scroll-margin-top:52px}
 .overview h1{display:flex;gap:10px;align-items:center}
 .overview .pill{letter-spacing:0}
 .requests{font-size:14px}
+.strategy{margin-top:12px;padding:0 16px;background:#e7f3ee;border-radius:12px;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
+.strategy summary{display:grid;grid-template-columns:1fr auto;align-items:center;margin:0;padding:11px 0;font-size:14px}
+.strategy summary::-webkit-details-marker{display:none}
+.strategy summary::after{content:"펼치기";font-size:13px}
+.strategy[open] summary::after{content:"접기"}
+.strategy summary span{grid-area:2/1/3/3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:#172c2a;font-size:15px;margin-top:3px}
+.strategy[open] summary span{display:none}
+.strategy p{padding-bottom:14px}
 .tabs{position:sticky;top:0;z-index:1;gap:24px;background:#f5f7f6;border-bottom:1px solid #cedbd6;margin:14px 0 18px}
 .tabs a{font-size:16px;padding:10px 4px;color:var(--muted);font-weight:600}
 .tabs [aria-current]{color:var(--green);box-shadow:inset 0 -3px var(--green)}

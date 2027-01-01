@@ -226,6 +226,8 @@ else:
 if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
     call('agent','defer','--reason','겹치는 표본','--resume','새 표본 제공')
 else:
+    if 'strategy' not in ctx:
+        call('agent','strategy','--text','기존 설명이 틀렸으므로 다른 질문부터 찾는다')
     call('agent','assign','discover-question','--question','무엇을 더 알아낼 수 있을까?',
          '--reason','기존 가설의 반증','--observation','기존 설명과 다른 표본')
 """)

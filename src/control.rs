@@ -444,17 +444,18 @@ impl Lab {
                 rows.extend(self.notices(root, commit));
             }
             "updates" => rows = self.updates(&[]),
-            "ongoing" => {
-                rows = self
-                    .tasks
-                    .iter()
-                    .filter(|t| !t.done())
-                    .map(|t| t.view(false))
-                    .collect()
+            "ongoing" | "tasks" => {
+                for t in self.tasks.iter().filter(|t| group == "tasks" || !t.done()) {
+                    let mut row = t.view(false);
+                    // 배정 당시의 전략 전문은 과제 상세에서만 읽는다.
+                    if let Some(choice) = row["choice"].as_object_mut() {
+                        choice.remove("strategy");
+                    }
+                    rows.push(row);
+                }
             }
             "rejected" => rows.extend(self.rejected.iter().rev().cloned()),
             "attempts" => rows.extend(self.attempts()),
-            "tasks" => rows.extend(self.tasks.iter().map(|t| t.view(false))),
             _ => {
                 let kind = match group {
                     "questions" => "Question",

@@ -107,6 +107,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
  const p=await open(390);
  if(x.scenario==='dashboard'){
     for(const v of [p,await open(1280,x.read)]){
+       await text(v,'Director가 아직 전략을 작성하지 않았습니다.');
+       assert.equal(await v.locator('details.strategy').count(),0);
        for(const id of ['H-001','H-002']){
           const h=v.locator('[data-hypothesis="'+id+'"]');
           assert.equal(await h.count(),1);
@@ -320,7 +322,17 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await fit(p);
  }else if(x.scenario==='decisions'){
     for(const v of [await open(1280,x.read),p]){
+        const strategy=v.locator('details.strategy');
+        const lead='반복 측정 때문에 결과가 달라졌을까?';
+        const full=lead+'\n\n집단을 바꿔서 대조한다. <표본 A & B>';
+        assert.equal(await strategy.locator('summary span').innerText(),lead);
+        assert(!await strategy.locator('p').isVisible());
+        await strategy.getByText('Director의 현재 전략').click();
+        assert.equal(await strategy.locator('p').innerText(),full);
+        assert(!await strategy.locator('summary span').isVisible());
+        await fit(v);
         await switchTo(v,'연구 질문');
+        assert.equal(await strategy.locator('summary span').innerText(),lead);
         await text(v,'중복 측정에 영향을 받는다.');
         await text(v,'별도 집단에서도 같은가?');
         await text(v,'아직 검토된 답이 없습니다.');
@@ -331,10 +343,15 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
         await text(v,'답변 대기');
         await v.locator('section:not(.assignments) > .entry').getByText('관측이 독립적인가?').waitFor();
         await v.getByText('Director의 현재 전략').click();
-        await text(v,'집단을 바꿔서 대조한다');
+        assert.equal(await strategy.locator('p').innerText(),full);
         await v.getByText('최근 선택과 이유').click();
         await text(v,'반복 측정과 새 표본 구별');
+        await v.locator('section.assignments').getByRole('link',{name:/^T-1 ·/}).click();
+        await v.getByText('배정 당시 Director 전략').click();
+        await text(v,'먼저 표본 수에 따른 편향을 확인한다.');
+        assert(!await v.locator('main').innerText().then(s=>s.includes(lead)));
         await fit(v);
+        await link(v,'demo 연구실');
         await switchTo(v,'받은 편지함');
         assert.equal(await v.locator('.badge').innerText(),'2');
         await text(v,'독립 표본에서 반복한 관측');
