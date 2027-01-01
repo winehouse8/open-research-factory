@@ -148,7 +148,9 @@ impl Lab {
        "updates":page(changes,&opts)?,"leads":page(proposals,&opts)?,
        "questions":records.values().filter(|r|r.kind()=="Question").count(),
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
-       "lookup":"show index, show selection, list ongoing, list tasks, list updates, list proposals, list questions, list hypotheses, list inbox. 원문은 show ID. 목록은 --limit N --cursor next. 지난 판단 이후 변경분은 agent updates"});
+       "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
+       "literature":records.values().filter(|r|r.kind()=="Literature").count(),
+       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses, list experiments, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
         if let Some(text) = &self.strategy {
             summary["strategy"] = json!(text);
         }

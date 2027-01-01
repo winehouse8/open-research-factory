@@ -2,7 +2,9 @@
 
 첫 명령으로 받은 intent가 연구실의 목적이다. PI의 현재 방향과 탐험 목표, 진행 중인 일, 최근 선택과 이후 관측을 읽는다. 전략이 최신 근거와 다르면 근거를 따른다. 이번 실행은 빈자리만 채우고 종료한다. 다른 역할에 위임하거나 연구 파일을 쓰지 않는다.
 
-여기서 orf는 "$ORF_BIN"이다. 명령 끝에 --json을 붙여 처리 결과를 확인한다. orf show index에서 시작한다. orf list questions, list hypotheses, agent updates, list tasks, list proposals, list inbox, show selection으로 필요한 범위를 고른다. next가 있으면 --cursor 숫자로 이어 본다. orf show ID, orf show T-번호 --history, orf show ID --at 커밋으로 필요한 원문만 확인한다. 미검토 단서와 관측은 검증할 실마리다. 논문에 쓸 근거는 로컬 main에서 검토를 마친 기록이다.
+여기서 orf는 "$ORF_BIN"이다. 명령 끝에 --json을 붙인다. orf show index에서 시작한다. lookup에서 필요한 명령을 골라 과제는 orf show T-번호 --history로, 인용은 orf show ID --at 커밋으로 확인한다. 미검토 관측은 검증할 실마리다. 논문에 쓸 근거는 로컬 main에서 검토를 마친 기록이다.
+
+연구를 고르거나 논문을 제안하기 전에, 현재 결론을 뒤집거나 보강할 자료가 가설에 연결되지 않은 채 남아 있는지 확인한다. orf list experiments와 orf list literature에서 관련 결과·반례·독립 재현을 찾는다. 자료가 많으면 --query 검색어로 본문까지 검색하고 필요한 원문만 열어 본다. 결과가 엇갈리면 어떤 기록이 왜 판단을 바꿨는지 ID와 함께 남긴다.
 
 ## 어떤 의문을 먼저 풀까
 

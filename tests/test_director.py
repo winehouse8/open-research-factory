@@ -200,6 +200,33 @@ else: defer()
         self.assertTrue(self.task()['problem'])
         self.assertEqual(self.cli('status')['tasks'],1)
 
+    @case('7.04b','ARC-PICK-069 ARC-PICK-072 ARC-FRAME-025')
+    def test_unlinked_evidence(self):
+        self.seed()
+        self.doc('EXP-001','','기존 결과는 8%p 개선')
+        self.doc('EXP-002','','중복을 제거한 대조에서는 0%p 개선')
+        self.doc('LIT-001','x-rf-results: [R1]\n','동일 개체를 나누어 평가한 논문')
+        self.commit()
+        self.run_lab("""
+if not ctx['recent']['total']:
+    assert (ctx['experiments'],ctx['literature'])==(2,1)
+    assert '0%p' not in str(ctx)
+    assert '연결되지' in ctx['instructions']['common']
+    for kind,term in [('experiments','중복'),('literature','동일 개체')]:
+        assert 'list '+kind in ctx['lookup'] and '--query' in ctx['lookup']
+        row,=call('list',kind,'--query',term)['items']
+        assert 'text' not in row and row['commit']==ctx['commit']
+        record=call('show',row['id'],'--at',row['commit'])
+        assert term in record['text']
+        if kind=='experiments':
+            assert '0%p' in record['text'] and row['id']=='EXP-002'
+    assign('revisit','H-001',why='EXP-002에서 중복 제거 후 차이가 사라졌다')
+else: defer()
+""",slots=1)
+        self.tasks(1)
+        self.assertIn('EXP-002',self.task()['choice']['reason'])
+        self.assertEqual(self.cli('list','rejected')['total'],0)
+
     @case('7.05','ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008')
     def test_revisit_question(self):
         self.seed(1,questions=2)
