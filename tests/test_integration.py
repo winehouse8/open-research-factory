@@ -272,16 +272,20 @@ else:
     else:
         call('agent','approve','--current','--checked','--text','보완 확인')
     call('agent','approve','--current','--checked','--text','종료한 실행',fail=True)
+    print("종료 후 판정 차단 "+task['submitted'],file=__import__('sys').stderr,flush=True)
 """)
         self.study()
         first=self.run_agent('prepare','assigned')['submitted']
         t=self.run_agent('revise','assigned')
         self.assertEqual(t['role'],'researcher')
+        # 실제 판정 뒤에 보낸 명령까지 거부됐는지 확인하고 다음 실행을 요청한다.
+        self.wait_log('종료 후 판정 차단 '+first)
         self.doc('Q-002')
         base=self.commit()
         final=self.run_agent('correct','assigned')['submitted']
         self.assertNotEqual(first,final)
         t=self.run_agent('review','done')
+        self.wait_log('종료 후 판정 차단 '+final)
         verdicts=[x['detail'] for x in t['history'] if 'decision' in x['detail']]
         self.assertEqual([(d['decision'],d['submitted']) for d in verdicts],[('revise',first),('approve',final)])
         self.assertEqual(verdicts[-1]['base'],base)
