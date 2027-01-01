@@ -215,7 +215,14 @@ fn discovery(d: &mut Value) -> Result<()> {
 }
 
 // 새 실행과 기존 데이터의 재분석을 구별한다. 이전 시도의 표를 새 결과로 덮지 않는다.
-fn check_attempts(t: &Task, work: &Path, sha: &str, docs: &Records, study: &Value) -> Result<()> {
+fn check_attempts(
+    t: &Task,
+    work: &Path,
+    sha: &str,
+    files: &[String],
+    docs: &Records,
+    study: &Value,
+) -> Result<()> {
     let attempts = t.attempts();
     let mut latest = std::collections::BTreeMap::new();
     for a in &attempts {
@@ -251,28 +258,45 @@ fn check_attempts(t: &Task, work: &Path, sha: &str, docs: &Records, study: &Valu
             a["id"]
         );
     }
-    if let Some(prev) = &t.submitted {
-        for path in crate::merge::changed(work, prev, sha)? {
-            let Some(id) = store::artifact_owner(&path).filter(|_| !path.contains("/code/")) else {
+    // 다른 과제가 main에 넣은 표는 이번 과제의 측정이 아니다.
+    for path in files {
+        let Some(id) = store::artifact_owner(path).filter(|_| !path.contains("/code/")) else {
+            continue;
+        };
+        if reason(id) {
+            continue;
+        }
+        let reference = if let Some(a) = latest.get(id).filter(|a| a["submission"].is_null()) {
+            // 업데이트 전에 종료한 시도에는 결과 커밋이 없다.
+            let Some(commit) = a["result_commit"].as_str() else {
                 continue;
             };
-            if latest.get(id).is_some_and(|a| a["submission"].is_null()) || reason(id) {
+            commit
+        } else if let Some(prev) = &t.submitted {
+            let doc = store::path_for(id)?;
+            if store::git(work, &["ls-tree", prev, "--", &doc])?.is_empty() {
                 continue;
             }
-            // 보완 과정에서 새로 제안된 실험과 기존 실험의 표 수정을 구별한다.
-            ensure!(
-                store::git(
-                    work,
-                    &[
-                        "cat-file",
-                        "-e",
-                        &format!("{prev}:{}", store::path_for(id)?)
-                    ]
-                )
-                .is_err(),
-                "{id} · 결과표가 바뀌었습니다. 다시 실행할 때는 agent start와 finish로 새 시도를 기록하세요. 실행 없는 정정·재분석이면 study.reanalysis[{id}]에 원자료와 이유를 남기세요"
-            );
-        }
+            prev
+        } else {
+            continue;
+        };
+        ensure!(
+            store::git(
+                work,
+                &[
+                    "diff",
+                    "--name-only",
+                    "--no-renames",
+                    reference,
+                    sha,
+                    "--",
+                    path
+                ]
+            )?
+            .is_empty(),
+            "{id} · {path}가 바뀌었습니다. 다시 실행할 때는 agent start와 finish로 새 시도를 기록하세요. 실행 없는 정정·재분석이면 study.reanalysis[{id}]에 원자료와 이유를 남기세요"
+        );
     }
     Ok(())
 }
@@ -312,7 +336,7 @@ pub fn inspect(
     let docs = store::submission(root, &base, work, &tree)?;
     check_paths(work, &tree, &docs, &files, settings)?;
     check_records(t, &before, &docs, &files, study)?;
-    check_attempts(t, work, sha, &docs, study)?;
+    check_attempts(t, work, sha, &files, &docs, study)?;
     for (id, r) in docs
         .iter()
         .filter(|(_, r)| r.kind() == "Hypothesis" && files.contains(&r.path))

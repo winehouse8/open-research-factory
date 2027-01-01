@@ -355,6 +355,9 @@ if author:
     else:
         assert a['id']=='A-2' and 'A-2' in offer(draft(),fail=True)
         doc.write_text(doc.read_text().replace('A-1','A-2'))
+        table.write_text('value\n999\n')
+        assert '재분석' in offer(draft(),fail=True)
+        table.write_text('value\n2\n')
     offer(draft())
 elif sum(e['event']=='registered' for e in task['history'])<3:
     revise()
@@ -417,6 +420,33 @@ else:
         self.assertEqual(len(rows),3)
         for i,a in enumerate(rows[1:],2):
             self.assertEqual(self.git('show',a['result_commit']+':research/experiments/EXP-1-1/values.csv'),'v\n'+str(i))
+
+    @case('2.17f','ARC-EXP-007 ARC-REVIEW-024')
+    def test_revision_excludes_upstream_csv(self):
+        self.seed()
+        p=self.doc('EXP-001','x-rf-results: [R1]\n','[자료](results.csv)')
+        table=p.parent/'results.csv'
+        table.write_text('x\n1\n')
+        self.commit()
+        self.worker(STUDY + r"""
+if author:
+    if task['submitted']:
+        git('merge','--no-edit','refs/orf/base')
+    with Path('research/index.md').open('a') as index:
+        index.write('추가 검토\n')
+    offer(draft())
+else:
+    revise()
+""")
+        self.study()
+        self.run_agent('submit','assigned')
+        self.run_agent('review','assigned')
+        p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2'))
+        table.write_text('x\n2\n')
+        self.commit()
+        t=self.run_agent('amend','assigned')
+        self.assertEqual(t['role'],'research-reviewer')
+        self.assertEqual(self.git('show',t['submitted']+':'+str(table.relative_to(self.root))),'x\n2')
 
     @case('2.17b','ARC-EXP-006 ARC-REVIEW-020 SYS-EVID-005 ARC-EVID-006')
     def test_csv_revision(self):
