@@ -107,6 +107,8 @@ def review():
     else:
         assert doc['uses'][0]['ref']=='EXP-001@2#mean'
         assert comparison(expected) in doc['text']
+    call('agent','observe','--source',source.split('@')[0],'--test','중복된 표본을 한 번씩만 세어 기준값을 계산',
+         '--text',f'표본 {len(observed)}개 평균 {expected:g}과 본문 대조')
     call('agent','approve',*pair,'--checked','--text','원자료와 결과, 인용 판본과 저장소 구조를 확인함')
 
 

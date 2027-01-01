@@ -430,7 +430,16 @@ impl Lab {
                         "이번 검토에서 확인할 자료 ID 필요"
                     );
                     note["test"] = json!(test);
-                    note["source_commit"] = json!(task.candidate);
+                    let candidate = task.candidate.as_deref().context("병합 후보 필요")?;
+                    note["review_commit"] = json!(candidate);
+                    if source.contains('@') {
+                        note["source_commit"] =
+                            json!(store::historical(root, &task.base, source)?.0);
+                    } else {
+                        // 보완 요청 뒤에도 검토한 실험의 본문과 첨부 자료가 남아야 한다.
+                        store::git(root, &["update-ref", &task.ref_for(candidate), candidate])?;
+                        note["source_commit"] = json!(candidate);
+                    }
                 } else if let Ok((commit, _)) = store::historical(root, &task.base, source) {
                     note["source_commit"] = json!(commit);
                 } else if let Ok(path) = store::path_for(source)
@@ -562,12 +571,13 @@ impl Lab {
                     }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
                     for id in ctx["review_checks"].as_array().context("검토 목록 없음")? {
+                        let id = id.as_str().context("검토 출처 필요")?;
                         ensure!(
                             task.history.iter().any(|e| e["run"] == run
                                 && e["event"] == "observation"
                                 && e["detail"]["test"].is_string()
-                                && e["detail"]["source"] == *id
-                                && e["detail"]["source_commit"] == ctx["task"]["candidate"]),
+                                && e["detail"]["source"] == id
+                                && e["detail"]["review_commit"] == ctx["task"]["candidate"]),
                             "{} 검증 필요 · agent observe --source {} --test 검사방법 --text 직접확인한결과",
                             id,
                             id
@@ -696,9 +706,12 @@ impl Task {
             .is_some_and(|v| v.starts_with("대상 제한"))
     }
     pub fn registered(&self, oid: &str) -> bool {
-        self.history
-            .iter()
-            .any(|e| e["event"] == "registered" && e["detail"]["commit"] == oid)
+        self.history.iter().any(|e| {
+            (e["event"] == "registered" && e["detail"]["commit"] == oid)
+                || (e["event"] == "observation"
+                    && e["detail"]["test"].is_string()
+                    && e["detail"]["source_commit"] == oid)
+        })
     }
     pub fn links(&self, lab: &str, event: &Value) -> Value {
         let detail = &event["detail"];

@@ -56,7 +56,7 @@ impl Task {
             }
         }
         if let Some(citation) = self.citation() {
-            ids.insert(store::reference(citation)?.0.to_owned());
+            ids.insert(citation.to_owned());
         }
         Ok(ids)
     }

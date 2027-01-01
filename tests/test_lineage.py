@@ -327,9 +327,10 @@ if author:
     git('commit','-qm','근거 확인')
     call('agent','submit','HEAD','--text','중복 확인','--study',json.dumps(synthetic_study('대조')))
 else:
-    assert ctx['review_checks']==['LIT-001']
+    assert ctx['review_checks']==['LIT-001@1#R1']
     call('agent','approve','--current','--checked','--text','표 일치',fail=True)
-    call('agent','observe','--source','LIT-001','--test','두 논문의 표본 ID 대조','--text','같은 표본을 확인')
+    call('agent','observe','--source','LIT-001','--test','다른 판본','--text','전체 논문만 대조',fail=True)
+    call('agent','observe','--source','LIT-001@1#R1','--test','두 논문의 표본 ID 대조','--text','같은 표본을 확인')
     call('agent','approve','--current','--checked','--text','중복 집계 없음')
 """)
         args=('recheck','H-001','--source','LIT-001@1#R1','--reason','표본 중복')
@@ -348,3 +349,36 @@ else:
         self.run_agent('reassess','assigned')
         self.run_agent('check','done')
         self.assertEqual(self.cli('show','H-001')['version'],2)
+
+    @case('4.23','SYS-CLI-031 ARC-REVIEW-022')
+    def test_original_and_changed_experiment(self):
+        self.seed(1)
+        self.doc('EXP-001','x-rf-results: [R1]\n','입력 오류')
+        self.record('H-001',[('EXP-001@1#R1','반례')])
+        self.commit()
+        old=self.git('rev-parse','main')
+        self.worker(r"""
+if author:
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('@1#R1','@2#R2')+'\n새 입력을 확인했다.\n')
+    x=Path('research/experiments/EXP-001/experiment.md')
+    x.write_text(x.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('R1','R2').replace('입력 오류','수정된 입력'))
+    git('add',p,x)
+    git('commit','-qm','실험 입력 정정')
+    call('agent','submit','HEAD','--text','수정 확인','--study',json.dumps(synthetic_study('대조')))
+else:
+    assert ctx['review_checks']==['EXP-001','EXP-001@1#R1']
+    call('agent','observe','--source','EXP-001','--test','수정본 입력','--text','수정 확인')
+    call('agent','approve','--current','--checked','--text','수정본만 대조',fail=True)
+    call('agent','observe','--source','EXP-001@1#R1','--test','원래 입력','--text','오류 확인')
+    call('agent','approve','--current','--checked','--text','두 판본 차이 대조')
+""")
+        self.assertIn('recheck',self.cli('show','H-001')['allowed'])
+        self.cli('recheck','H-001','--source','EXP-001@1#R1','--reason','입력 오류')
+        self.cli('set','mode','running')
+        self.run_agent('reassess','assigned')
+        self.run_agent('check','done')
+        new,original=[e['detail'] for e in self.task()['history'] if e['event']=='observation' and 'test' in e['detail']]
+        self.assertEqual(original['source_commit'],old)
+        self.assertEqual(new['source_commit'],self.git('rev-parse','main'))
+        self.assertEqual(original['review_commit'],new['source_commit'])

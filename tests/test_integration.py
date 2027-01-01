@@ -355,5 +355,8 @@ else:
         t=self.run_agent('verify','done')
         proof=[e for e in t['history'] if e['detail'].get('test')]
         self.assertEqual(len(proof),3)
-        self.assertNotEqual(proof[0]['detail']['source_commit'],t['candidate'])
+        original=proof[0]['detail']['source_commit']
+        self.assertNotEqual(original,t['candidate'])
+        self.assertNotIn('두 번째부터',self.cli('show','EXP-1-1','--at',original)['text'])
+        self.assertIn('두 번째부터',self.cli('show','EXP-1-1')['text'])
         self.assertEqual(proof[-1]['detail']['source_commit'],t['candidate'])

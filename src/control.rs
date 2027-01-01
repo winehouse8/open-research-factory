@@ -403,6 +403,12 @@ impl Lab {
                 value["allowed"] = json!(["set active", "set priority"]);
             }
         }
+        if owner && matches!(r.kind(), "Question" | "Hypothesis") {
+            value["allowed"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!("recheck"));
+        }
         Ok(value)
     }
     pub fn list(
