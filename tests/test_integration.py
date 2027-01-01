@@ -79,7 +79,7 @@ else:
         self.assertIn('내 설명',self.git('show',first+':'+index))
         self.assertIn('두 결과를 대조한 설명',self.git('show','main:'+index))
 
-    @case('2.17', 'SYS-EXP-001 ARC-EXP-006 ARC-REVIEW-013 ARC-MERGE-009')
+    @case('2.17', 'SYS-EXP-001 SYS-EXP-012 ARC-EXP-006 ARC-REVIEW-013 ARC-MERGE-009')
     def test_result_csv(self):
         self.seed()
         self.worker(STUDY + r"""
@@ -90,14 +90,18 @@ if author:
     d.mkdir()
     csv=d/'results.csv'
     csv.write_bytes(b'seed,value\r\n1,0.75\r\n')
-    git('add',str(csv))
+    pairs=d/'pairs.csv'
+    pairs.write_bytes(b'seed,"held,out",correction,other,c1,c2\r\n1,0.75,0.75,0.75,5,5\r\n2,"0.1",0.1,0.1,5,5\r\n3,0.25,0.25,0.75,5,5\r\n')
+    git('add',str(csv),str(pairs))
     git('commit','-qm','관측값 저장')
-    call('agent','finish',a['id'],'--outcome','관측','--log',str(csv),'--result','0.75')
+    result=call('agent','finish',a['id'],'--outcome','관측','--log',str(csv),'--result','0.75')
+    assert result['equal_columns']==[dict(file='pairs.csv',columns=['held,out','correction'])]
     with (d.parent/'index.md').open('a') as index:
         index.write('- [EXP-1-1](EXP-1-1/experiment.md) — 반복 관측\n')
     (d/'experiment.md').write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 단일 관측\nx-rf-results: [A-1]\n---\n[원자료](results.csv)\n')
     offer(draft())
 else:
+    assert ctx['review_attempts'][0]['equal_columns']==[dict(file='pairs.csv',columns=['held,out','correction'])]
     assert 'results.csv' in ctx['diff'] and '+1,0.75' in ctx['diff']
     call('agent','observe','--source','EXP-1-1','--alternative','반복 관측이 독립 표본으로 집계됨','--test','원자료 행과 분모를 대조','--text','반복 표본은 하나뿐이다')
     approve()
@@ -391,7 +395,7 @@ else:
             self.assertEqual(self.git('show',a['code_commit']+folder+'code/run.py'),f'print({i})')
             self.assertEqual(self.git('show',a['submission']+folder+'results.csv'),'value\n'+str(i))
 
-    @case('2.17e','ARC-EXP-007 ARC-EXP-003 SYS-EXP-001')
+    @case('2.17e','ARC-EXP-007 ARC-EXP-003 SYS-EXP-001 SYS-EXP-012')
     def test_reanalysis_and_two_attempts_before_submission(self):
         self.seed()
         self.worker(STUDY+r"""
@@ -419,9 +423,16 @@ if author:
             table.write_text('v\n%d\n'%n)
             end=['agent','finish',a['id'],'--outcome','관측','--log',str(table),'--result',str(n)]
             assert 'commit' in call(*end,fail=True)
+            if n==2:
+                (d/'first.csv').write_text('a,b,c,d\n1,1,u,u\n2,2,v,v\n')
+                git('add',str(d/'first.csv'))
             git('add',str(table))
             git('commit','-qm','측정값')
-            call(*end)
+            result=call(*end)
+            if n==2:
+                assert [x['columns'] for x in result['equal_columns']]==[['a','b'],['c','d']]
+            else:
+                assert 'equal_columns' not in result
         p.write_text(p.read_text().replace('[R1]','[A-3]'))
         offer(draft())
 else:

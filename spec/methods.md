@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T22:50:57Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T23:44:19Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -133,6 +133,12 @@ sources:
 결과 CSV를 바꾸면 [실험의 새 판본](evidence.md#arc-evid-006)에 함께 제출한다. 파일 위치는 [실험 기록 형식](../content/install.md#5-실행기와-연구자가-공유하는-구조)을 따른다.
 
 ## 가설과 연결
+
+### SYS-EXP-012
+
+실험 시도에서 바뀐 결과 CSV에 행에 따라 값이 변하면서 모든 행에서 서로 같은 열이 있으면 시스템은 그 파일과 열을 시도 종료 때 Researcher에게, 검토 때 Research Reviewer에게 알려야 한다.
+
+[결과 판본](#arc-exp-006)이 남는 시도에서 첫 행을 열 이름으로 읽고 같은 표 안의 셀을 문자열로 비교한다. 값이 같다는 사실만으로 [측정이 독립적인지](review.md#arc-review-022) 판정하거나 제출을 막지 않는다. 이 비교를 할 수 없어도 시도 종료는 기록한다.
 
 ### SYS-METHOD-004
 

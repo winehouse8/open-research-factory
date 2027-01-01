@@ -19,6 +19,67 @@ fn committed(work: &std::path::Path, path: &str) -> Result<String> {
     Ok(store::git(work, &["rev-parse", "HEAD"])?.trim().to_owned())
 }
 
+// 한 행씩 읽으며 지금까지 모두 같았던 열만 같은 그룹에 남긴다.
+// 값이 고정된 설정 열은 제외한다. 값의 일치만으로 측정의 독립성을 판정하지 않는다.
+fn equal_columns(text: &str) -> Option<Vec<Vec<String>>> {
+    let mut table = csv::Reader::from_reader(text.as_bytes());
+    let names = table.headers().ok()?.clone();
+    let mut rows = table.records();
+    let first = rows.next()?.ok()?;
+    let mut group = vec![0; names.len()];
+    let mut varies = vec![false; names.len()];
+    for row in std::iter::once(Ok(first.clone())).chain(rows) {
+        let row = row.ok()?;
+        let mut seen = std::collections::HashMap::new();
+        for (i, value) in row.iter().enumerate() {
+            varies[i] |= first.get(i) != Some(value);
+            group[i] = *seen.entry((group[i], value)).or_insert(i);
+        }
+        if seen.len() == names.len() {
+            return Some(Vec::new());
+        }
+    }
+    let mut sets = vec![Vec::new(); names.len()];
+    for (i, name) in names.iter().enumerate() {
+        if varies[i] {
+            sets[group[i]].push(name.to_owned());
+        }
+    }
+    sets.retain(|set| set.len() > 1);
+    Some(sets)
+}
+
+// 한 시도의 시작과 종료 사이에 바뀐 결과만 비교한다. 보조 검사가 종료 기록을 막지 않는다.
+fn compare_tables(work: &std::path::Path, exp: &str, start: &str, end: &str) -> Result<Vec<Value>> {
+    let dir = format!("research/experiments/{exp}/");
+    let files = store::git(
+        work,
+        &[
+            "diff",
+            "--name-only",
+            "-z",
+            "--no-renames",
+            "--diff-filter=AM",
+            start,
+            end,
+            "--",
+            &format!(":(glob){dir}*.csv"),
+        ],
+    )?;
+    let mut matches = vec![];
+    for path in files.split_terminator('\0') {
+        let Ok(text) = store::git(work, &["show", &format!("{end}:{path}")]) else {
+            continue;
+        };
+        if let Some(groups) = equal_columns(&text) {
+            for columns in groups {
+                matches.push(json!({"file":path.trim_start_matches(&dir),"columns":columns}));
+            }
+        }
+    }
+    Ok(matches)
+}
+
 impl crate::task::Task {
     pub fn unfinished_attempts(&self) -> Vec<Value> {
         self.attempts()
@@ -133,9 +194,13 @@ impl Lab {
                         &format!("research/experiments/{id}/code/"),
                     ],
                 )?;
-                pairs.push(json!({"experiment":id,"id":row["id"],"code_commit":code,
+                let mut pair = json!({"experiment":id,"id":row["id"],"code_commit":code,
                     "gap":crate::director::brief(&row["plan"]["gap"]),
-                    "result_commit":row["result_commit"],"changed":changes.lines().collect::<Vec<_>>()}));
+                    "result_commit":row["result_commit"],"changed":changes.lines().collect::<Vec<_>>()});
+                if let Some(columns) = row.get("equal_columns") {
+                    pair["equal_columns"] = columns.clone();
+                }
+                pairs.push(pair);
             }
         }
         Ok(pairs)
@@ -176,7 +241,14 @@ impl Lab {
             if matches!(opts["outcome"], "관측" | "판별력 부족") {
                 let exp = a["experiment"].as_str().context("실험 ID 없음")?;
                 let path = format!(":(glob)research/experiments/{exp}/**/*.csv");
-                v["result_commit"] = json!(committed(work, &path)?);
+                let end = committed(work, &path)?;
+                if let Some(code) = a["code_commit"].as_str()
+                    && let Ok(matches) = compare_tables(work, exp, code, &end)
+                    && !matches.is_empty()
+                {
+                    v["equal_columns"] = json!(matches);
+                }
+                v["result_commit"] = json!(end);
             }
             t.event("finished", v.clone());
             return Ok(v);
