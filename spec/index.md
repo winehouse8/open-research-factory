@@ -7,7 +7,7 @@ license: "MIT"
 
 # 시스템 명세
 
-[한 연구가 다음 연구로 이어지는 과정](cycle.md)부터 읽는다. [운영 방법](../content/personal-ai.md), [요구사항별 시험](../DEVELOPMENT.md#전체-요구사항-검증)과 [남은 선택](open.md)을 따로 확인할 수 있다.
+[프레임워크 설계 철학](../FRAMEWORK_PHILOSOPHY.md)을 먼저 읽고 [연구 한 사이클](cycle.md)에서 각 역할의 책임을 확인한다. [운영 방법](../content/personal-ai.md), [요구사항별 시험](../DEVELOPMENT.md#전체-요구사항-검증)과 [남은 선택](open.md)을 따로 확인할 수 있다.
 
 ## 한 사이클과 사람의 역할
 

@@ -6,6 +6,8 @@ Open Research Factory는 AI와 함께 가설을 세우고 실험을 검토하는
 
 Director가 이전 과제에서 무엇을 알아냈고 무엇이 여전히 불분명한지 확인한 뒤 다음 연구를 제안합니다. Researcher는 조사와 실험 방법을 고릅니다. 한 명의 Research Reviewer가 반론과 근거를 독립적으로 검토하고, 필요한 보완을 거친 판본만 실행기가 병합합니다.
 
+[프레임워크 설계 철학](FRAMEWORK_PHILOSOPHY.md)에서 설계 원칙을, [시스템 명세](spec/index.md)에서 구체적인 동작과 책임을 확인할 수 있습니다.
+
 ## 빠른 시작
 
 이 코드가 있는 Git 작업본의 루트에서 실행하세요. 검증 환경은 Apple Silicon Mac, Xcode 명령줄 도구의 Git 2.50.1과 Python 3.9.6, Rust 1.101.0입니다. Cargo와 Rust 2024 지원, `git merge-tree --write-tree`, `/usr/bin/python3`, `/usr/bin/sandbox-exec`가 필요합니다. 역할 실행은 현재 macOS에서만 지원합니다.
