@@ -35,7 +35,6 @@ pub struct Lab {
     pub rounds: u64,
     pub rejected: Vec<Value>,
     pub seen: Vec<usize>,
-    #[serde(skip)]
     pub strategy: Option<String>,
     pub requests: BTreeMap<String, crate::task::Request>,
     pub tasks: Vec<crate::task::Task>,
@@ -107,6 +106,7 @@ impl ServerState {
                     && labs.insert(name.to_owned(), root).is_none(),
                 "중복되거나 다른 연구실 경로"
             );
+            read(&db, name)?.export_strategy(state, name);
         }
         Ok(Self {
             runtime: crate::runtime::Runtime::new(state)?,
@@ -179,6 +179,7 @@ impl ServerState {
             .db
             .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let mut lab = read(&tx, &name)?;
+        let previous_strategy = lab.strategy.clone();
         let result = if let [op, provider, flag, version] = input.args.as_slice()
             && op == "connect"
         {
@@ -238,6 +239,9 @@ impl ServerState {
             save(&tx, &name, &mut lab)?;
         }
         tx.commit()?;
+        if lab.strategy != previous_strategy {
+            lab.export_strategy(&self.runtime.state, &name);
+        }
         with_diff(&self.db, &name, result)
     }
     pub fn maintain(&mut self, auto: bool) -> Result<()> {
@@ -275,16 +279,39 @@ fn read(db: &Connection, name: &str) -> Result<Lab> {
         r.get::<_, String>(0)
     })?;
     let mut lab: Lab = serde_json::from_str(&raw)?;
-    let path = crate::director::strategy_path(
-        Path::new(db.path().context("DB 경로 없음")?)
+    // 기존 연구실은 현재 전략이 파일에만 있다. 첫 저장부터 확정된 판단과 함께 읽는다.
+    if lab.strategy.is_none() {
+        let state = Path::new(db.path().context("DB 경로 없음")?)
             .parent()
-            .context("상태 경로 없음")?,
-        name,
-    );
-    if path.try_exists()? {
-        lab.strategy = Some(fs::read_to_string(path)?)
+            .context("상태 경로 없음")?;
+        let path = strategy_path(state, name);
+        if path.try_exists()? {
+            lab.strategy = Some(fs::read_to_string(path)?);
+        }
     }
     Ok(lab)
+}
+fn strategy_path(state: &Path, name: &str) -> PathBuf {
+    state.join("strategies").join(name).join("strategy.md")
+}
+impl Lab {
+    // DB 확정 뒤에만 파일을 갱신한다. 그 사이에 중단되면 서버를 다시 열 때 복원한다.
+    fn export_strategy(&self, state: &Path, name: &str) {
+        let Some(text) = self.strategy.as_deref() else {
+            return;
+        };
+        let path = strategy_path(state, name);
+        if fs::read_to_string(&path).as_deref().ok() == Some(text) {
+            return;
+        }
+        let tmp = path.with_extension("tmp");
+        if let Err(e) = fs::create_dir_all(path.parent().unwrap())
+            .and_then(|_| fs::write(&tmp, text))
+            .and_then(|_| fs::rename(tmp, path))
+        {
+            eprintln!("{name} 전략 파일 갱신 실패 · {e}");
+        }
+    }
 }
 // 원문과 이력의 연결은 같은 트랜잭션에 저장한다. 기존 이력도 첫 저장 때 분리된다.
 fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {

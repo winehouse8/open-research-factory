@@ -78,7 +78,7 @@ impl Runtime {
             .find(|s| s.token == token && s.name == name)
             .context("인증 실패")?;
         let Some(idx) = session.idx else {
-            return lab.direct(root, &self.state, name, &mut session.context, args);
+            return lab.direct(root, name, &mut session.context, args);
         };
         lab.agent(
             (idx, session.run),

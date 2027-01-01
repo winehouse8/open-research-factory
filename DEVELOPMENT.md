@@ -7,7 +7,7 @@
 3. `src/task.rs`가 지금 실행 중인 담당자의 명령과 이력을 관리한다. Researcher가 과제별 Git 사본에 작업하고 한 명의 Research Reviewer가 결과와 반례를 확인한다. 보완은 같은 과제로 돌아온다.
 4. `src/submission.rs`가 제출 시점, `src/merge.rs`가 통합 시점의 기준을 확인한다. 검토한 판본만 로컬 `main`에 반영한다. 다음 배정에서 원래 의문과 검토된 답을 대조한다.
 
-검토된 지식은 Git에, 과제와 설정은 SQLite에 남는다. Director가 필요할 때 갱신하는 `strategy.md`는 서버 상태 폴더의 `strategies/<연구실 이름>/`에 있다. 새 연구실로 시작한다. 이전 형식의 DB와 작업 사본을 가져오지 않는다.
+검토된 지식은 Git에, 과제와 설정은 SQLite에 남는다. Director의 전략은 배정이나 보류가 확정될 때 SQLite에 함께 저장된다. 서버 상태 폴더의 `strategies/<연구실 이름>/strategy.md`는 이 전략을 읽기 위한 파일이다. 새 연구실로 시작한다. 이전 형식의 DB와 작업 사본을 가져오지 않는다.
 
 ## 시나리오 시험
 

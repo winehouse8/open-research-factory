@@ -7,14 +7,8 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::Path;
 
-pub fn strategy_path(state: &Path, lab: &str) -> PathBuf {
-    state.join("strategies").join(lab).join("strategy.md")
-}
 fn valid_strategy(text: &str) -> bool {
     !text.trim().is_empty() && text.chars().count() <= 1000
 }
@@ -63,7 +57,7 @@ pub fn lead_index(rows: &[Value]) -> Result<Value> {
 impl Lab {
     pub fn recent(&self) -> Value {
         let items: Vec<_> = self.tasks.iter().rev().filter(|t| t.action != "verify").take(10)
-     .map(|t|json!({"task":t.id,"action":t.action,"target":t.target,"question":t.choice["question"],"reason":t.choice["reason"]})).collect();
+     .map(|t|json!({"task":t.id,"stage":t.stage,"action":t.action,"target":t.target,"question":t.choice["question"],"reason":t.choice["reason"]})).collect();
         let explored = items.iter().filter(|v| v["action"] != "exploit").count();
         let percent = if items.is_empty() {
             None
@@ -221,7 +215,7 @@ impl Lab {
         );
         ensure!(
             decision["strategy"].as_str().is_some_and(valid_strategy),
-            "과제마다 먼저 orf agent strategy --text 로 최신 상황을 반영한 전략을 1~1,000자로 저장한 뒤 이번 과제를 다시 제안하세요"
+            "과제마다 먼저 orf agent strategy --text 로 최신 상황을 반영한 전략 초안을 1~1,000자로 제출한 뒤 이번 과제를 다시 제안하세요"
         );
         decision["commit"] = json!(commit);
         decision["version"] = basis["version"].clone();
@@ -235,7 +229,6 @@ impl Lab {
     pub fn direct(
         &mut self,
         root: &Path,
-        state: &Path,
         name: &str,
         ctx: &mut Value,
         args: &[String],
@@ -259,14 +252,9 @@ impl Lab {
                         && basis["commit"] == store::head(root)?,
                     "판단 기준이 바뀌어 이전 전략을 유지했습니다"
                 );
-                let path = strategy_path(state, name);
-                fs::create_dir_all(path.parent().unwrap())?;
-                let tmp = path.with_extension("tmp");
-                fs::write(&tmp, text)?;
-                fs::rename(tmp, path)?;
-                // 이번 실행에서 명시적으로 갱신한 전략만 다음 한 건에 쓰인다.
+                // 초안은 이 Director 실행에만 남긴다. 거절된 제안은 같은 실행에서 고칠 수 있다.
                 ctx["pending_strategy"] = json!(text);
-                Ok(json!({"saved":true}))
+                Ok(json!({"draft":true}))
             }
             ["agent", "assign", action, rest @ ..] => {
                 let o = options(rest, &["target", "question", "reason", "observation"])?;
@@ -278,12 +266,12 @@ impl Lab {
                 let decision = json!({
                     "question":read("question")?, "reason":read("reason")?,
                     "observation":read("observation")?,
-                    "strategy":self.strategy.as_deref().filter(|s|ctx["pending_strategy"]==*s)
+                    "strategy":ctx["pending_strategy"]
                 });
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
                     Ok(id) => {
-                        ctx["pending_strategy"].take();
+                        self.strategy = ctx["pending_strategy"].take().as_str().map(str::to_owned);
                         Ok(json!({"accepted":true,"task":id}))
                     }
                     Err(e) => {
@@ -304,6 +292,9 @@ impl Lab {
                     o.get("reason").context("보류 이유 필요")?,
                     o.get("resume").context("재개 조건 필요")?,
                 );
+                if let Some(text) = ctx["pending_strategy"].take().as_str() {
+                    self.strategy = Some(text.to_owned());
+                }
                 Ok(json!({"deferred":true}))
             }
             ["agent", "paper", rest @ ..] => {

@@ -86,7 +86,7 @@ else:
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
-    @case('7.02','ARC-RUN-019 ARC-PICK-065 ARC-PICK-066 ARC-PICK-051 ARC-PICK-063 SYS-PICK-043')
+    @case('7.02','ARC-STORE-011 ARC-STORE-027 ARC-STORE-029 ARC-RUN-019 ARC-PICK-065 ARC-PICK-066 ARC-PICK-051 ARC-PICK-063 SYS-PICK-043')
     def test_partial_and_stale(self):
         self.seed(2)
         self.run_lab("""
@@ -94,14 +94,18 @@ n=ctx['recent']['total']
 if n==0:
     call('agent','strategy','--text','첫 가설부터 확인한다')
     assign('exploit','H-001')
+    call('agent','strategy','--text','배정 전 중단된 초안')
     raise SystemExit(7)
 elif n==1 and ctx['recent']['goal']!=19:
+    assert ctx['strategy']=='첫 가설부터 확인한다'
     assert ctx['slots']==1 and ctx['ongoing']['items'][0]['target']=='H-001'
     assert '중단' in str(call('list','inbox'))
     call('agent','strategy','--text','다른 가설 검토 중')
+    assign('exploit','H-001',fail=True)  # 중복 제안 거절 뒤에도 이전 전략을 유지한다.
     while call('show','settings')['exploration']!=19: time.sleep(.05)
     assign('exploit','H-002',fail=True)
 elif n==1:
+    assert ctx['strategy']=='첫 가설부터 확인한다'
     assert 'agent strategy' in assign('exploit','H-002',fail=True)
     assert [h['id'] for h in call('list','hypotheses','--availability','ready','--evidence','unknown')['items']]==['H-002']
     call('agent','strategy','--text','새 설정에 따라 두 번째 가설을 검토한다')
@@ -112,15 +116,18 @@ assert '허용' in call('agent','assign','discover-question',fail=True)
 while call('status')['tasks']<2:time.sleep(.06)
 wait_for_input('입력 대기')
 """)
-        self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='다른 가설 검토 중')
+        self.until(lambda:self.cli('list','rejected'),lambda x:x['total']==2)
+        self.assertEqual(self.cli('show','strategy'),{'task':'T-1','text':'첫 가설부터 확인한다'})
+        self.assertEqual((self.base/'state/strategies/demo/strategy.md').read_text(),'첫 가설부터 확인한다')
         self.cli('set','exploration',19)
         rows=self.tasks(2)
         self.assertEqual([r['target'] for r in rows],['H-001','H-002'])
         self.assertEqual([r['choice']['round'] for r in rows],[1,3])
         rejected=self.cli('list','rejected')['items']
-        self.assertEqual(len(rejected),3)
+        self.assertEqual(len(rejected),4)
         self.assertEqual(rejected[-1]['accepted'],1)
         self.assertIn('변경',rejected[1]['reason'])
+        self.assertEqual(rejected[1]['proposal']['strategy'],'다른 가설 검토 중')
         self.assertEqual(rejected[0]['target'],'H-002')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
@@ -145,7 +152,7 @@ wait_for_input('새 표본 요청')
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
         self.assertEqual(self.cli('show','assignments')['total'],1)
 
-    @case('7.02c','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
+    @case('7.02c','ARC-STORE-027 ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
     def test_defer_until_result(self):
         from test_resources import PLAN
         self.seed()
@@ -169,6 +176,12 @@ while call('show','strategy')['text']!='실험 결과 도착': time.sleep(.05)
         self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='실험 결과 도착' or self.cli('status')['director_runs']>2)
         self.assertEqual(self.cli('status')['director_runs'],2)
         self.assertEqual(self.cli('show','strategy')['text'],'실험 결과 도착')
+        path=self.base/'state/strategies/demo/strategy.md'
+        self.stop()
+        path.write_text('갱신 전에 중단된 파일')
+        self.start()
+        self.assertEqual(self.cli('show','strategy')['text'],'실험 결과 도착')
+        self.assertEqual(path.read_text(),'실험 결과 도착')
         self.assertEqual(self.cli('list','rejected')['total'],0)
 
     @case('7.03','SYS-PICK-059 SYS-PICK-067 SYS-CLI-033 ARC-PICK-037 ARC-PICK-012')

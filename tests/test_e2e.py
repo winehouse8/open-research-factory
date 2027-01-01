@@ -25,6 +25,7 @@ else:
     call('agent','strategy','--text','먼저 중복을 제거하고 독립 표본을 대조한다')
     why='표본이 독립적인지 확인'
     if ctx['recent']['total']:
+        assert ctx['recent']['items'][0]['stage']=='done'
         assert any(x['reviewed'] and x['task']=='T-1' for x in ctx['updates']['items'])
         old=call('show','T-1','--history')
         assert any(e['detail'].get('decision')=='revise' for e in old['history'])
@@ -56,7 +57,7 @@ else:
         self.assertEqual(self.git('rev-list','--count','--merges','main'),'2')
         return first
 
-    @case("2.13", "ARC-FRAME-019 SYS-CYCLE-009 SYS-CYCLE-021 ARC-CYCLE-034 ARC-CYCLE-037 ARC-STORE-007 SYS-STORE-008 ARC-STORE-011 ARC-STORE-001 ARC-REVIEW-019")
+    @case("2.13", "SYS-PICK-059 ARC-PICK-060 ARC-FRAME-019 SYS-CYCLE-009 SYS-CYCLE-021 ARC-CYCLE-034 ARC-CYCLE-037 ARC-STORE-007 SYS-STORE-008 ARC-STORE-011 ARC-STORE-001 ARC-REVIEW-019")
     def test_second_depends_on_first(self):
         first=self.launch_two()
         t=self.task()
