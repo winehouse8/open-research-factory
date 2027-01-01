@@ -68,6 +68,15 @@ impl Task {
                 summary[key] = crate::director::brief(value);
             }
         }
+        if let Some(sources) = discovery["sources"].as_array().filter(|s| !s.is_empty()) {
+            let limits = sources
+                .iter()
+                .filter_map(|s| s["limit"].as_str())
+                .collect::<Vec<_>>()
+                .join(" / ");
+            summary["source_count"] = json!(sources.len());
+            summary["limits"] = crate::director::brief(&json!(limits));
+        }
         Some(summary)
     }
     pub fn done(&self) -> bool {

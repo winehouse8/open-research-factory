@@ -119,6 +119,7 @@ if author:
     assert 'limit' in offer(draft(discovery=partial),fail=True)
     partial['sources'][0]['limit']='sample.py 12행 · 중복 추출, 수정본은 미확인'
     assert 'implementation' in offer(draft(discovery=partial),fail=True)
+    partial['sources'].append(dict(url='https://example.invalid/model/config',limit='설정과 원본만 확인. '*36))
     partial['implementation']='저자 코드에서 같은 표본이 두 번 뽑힐 수 있음을 확인했다.'
     offer(draft(discovery=partial))
 else:
@@ -126,6 +127,7 @@ else:
     assert summary['scope']=='표본 추출 논문과 저자 구현'
     assert '추출 방법' in summary['prior']
     assert '두 번' in summary['implementation']
+    assert '수정본은 미확인' in summary['limits'] and summary['limits'].endswith('…')
     report=next(e['detail'] for e in task['history'] if e['event']=='report' and e['detail'].get('commit')==task['submitted'])
     assert '12행' in report['study']['discovery']['sources'][0]['limit']
     approve('기존 구현이 같은 표본을 중복 추출하는 점을 확인했다')
@@ -145,11 +147,16 @@ else:
             self.assertEqual(row['task'],origin)
             self.assertIn('두 번',row['implementation'])
             self.assertNotIn('sources',row)
+            self.assertEqual(row['source_count'],2)
+            self.assertIn('수정본은 미확인',row['limits'])
+            self.assertIn('설정과 원본만 확인',row['limits'])
+            self.assertTrue(row['limits'].endswith('…'))
         self.worker(STUDY+r"""
 summary=call('agent','context','--summary')
 before=summary['origin_discovery']
 assert before==call('show',task['target'],'--at',ctx['commit'])['origin_discovery']
 assert before['task']=='T-1' and '두 번' in before['implementation']
+assert '수정본은 미확인' in before['limits'] and before['limits'].endswith('…')
 assert 'discovery' not in summary['task']
 if author: submit('추출 방법이 달라 같은 표본을 한 번만 센다.')
 else: approve()
