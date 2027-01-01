@@ -342,6 +342,16 @@ impl Lab {
         let mut value = r.describe(id, commit, lab);
         // related에는 단순 인용도 섞인다. 소속은 가설이 명시한 질문으로만 정한다.
         if matches!(r.kind(), "Question" | "Hypothesis") {
+            // ID 모양이나 최근 수정 과제로 등록 경로를 추측하지 않는다.
+            value["origin"] = records
+                .first_added
+                .get(&r.path)
+                .and_then(|commit| {
+                    self.tasks
+                        .iter()
+                        .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
+                })
+                .map_or(Value::Null, |t| json!({"task":t.id,"action":t.action}));
             let question = r.kind() == "Question";
             let links: Vec<_> = r
                 .related

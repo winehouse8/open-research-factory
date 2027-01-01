@@ -24,9 +24,9 @@
 
 `submit` 또는 `--preview`가 통합 충돌을 알리면 작업 사본에서 안내된 `git merge --no-edit <커밋 ID>`를 실행한다. 실행 시작 때의 `refs/orf/base`보다 새 판본일 수 있다. 충돌을 해결하고 해당 파일을 `git add`한 뒤 병합 중이면 `git commit --no-edit`으로 마친다. 보고와 비교 근거를 갱신해 같은 실행에서 `orf agent submit HEAD`로 다시 제출한다.
 
-`--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. `next`에는 질문을 유지하거나 다시 묻는 이유와 후속 제안에 대한 판단을 담는다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 후속 실험에서는 이전 실험 ID와 한계를 적고 실제로 해결됐는지 밝힌다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
+`--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. `next`에는 관측을 바탕으로 새 제안을 하거나 기존 질문을 유지한 이유를 담는다. 연구 도중 독립적인 질문이나 예측을 찾았다면 새 ID와 근거를 밝히고 문서·색인을 같은 제출본에 포함한다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 후속 실험에서는 이전 실험 ID와 한계를 적고 실제로 해결됐는지 밝힌다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
 
-- 발굴은 `discovery`에 `scope, prior`와 `sources` 목록을 쓴다. 원문마다 `url`(URL 또는 DOI), `limit`을 적는다. 찾지 못했다면 `date, no_hits`를 적는다.
+- 발굴 과제에서만 `discovery`에 `scope, prior`와 `sources` 목록을 쓴다. 원문마다 `url`(URL 또는 DOI), `limit`을 적는다. 찾지 못했다면 `date, no_hits`를 적는다.
 - 새 가설, `task.focus`의 기존 가설, 이번에 수정하거나 순위를 옮긴 기존 가설마다 `pairs[가설ID]`에 `importance`와 `novelty`를 각각 `["상위ID > 하위ID | 이번 근거로 유지하거나 바꾼 이유", …]`로 쓴다. 문헌·실험만 제출해도 `task.focus`를 다시 비교한다. `novelty`의 이유에 양쪽의 선행 결과와 남은 예측을 비교한다. 상대가 없으면 해당 항목은 생략한다. 기존 가설끼리 순서를 바꾸면 `rank_reason`에 변경 이유를 쓴다.
 - 처음부터 보류하거나 보류로 바꾸면 `hold_reason, resume`에 근거와 재개 조건을 쓴다. 보류를 풀 때는 `hold_reason`에 무엇이 바뀌었는지 쓴다.
 

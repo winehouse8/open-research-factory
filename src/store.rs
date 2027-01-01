@@ -215,46 +215,56 @@ impl Drop for Blobs {
 // 파일마다 최신순을 보존해야 정정 당시에 이미 있던 결과만 대조할 수 있다.
 pub struct History<'a> {
     root: &'a Path,
-    rev: &'a str,
     paths: BTreeMap<String, Vec<String>>,
     headers: BTreeMap<String, Vec<Value>>,
     batch: Option<Blobs>,
 }
 impl<'a> History<'a> {
-    fn new(root: &'a Path, rev: &'a str) -> Self {
-        Self {
+    fn new(root: &'a Path, rev: &str, added: &mut BTreeMap<String, String>) -> Result<Self> {
+        // main의 이력을 한 번 읽어 문서 판본과 최초 추가 커밋을 함께 찾는다.
+        let log = git(
             root,
-            rev,
-            paths: BTreeMap::new(),
+            &[
+                "log",
+                "--first-parent",
+                "--no-renames",
+                "--raw",
+                "--no-abbrev",
+                "-z",
+                "--format=%H",
+                "--diff-filter=AMT",
+                rev,
+                "--",
+                ":(glob)research/**/*.md",
+            ],
+        )?;
+        let mut paths = BTreeMap::<String, Vec<String>>::new();
+        let mut rows = log.split_terminator('\0');
+        let mut commit = "";
+        while let Some(row) = rows.next() {
+            if oid(row) {
+                commit = row;
+                continue;
+            }
+            let name = rows.next().context("Git 이력 경로 누락")?;
+            let mut info = row.split_whitespace();
+            let blob = info.nth(3).context("Git 이력 형식")?;
+            paths.entry(name.into()).or_default().push(blob.into());
+            if info.next() == Some("A") {
+                // 최신순이므로 맨 마지막 추가가 최초 등록이다.
+                added.insert(name.into(), commit.into());
+            }
+        }
+        Ok(Self {
+            root,
+            paths,
             headers: BTreeMap::new(),
             batch: None,
-        }
+        })
     }
     pub fn versions(&mut self, id: &str) -> Result<&[Value]> {
         let path = path_for(id)?;
         if self.batch.is_none() {
-            let log = git(
-                self.root,
-                &[
-                    "log",
-                    "--first-parent",
-                    "--no-renames",
-                    "--raw",
-                    "--no-abbrev",
-                    "-z",
-                    "--format=",
-                    "--diff-filter=AMT",
-                    self.rev,
-                    "--",
-                    ":(glob)research/**/*.md",
-                ],
-            )?;
-            let mut rows = log.split_terminator('\0');
-            while let Some(row) = rows.next() {
-                let name = rows.next().context("Git 이력 경로 누락")?;
-                let blob = row.split_whitespace().nth(3).context("Git 이력 형식")?;
-                self.paths.entry(name.into()).or_default().push(blob.into());
-            }
             self.batch = Some(Blobs::new(self.root)?);
         }
         if !self.headers.contains_key(id) {
@@ -315,6 +325,7 @@ impl Record {
 }
 #[derive(Default)]
 pub struct Records {
+    pub first_added: BTreeMap<String, String>,
     pub rows: BTreeMap<String, Record>,
     pub problems: BTreeMap<String, String>,
     pub ranking_error: Option<String>,
@@ -590,7 +601,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
     if let Err(e) = ranking {
         records.ranking_error = Some(format!("research/ranking.md · {e}"));
     }
-    let mut history = History::new(root, rev);
+    let mut history = History::new(root, rev, &mut records.first_added)?;
     let mut edges = vec![];
     for (id, r) in &records.rows {
         let check = (|| -> Result<()> {

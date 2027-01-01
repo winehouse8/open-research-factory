@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T05:57:45Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T06:26:47Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -12,7 +12,7 @@ sources:
 
 # 문헌 조사와 실험
 
-**새 질문과 새 가설을 찾을 때는 인터넷 선행연구와 연구실 기록을 함께 살핀다.** Researcher가 [연구자 지침](../content/prompts/researcher.md)에 따라 구체적인 방법과 순서를 정한다. 문헌(Literature)은 다른 연구가 확인한 결과다. 실험(Experiment)은 연구실이 직접 수행한 비교다. 같은 기록을 여러 가설에서 [재사용](records.md#arc-store-007)할 수 있다.
+**발굴 과제에서는 인터넷 선행연구와 연구실 기록을 함께 살핀다.** 기존 가설을 연구하다 떠오른 제안은 [같은 과제에서 검토](cycle.md#sys-cycle-041)한다. Researcher가 [연구자 지침](../content/prompts/researcher.md)에 따라 구체적인 방법과 순서를 정한다. 문헌(Literature)은 다른 연구가 확인한 결과다. 실험(Experiment)은 연구실이 직접 수행한 비교다. 같은 기록을 여러 가설에서 [재사용](records.md#arc-store-007)할 수 있다.
 
 ## 새 질문과 새 가설 발굴
 

@@ -734,7 +734,7 @@ else:approve()
         self.assertIn('최종 관측',self.cli('show','LIT-001@3#R1')['text'])
         self.cli('show','LIT-001@2#R1',fail=True)
 
-    @case("3.13q", "SYS-CYCLE-014 ARC-REVIEW-023 SYS-REVIEW-006 ARC-CYCLE-006")
+    @case("3.13q", "SYS-CYCLE-014 ARC-REVIEW-023 SYS-REVIEW-006 ARC-CYCLE-006 SYS-CYCLE-041")
     def test_question_reflection(self):
         """일반 연구에서 다음 실험만 적은 보고를 보완하고 질문을 유지하거나 새로 제안한다."""
         self.seed()
@@ -743,7 +743,7 @@ guide=ctx['instructions']['common']
 first=task['id']=='T-1'
 result='같은 조건에서 결과가 반복됐다.' if first else '이전 규칙이 돌아오자 잊었던 답이 다시 정답이 됐다.'
 if author:
-    for cue in ('질문의 전제','실험이나 판단','새 질문이나 가설','next'):
+    for cue in ('질문의 전제','실험이나 판단','새 질문이나 가설','next','예상','다른 설명','독립적으로 반증','같은 과제'):
         assert cue in guide,cue
     if not task['submitted']:
         with open('research/index.md','a') as f:f.write('\\n'+result+'\\n')
@@ -759,7 +759,7 @@ if author:
         with open('research/index.md','a') as f:f.write('\\n'+decision+'\\n')
         offer(draft(observation=result,next=decision))
 else:
-    for cue in ('질문의 전제','next','새 제안'):
+    for cue in ('질문의 전제','next','새 제안','다른 설명','같은 과제'):
         assert cue in guide,cue
     latest=next(e['detail']['study']['next'] for e in reversed(task['history']) if 'study' in e['detail'])
     if latest=='다음 실험을 반복한다.':

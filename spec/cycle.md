@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T03:15:40Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T06:26:47Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -16,7 +16,7 @@ sources:
 
 ## 실행기가 관리하는 흐름
 
-모든 실행은 [PI가 작성한 연구 목적](records.md#arc-store-014)을 읽고 시작한다. 새 질문과 새 가설을 발굴할 때는 [인터넷 선행연구와 연구실 기록](methods.md#sys-method-007)을 함께 살핀다.
+모든 실행은 [PI가 작성한 연구 목적](records.md#arc-store-014)을 읽고 시작한다. 발굴 과제에서는 [인터넷 선행연구와 연구실 기록](methods.md#sys-method-007)을 함께 살핀다.
 
 ```mermaid
 flowchart TD
@@ -33,8 +33,10 @@ flowchart TD
     D -->|이 가설의 추가 연구 보류 제안| N["근거와 재개 조건 보고 · SYS-CYCLE-031"]
     N --> Q
     D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
-    E --> Q["질문의 전제와 후속 제안 검토 · SYS-CYCLE-014"]
-    Q --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
+    E --> Q{"관측에서 독립된 질문이나 예측이 나왔나? · SYS-CYCLE-014"}
+    Q -->|있음| J["출발 근거와 연결해 같은 과제에서 제안 · SYS-CYCLE-041"]
+    J --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
+    Q -->|없음| U
     U --> M{"최신 main과 통합 가능 · ARC-REVIEW-024"}
     M -->|충돌| C1["같은 실행에서 해결 후 다시 제출 · ARC-REVIEW-024"]
     C1 --> U
@@ -231,7 +233,13 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 
 매 사이클에서 결과를 정리할 때 시스템은 Researcher가 이번 근거에 비춰 질문의 전제를 다시 살피고 새 질문이나 가설을 제안할 가치가 있는지 판단한 이유를 과제 보고에 남기도록 해야 한다.
 
-다르게 물으면 어떤 실험이나 판단이 달라지는지 설명한다. 기존 질문이 적절하면 유지할 이유로 충분하다. 첫 질문을 찾을 때는 연구 목적에서 출발해 어떤 문제를 물을 가치가 있는지 살핀다. 독립된 질문과 기존 질문에서 확인할 조건은 [질문 등록 기준](questions.md#arc-question-004)으로 구분한다.
+예상과 달랐거나 아직 설명하지 못한 관측에서 출발한다. 다른 설명이 맞으면 어떤 예측이 달라지는지, 질문의 전제를 바꾸면 어떤 판단이 달라지는지 살핀다. 기존 연구를 이어 가는 편이 좋다면 그 이유로 충분하다.
+
+### SYS-CYCLE-041
+
+기존 가설을 연구하다 독립된 [질문](questions.md#arc-question-004)이나 [예측](questions.md#arc-hyp-009)을 찾으면 시스템은 Researcher가 출발 근거와 연결한 새 문서를 같은 과제의 [제출본](review.md#arc-review-018)에 포함하도록 안내해야 한다.
+
+발굴 과제를 다시 뽑을 필요가 없다. 같은 예측을 더 정밀하게 측정하는 일은 [기존 가설의 후속 연구](questions.md#arc-hyp-003)로 남긴다. [완료 횟수](#sys-cycle-012)는 처음 선택한 가설에만 더한다.
 
 ### ARC-CYCLE-037
 

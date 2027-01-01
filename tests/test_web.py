@@ -73,6 +73,57 @@ else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 
         self.commit()
         browser(self,'reading',title=title,lead=lead,before=before)
 
+    @case("6.01e","SYS-HAI-033 SYS-HAI-034 SYS-HAI-014 SYS-CYCLE-041 SYS-CYCLE-012 ARC-HYP-008")
+    def test_idea_origins(self):
+        """초기 문서·기존 문서 수정·재시작·복수 소속·검토 전 초안을 구분한다."""
+        self.seed()
+        # 과제 ID와 모양이 같아도 과제 시작 전에 있던 문서다.
+        self.doc('Q-2-9')
+        self.commit()
+        self.worker((ROOT/'tests/study.py').read_text()+r"""
+if author:
+    q=call('agent','record-id','Q',1)['id']
+    add_doc(q,'어떤 조건에서 차이가 날까?', '', '[출발점](Q-001.md)')
+    if task['action']=='exploit':
+        add_doc('Q-2-9','기존 질문','', '설명 정정')
+        f=Path('research/questions/Q-2-9.md')
+        f.write_text(f.read_text().replace('rev: 1','rev: 2'))
+        h=call('agent','record-id','H',1)['id']
+        add_doc(h,'노출 순서를 바꾸면 잊는 양이 달라진다',
+                'x-rf-questions: [Q-001, Q-2-1]\nx-rf-hold: false\nx-rf-evidence: 미판별\n',
+                '[기존 질문](../questions/Q-001.md) [새 질문](../questions/Q-2-1.md) [기존 가설](H-001.md)')
+        ranking(['H-001',h],['H-001',h])
+        comparison=dict(importance=f'H-001 > {h} | 적용 범위',novelty=f'H-001 > {h} | 기존 설명 범위')
+        offer(draft(observation='노출 수가 같아도 결과가 달랐다',next=f'{q}와 {h}에서 노출 순서의 영향을 구별한다',
+                    pairs={'H-001':comparison,h:comparison}))
+    elif task['action']=='revisit':
+        # 다른 과제에서 문서를 수정해도 첫 등록 과제는 바뀌지 않는다.
+        f=Path('research/questions/Q-1-1.md')
+        f.write_text(f.read_text().replace('rev: 1','rev: 2')+'추가 관측')
+        comparison={k:'H-001 > H-2-1 | 앞선 연구와 같은 이유' for k in ('importance','novelty')}
+        offer(draft(next=q+'를 별도로 조사한다',pairs={task['focus']:comparison}))
+    else:
+        offer(draft(next=q+'를 별도로 조사한다'))
+else:
+    approve('질문과 예측을 확인했다',*(['--rank-checked'] if ctx['rank_check_required'] else []))
+""")
+        for i,w in enumerate(((0,100,0,0),(100,0,0,0),(0,0,0,100)),1):
+            self.weights(*w)
+            self.cli('set','mode','running')
+            tid=f'T-{i}'
+            self.assertEqual(self.pulse(f'start-{i}')['task'],tid)
+            self.run_agent(f'write-{i}','assigned',tid)
+            if i==2:
+                self.assertEqual(self.cli('list','hypotheses')['total'],1)
+                browser(self,'origins',pending=True)
+            self.run_agent(f'review-{i}','done',tid)
+        self.start()
+        self.assertIsNone(self.cli('show','Q-2-9')['origin'])
+        self.assertEqual(self.cli('show','Q-1-1')['version'],2)
+        self.assertEqual(self.cli('show','Q-3-1')['origin'],dict(action='revisit',task='T-3'))
+        self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1'))
+        browser(self,'origins',pending=False)
+
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
     def test_sources(self):
         self.seed()

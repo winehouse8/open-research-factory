@@ -524,12 +524,47 @@ fn view(
     Ok(html)
 }
 
+// 질문별 목록을 펼치기 전, 문서 하나를 한 번만 센다.
+fn idea_origins(html: &mut String, questions: &[Value], hypotheses: &[Value]) -> Result<()> {
+    let mut discovery = [0, 0];
+    let mut research = [0, 0];
+    let mut verify = [0, 0];
+    let mut unknown = [0, 0];
+    for (column, docs) in [questions, hypotheses].into_iter().enumerate() {
+        for doc in docs {
+            let row = match doc["origin"]["action"].as_str() {
+                Some("discover-question" | "discover-hypothesis") => &mut discovery,
+                Some("exploit" | "revisit") => &mut research,
+                Some("verify") => &mut verify,
+                _ => &mut unknown,
+            };
+            row[column] += 1;
+        }
+    }
+    html.push_str(r#"<table class="origins" aria-label="질문과 가설의 첫 등록"><thead><tr><th scope="col">처음 등록한 과제</th><th scope="col">질문</th><th scope="col">가설</th></tr></thead><tbody>"#);
+    for (label, [q, h], always_show) in [
+        ("기존 가설 연구", research, true),
+        ("발굴 과제", discovery, true),
+        ("근거 확인", verify, false),
+        ("과제 미확인", unknown, false),
+    ] {
+        if !always_show && q + h == 0 {
+            continue;
+        }
+        write!(
+            html,
+            r#"<tr><th scope="row">{label}</th><td>{q}</td><td>{h}</td></tr>"#
+        )?;
+    }
+    html.push_str("</tbody></table>");
+    Ok(())
+}
+
 // 한 가설이 여러 질문에 답해도 가설 수와 연구 횟수는 원래 기록을 기준으로 한다.
 fn question_map(html: &mut String, qs: &Value, hs: &Value) -> Result<()> {
     let questions = qs["items"].as_array().context("질문 목록 없음")?;
-    let hypotheses = hs["items"]
-        .as_array()
-        .context("가설 목록 없음")?
+    let items = hs["items"].as_array().context("가설 목록 없음")?;
+    let hypotheses = items
         .iter()
         .map(|h| (h["id"].as_str().unwrap(), h))
         .collect::<std::collections::BTreeMap<_, _>>();
@@ -539,6 +574,9 @@ fn question_map(html: &mut String, qs: &Value, hs: &Value) -> Result<()> {
         questions.len(),
         hypotheses.len()
     )?;
+    if !questions.is_empty() || !items.is_empty() {
+        idea_origins(html, questions, items)?;
+    }
     if questions.is_empty() {
         html.push_str("<section>아직 등록된 질문이 없습니다.</section>");
     }
@@ -663,6 +701,15 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         text(d, "id"),
         esc(title)
     )?;
+    if let Some(id) = d["origin"]["task"].as_str() {
+        write!(
+            html,
+            r#"<a class="origin" href="/?lab={name}&amp;id={}">처음 등록한 과제 · {} · {}</a>"#,
+            esc(id),
+            esc(id),
+            label(&d["origin"]["action"])
+        )?;
+    }
     if d["type"] == "Hypothesis" {
         related_research(
             html,

@@ -236,7 +236,7 @@ else:
         self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
         self.assertEqual(self.cli('show','H-001')['cycles'],1)
 
-    @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023")
+    @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023 SYS-CYCLE-041 SYS-HAI-033")
     def test_only_original_target_gets_credit(self):
         self.seed()
         self.worker((ROOT/'tests/study.py').read_text()+r"""
@@ -276,5 +276,7 @@ else:
                 self.assertEqual(set(comparisons),{'H-001','H-1-1'} if i==1 else {'H-2-1'})
             self.assertEqual(self.cli('show','H-001')['cycles'],1)
             for j in range(1,i+1):
-                self.assertEqual(self.cli('show',f'H-{j}-1')['cycles'],0)
+                h=self.cli('show',f'H-{j}-1')
+                self.assertEqual(h['cycles'],0)
+                self.assertEqual(h['origin'],dict(task=f'T-{j}',action='exploit' if j==1 else 'discover-hypothesis'))
         self.assertEqual(self.cli('status')['runs'],8)

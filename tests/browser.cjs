@@ -24,6 +24,30 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(!await p.locator('main').innerText().then(s=>s.includes(x.pi)||s.includes(x.read)));
     assert.equal(await p.locator('[name=chat]').count(),0);
  }
+ if(x.scenario==='origins'){
+    for(const [width,key] of [[375,x.read],[1160,x.pi]]){
+       const p=await open(width,key);
+       const table=p.getByRole('table',{name:'질문과 가설의 첫 등록'});
+       assert.equal(await table.count(),1);
+       const counts=label=>table.getByRole('row').filter({hasText:label}).getByRole('cell').allTextContents();
+       assert.deepEqual(await counts('발굴 과제'),['1','0']);
+       assert.deepEqual(await counts('기존 가설 연구'),x.pending?['0','0']:['2','1']);
+       assert.deepEqual(await counts('과제 미확인'),['2','1']);
+       await fit(p);
+       if(!x.pending){
+          const h=p.locator('[data-hypothesis="H-2-1"]');
+          assert.equal(await h.count(),2);
+          await h.first().getByRole('link').first().click();
+          await link(p,'처음 등록한 과제 · T-2 · 활용');
+          await p.getByText('연구 보고',{exact:true}).first().click();
+          await text(p,'노출 순서의 영향을 구별한다');
+          await fit(p);
+       }
+       await p.close();
+    }
+    assert.deepEqual(errors,[]);
+    return;
+ }
  if(x.scenario==='navigation'){
     const p=await open(390);
     let release;

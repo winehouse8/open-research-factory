@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 SYS-PICK-035")
+    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 SYS-PICK-035 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         exe=self.base/'codex-mock'
@@ -21,7 +21,7 @@ assert 'agent context' in sys.argv[-1] and ctx['instructions']['extra']=='추가
 assert os.environ['ORF_TOKEN'] not in str(sys.argv) and os.environ['ORF_TOKEN']!='synthetic-private-operator'
 assert all(item in sys.argv[-1] for item in [
     'refs/orf/base','agent submit HEAD','agent revise --current','agent approve --current',
-    '본 측정 전에','agent observe --source 시도ID','양쪽의 선행 결과'])
+    '본 측정 전에','agent observe --source 시도ID','양쪽의 선행 결과','같은 제출본','발굴 과제에서만'])
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy
