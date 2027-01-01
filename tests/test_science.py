@@ -729,3 +729,51 @@ else:approve()
         self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
         self.assertIn('최종 관측',self.cli('show','LIT-001@3#R1')['text'])
         self.cli('show','LIT-001@2#R1',fail=True)
+
+    @case("3.13q", "SYS-CYCLE-014 ARC-REVIEW-023 SYS-REVIEW-006 ARC-CYCLE-006")
+    def test_question_reflection(self):
+        """일반 연구에서 다음 실험만 적은 보고를 보완하고 질문을 유지하거나 새로 제안한다."""
+        self.seed()
+        self.worker(STUDY+"""
+guide=ctx['instructions']['common']
+first=task['id']=='T-1'
+result='같은 조건에서 결과가 반복됐다.' if first else '이전 규칙이 돌아오자 잊었던 답이 다시 정답이 됐다.'
+if author:
+    for cue in ('질문의 전제','실험이나 판단','새 질문이나 가설','next'):
+        assert cue in guide,cue
+    if not task['submitted']:
+        with open('research/index.md','a') as f:f.write('\\n'+result+'\\n')
+        offer(draft(observation=result,next='다음 실험을 반복한다.'))
+    else:
+        assert '질문의 전제 확인 필요' in str(task['history'])
+        if first:
+            decision='같은 조건에서 결과가 반복돼 비교 기준이 그대로다. 질문 유지, 추가 가설 없음.'
+        else:
+            decision='규칙이 돌아오면 예전 답의 가치가 달라진다. Q-2-1에서 복귀 여부를 비교한다. 새 가설은 보류한다.'
+            add_doc('Q-2-1','예전 규칙이 돌아오면 무엇을 기억해야 할까?','',
+                    '[기존 질문](Q-001.md)에서 출발했다. 규칙이 영구히 바뀐 경우와 비교한다.')
+        with open('research/index.md','a') as f:f.write('\\n'+decision+'\\n')
+        offer(draft(observation=result,next=decision))
+else:
+    for cue in ('질문의 전제','next','새 제안'):
+        assert cue in guide,cue
+    latest=next(e['detail']['study']['next'] for e in reversed(task['history']) if 'study' in e['detail'])
+    if latest=='다음 실험을 반복한다.':
+        call('agent','revise',*pair,'--text','질문의 전제 확인 필요','--reason','비교 기준에 미치는 영향 누락')
+    else:
+        assert ('질문 유지' if first else 'Q-2-1') in latest
+        assert ('Q-2-1.md' in ctx['diff']) == (not first)
+        approve('관측과 질문을 대조했다. '+latest)
+""")
+        self.weights(100,0,0,0)
+        self.cli('set','mode','running')
+        for i in (1,2):
+            self.pulse(f'choose{i}')
+            for j in range(4):
+                task=self.run_agent(f'round{i}-{j}','done' if j==3 else 'assigned',f'T-{i}')
+            self.assertEqual(task['action'],'exploit')
+            reviews=[e['detail']['decision'] for e in task['history']
+                     if e['event']=='report' and e['role']=='research-reviewer']
+            self.assertEqual(reviews,['revise','approve'])
+            self.assertEqual(self.cli('list','questions')['total'],i)
+            self.assertEqual(self.cli('list','hypotheses')['total'],1)

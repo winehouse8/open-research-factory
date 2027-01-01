@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T01:09:35Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T02:57:30Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -29,20 +29,21 @@ flowchart TD
     C -->|질문 또는 가설 발굴| S["인터넷 선행연구와 누적 기록 대조 · SYS-METHOD-007"]
     S --> E
     X["근거 변경 · 가설과 질문 확인 · ARC-EVID-013 · ARC-EVID-016"] --> Y["기존 판단을 다시 확인 · ARC-EVID-008"]
-    Y --> U
+    Y --> Q
     D -->|이 가설의 추가 연구 보류 제안| N["근거와 재개 조건 보고 · SYS-CYCLE-031"]
-    N --> U
+    N --> Q
     D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
-    E --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
+    E --> Q["질문의 전제와 후속 제안 검토 · SYS-CYCLE-014"]
+    Q --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
     U --> V["실행기가 같은 과제에 제출본 등록 · ARC-REVIEW-018"]
     V --> P{"등록한 커밋 대조 · ARC-REVIEW-012"}
     P -->|일치| F["검토 인계 · ARC-REVIEW-012"]
     P -->|불일치 또는 미확인| Z["인계 보류 · ARC-REVIEW-015"]
     Z -->|해소| P
-    F --> G{"기준 main과 제출본 검토 · ARC-REVIEW-013"}
+    F --> G{"기준 main과 제출본, 질문에 대한 판단 검토 · ARC-REVIEW-013 · ARC-REVIEW-023"}
     G -->|보완 또는 충돌| H["과제에 요청 기록 · ARC-CYCLE-035"]
     H --> R["Researcher가 같은 과제에서 보완 · ARC-CYCLE-006"]
-    R --> U
+    R --> Q
     G -->|승인과 이유 기록| I["실행기가 승인 판본과 병합 조건 확인 · ARC-MERGE-002"]
     I -->|승인 대상 일치 · 필수 조건 통과| J["자동 병합 · ARC-MERGE-003"]
     I -->|기준 또는 변경 판본 달라짐| P
@@ -225,7 +226,9 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 
 ### SYS-CYCLE-014
 
-결과를 정리한 뒤 시스템은 Researcher가 새 질문이나 가설을 제안할 가치가 있는지 검토한 결론을 남기도록 해야 한다.
+매 사이클에서 결과를 정리할 때 시스템은 Researcher가 이번 근거에 비춰 질문의 전제를 다시 살피고 새 질문이나 가설을 제안할 가치가 있는지 판단한 이유를 과제 보고에 남기도록 해야 한다.
+
+다르게 물으면 어떤 실험이나 판단이 달라지는지 설명한다. 기존 질문이 적절하면 유지할 이유로 충분하다. 첫 질문을 찾을 때는 연구 목적에서 출발해 어떤 문제를 물을 가치가 있는지 살핀다. 독립된 질문과 기존 질문에서 확인할 조건은 [질문 등록 기준](questions.md#arc-question-004)으로 구분한다.
 
 ### ARC-CYCLE-037
 

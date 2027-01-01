@@ -18,7 +18,7 @@
 
 작업 사본의 기존 변경과 직전 보완 사유를 먼저 확인한다. 작업 사본에서 `git merge-base --is-ancestor refs/orf/base HEAD`로 이번 실행의 기준 커밋을 포함했는지 확인한다. 빠졌으면 작업을 보존하고 `git merge --no-edit refs/orf/base`로 통합한다. 충돌한 파일은 양쪽 근거를 대조해 수정하고 병합 커밋까지 마친다. 파일만 복사하면 기준 커밋이 이력에 남지 않는다. 아래 기록 형식으로 `research/`에 연구 결과와 색인 링크를 작성하고 검토받을 파일만 로컬 커밋한다. 논문 파일, 임시 자료, 보고 JSON은 커밋하지 않는다. `git log -1`로 확인한 커밋을 `orf agent submit HEAD --text 요약 --study 'JSON'`으로 제출한다. 커밋 ID를 직접 옮겨 적지 않는다.
 
-`--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
+`--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. `next`에는 질문을 유지하거나 다시 묻는 이유와 후속 제안에 대한 판단을 담는다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
 
 - 발굴은 `discovery`에 `scope, prior`와 `sources` 목록을 쓴다. 원문마다 `url`(URL 또는 DOI), `limit`을 적는다. 찾지 못했다면 `date, no_hits`를 적는다.
 - 새 가설마다 `pairs[가설ID]`의 `importance, novelty` 각각에 `["상위ID > 하위ID | 이유", …]`를 쓴다. 비교 상대가 없으면 생략한다. 기존 가설끼리 순서를 바꾸면 `rank_reason`에 근거를 쓴다.

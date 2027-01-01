@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T01:01:45Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T02:57:30Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -97,6 +97,12 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 검토 판본에서 가설 순서나 구성에 변경이 있으면 시스템은 Research Reviewer가 [삽입 근거](selection.md#sys-pick-035) 또는 [재평가 사유](selection.md#sys-pick-056)를 두 순위표와 대조한 뒤에만 승인을 허용해야 한다.
 
 과학적 판단은 [근거 검토](evidence.md#arc-evid-004)를 따른다.
+
+### ARC-REVIEW-023
+
+연구 변경을 검토할 때 시스템은 Research Reviewer가 [질문을 다시 살핀 판단](cycle.md#sys-cycle-014)을 이번 관측과 한계에 비춰 독립적으로 검토하도록 해야 한다.
+
+새 제안이 없다는 이유로 보완을 요구하지 않는다. [보완과 권고의 구분](#sys-review-008)은 그대로 적용한다.
 
 ### SYS-REVIEW-006
 
