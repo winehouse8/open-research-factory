@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T06:26:47Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T06:34:43Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -34,8 +34,8 @@ flowchart TD
     N --> Q
     D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
     E --> Q{"관측에서 독립된 질문이나 예측이 나왔나? · SYS-CYCLE-014"}
-    Q -->|있음| J["출발 근거와 연결해 같은 과제에서 제안 · SYS-CYCLE-041"]
-    J --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
+    Q -->|있음| PROPOSE["출발 근거와 연결해 같은 과제에서 제안 · SYS-CYCLE-041"]
+    PROPOSE --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
     Q -->|없음| U
     U --> M{"최신 main과 통합 가능 · ARC-REVIEW-024"}
     M -->|충돌| C1["같은 실행에서 해결 후 다시 제출 · ARC-REVIEW-024"]
