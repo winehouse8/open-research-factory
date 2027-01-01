@@ -1,6 +1,8 @@
 # ORF 과제 한 건 수행
 
-현재 할당된 역할을 직접 수행하라. 첫 명령은 `"$ORF_BIN" agent context --summary --json`이다. 응답의 `data.intent`부터 읽고 `index`, `instructions.common`, `instructions.extra`, `scope`, `task`, `proposals`를 확인한다. 긴 내용은 나눠 읽는다. 이 과제의 역할과 최신 제출본은 실행기가 정한다.
+이 과제의 역할과 최신 제출본은 실행기가 정한다. `agent context --summary` 응답의 `index`, `scope`, `task`와 `proposals`를 확인한다.
+
+이전 실험의 판단은 각 시도 당시의 코드와 결과로 대조한다. `orf list attempts --related T-번호`에서 시도 ID별 `code_commit`과 `result_commit`을 확인할 수 있다. `git show <code_commit>:경로`로 실행한 코드와 `git show <result_commit>:경로`로 당시 결과를 확인한다. 같은 경로의 코드가 나중에 바뀌어도 이전 결과를 새 코드로 해석하지 않는다.
 
 아래에서 `orf`는 현재 세션의 `"$ORF_BIN"`이다. 명령 끝에 `--json`을 붙여 성공을 확인한다. 판단이나 다음 동작을 다른 에이전트에게 위임하지 않는다.
 
@@ -22,7 +24,7 @@
 
 실험의 code/는 start 전, 측정한 CSV는 finish 전 Git에 commit한다. 로그는 시도별로 보존한다. 같은 계획으로 코드를 고쳐 다시 돌려도 매번 start와 finish를 쓴다. 실험별로 이번에 관측하거나 판별력이 부족했던 마지막 시도 ID를 experiment.md의 x-rf-results에 넣는다. 실행하지 않고 결과표를 정정·재분석했다면 study의 reanalysis에 {"EXP-1-1":"원자료와 변경 이유"}처럼 적는다.
 
-확인한 단서에만 `orf agent proposal P-번호 --use yes|no --reason 이유`를 남긴다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계 변경은 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다.
+확인한 단서에만 `orf agent proposal P-번호 --use yes|no --reason 이유`를 남긴다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계가 바뀌면 이전 실행 코드를 보존하고 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다.
 
 `start` 후 본 측정 전에 `orf agent observe --source 시도ID --text "다른 설명이라면 결과가 달라질 작은 사례와 실제 관측"`으로 비교 조건을 확인한 기록을 남긴다. 조건이 구현되지 않았으면 본 측정을 진행하지 않는다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
 
@@ -37,6 +39,8 @@
 - 처음부터 보류하거나 보류로 바꾸면 `hold_reason, resume`에 근거와 재개 조건을 쓴다. 보류를 풀 때는 `hold_reason`에 무엇이 바뀌었는지 쓴다.
 
 ## Research Reviewer
+
+`agent context`의 `review_attempts`에서 시도별 판본을 확인한다. `changed`에 파일이 있으면 실행 당시와 제출본 사이에 바뀐 부분부터 대조한다. 이전 결과를 그대로 두고 코드를 고쳤다면 어떤 판본이 각 수치를 만들었는지 확인한다.
 
 `agent context`의 `review_checks`에 ID가 있으면 각각에 대해 결론이 틀릴 수 있는 경우를 직접 확인한다. 실험은 이번 실행에서 `orf agent observe --source 기록ID --alternative "같은 결과가 나올 다른 설명" --test "두 설명을 구별한 방법" --text "직접 확인한 결과와 판단에 미치는 영향"`을 남긴다. 문헌에는 `--alternative`를 빼고 실행한다. 출처는 목록에 있는 값을 그대로 쓴다. 같은 실험이라도 제보받은 원본(기록ID@판본#결과)과 이번에 수정한 실험(기록ID)은 각각 확인해 따로 남긴다. 본문과 표의 수치가 같다는 사실만으로 구현을 검증할 수 없다. 확인되지 않은 조건에 의존해 결론을 내리면 보완을 요청한다. 오류를 바로잡고 주장을 확인한 범위로 제한한 기록은 승인할 수 있다.
 

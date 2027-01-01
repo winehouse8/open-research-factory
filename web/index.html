@@ -155,6 +155,58 @@ select{display:block;font:inherit;padding:10px;border:1px solid #8ca59b;border-r
 .argument h3,.argument p,.question p,.entry p{margin:6px 0}
 .graph p{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:360px){.tabs a{font-size:12px}}
+.prompt-list{max-width:640px;margin-bottom:18px}
+.prompt-list a{display:grid;grid-template-columns:6em 1fr auto;gap:10px;align-items:center;padding:14px 2px;text-decoration:none;border-top:1px solid var(--rule)}
+.prompt-list a:last-child{padding-bottom:0}
+.prompt-list a::after{content:"";border:solid currentColor;border-width:1.5px 1.5px 0 0;width:8px;height:8px;transform:rotate(45deg)}
+.prompt-list a:hover b{text-decoration:underline}
+.prompts>p{margin-top:6px}
+.roles{margin:16px 0 20px;top:0}
+.prompt-layout{display:grid;grid-template-columns:170px minmax(0,1fr);gap:26px}
+.prompt-layout aside{align-self:start;position:sticky;top:70px;font-size:14px}
+.prompt-layout aside b{display:block;margin:8px 0;color:var(--muted);font-size:13px}
+.prompt-layout aside button,.prompts button[data-cancel]{background:transparent;color:var(--green);border-color:transparent}
+.prompt-layout aside button{display:block;padding:9px 0;width:100%;text-align:left;font-weight:550}
+.prompt-layout aside button:hover{text-decoration:underline}
+.prompt-layout section{padding:0 24px 22px;margin:0 0 18px;scroll-margin-top:66px}
+.prompt-layout .row{position:sticky;top:47px;padding:14px 0;background:white;border-bottom:1px solid var(--rule);margin-bottom:16px;flex-wrap:nowrap;gap:4px}
+.prompt-layout h2{margin:0}
+.prompt-layout h2 small{font-size:12px;font-weight:500;margin-left:5px}
+.prompt-layout [data-edit]{padding:7px 14px;font-size:14px;background:#e5f4ee;color:var(--green);border:1px solid #bfdfd5;font-weight:600;white-space:nowrap}
+.prompt-copy{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85;font-size:16px;color:#223b35;tab-size:3}
+.prompt-copy:empty::before{content:"추가 지침이 없습니다.";color:var(--muted)}
+[data-part=launch] .prompt-copy{font:14px/1.7 ui-monospace,monospace;margin-top:10px}
+body:has(#editor[open]){overflow:hidden}
+#editor{width:min(1180px,96vw);height:94vh;height:94dvh;max-width:none;max-height:none;background:white;color:inherit;padding:0;border:0;border-radius:16px}
+#editor::backdrop{background:#071f1bc4}
+#editor form{display:flex;flex-direction:column;margin:0;max-width:none;height:100%;border:none;padding:0}
+#editor textarea{flex:1;min-height:60px;margin:0;resize:none;border:solid var(--rule);border-width:1px 0;border-radius:0;padding:24px 5%;font-size:17px;line-height:1.8;tab-size:3;outline-offset:-2px}
+.editor-head,.editor-end{display:flex;align-items:center;padding:16px 4%;gap:8px}
+.editor-head div{margin-right:auto}
+.editor-head h2{margin:0;font-size:20px}
+.editor-end small{margin-left:auto}
+.editor-end button{font-size:14px;padding:6px 10px}
+#editor button{margin:0;white-space:nowrap}
+#editor [role=alert]{color:#933e1d;font-size:14px}
+#editor [role=alert]:not(:empty)+small{display:none}
+@media(max-width:700px){
+  .roles{gap:20px;margin-bottom:2px}.roles a{font-size:15px}
+  .prompt-layout{display:block}
+  .prompt-layout aside{position:static;display:flex;justify-content:space-between;gap:2px;margin-bottom:4px}
+  .prompt-layout aside b{display:none}
+  .prompt-layout aside button{font-size:13px;text-align:center;width:auto;padding:10px 2px}
+  .prompt-layout section{padding:0 14px 16px}
+  .prompt-layout .row{top:44px;padding:10px 0}
+  .prompt-layout [data-edit]{padding:9px;font-size:13px}
+  .prompt-copy{line-height:1.7}
+  #editor{border-radius:0;width:100%;height:100vh;height:100dvh}
+  #editor textarea{padding:16px;font-size:16px}
+  .editor-head,.editor-end{gap:4px;padding:10px 14px}
+  .editor-end{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .editor-head h2{font-size:18px}
+  .editor-head button{padding:9px 12px}
+  .prompt-list a{grid-template-columns:4.8em 1fr auto}
+}
 </style></head>
 <body><header><div><a href="/" id="home"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 22 16 6 25 22ZM16 6v11M7 22l9-5 9 5"/><g fill="#133b35"><circle cx="16" cy="6" r="4"/><circle cx="7" cy="22" r="4"/><circle cx="25" cy="22" r="4"/><circle cx="16" cy="17" r="2"/></g></svg>Open Research Factory</a><button id="refresh" hidden>새로고침</button></div></header>
 <main><!--content--></main>
@@ -230,14 +282,61 @@ main.addEventListener('change',e=>{
   history.replaceState({y:scrollY,strategyOpen:!!main.querySelector('details.strategy[open]')},'');
   load(url.href,true);
 });
+// 지침은 일반 텍스트로 편집하고 서버가 반환한 판본으로만 화면을 갱신한다.
+function promptEditor(){
+  const d=main.querySelector('#editor');
+  return d?.open?d:null;
+}
+function discard(d){
+  const f=d.querySelector('form'),t=f.elements.text;
+  return !f.dataset.busy&&(t.value===t.defaultValue||confirm('저장하지 않은 변경을 버릴까요?'));
+}
+main.addEventListener('click',e=>{
+  const jump=e.target.closest('[data-jump]');
+  if(jump)main.querySelector('[data-part="'+jump.dataset.jump+'"]').scrollIntoView();
+  if(e.target.closest('[data-cancel]')){
+    const d=promptEditor();
+    if(d&&discard(d))d.close();
+  }
+  const edit=e.target.closest('[data-edit]');
+  if(!edit)return;
+  const d=main.querySelector('#editor'),f=d.querySelector('form');
+  const role=edit.closest('[data-prompt]').dataset.prompt,part=edit.dataset.edit;
+  f.dataset.cmd='set instructions '+role+' --part '+part;
+  d.querySelector('h2').textContent=edit.dataset.title;
+  d.querySelector('[role=alert]').textContent='';
+  const reset=f.querySelector('[value=clear]');
+  reset.hidden=edit.dataset.custom!=='true';
+  reset.textContent=part==='extra'?'추가 지침 삭제':'기본값 복원';
+  const t=f.elements.text;
+  t.defaultValue=edit.closest('section').querySelector('.prompt-copy').textContent;
+  t.value=t.defaultValue;
+  d.oncancel=e=>{if(!discard(d))e.preventDefault()};
+  d.dataset.url=location.href;
+  d.showModal();
+  t.focus();
+  t.setSelectionRange(0,0);
+  t.scrollTop=0;
+});
+window.addEventListener('beforeunload',e=>{
+  const d=promptEditor(),t=d?.querySelector('textarea');
+  if(t&&t.value!==t.defaultValue){e.preventDefault();e.returnValue=''}
+});
 main.addEventListener('submit',async e=>{
   const f=e.target;
   if(!f.dataset.cmd)return;
   e.preventDefault();
   if(f.dataset.busy)return;
+  const editor=f.closest('#editor');
+  const clear=e.submitter?.value==='clear';
+  if(editor&&clear&&!confirm((e.submitter.textContent==='추가 지침 삭제'?'이 역할의 추가 지침을 지울까요?':'이 부분을 ORF 기본값으로 되돌릴까요?')))return;
+  if(editor){
+    f.querySelector('[role=alert]').textContent='';
+    f.elements.text.readOnly=true;
+  }
   f.dataset.busy='1';
   const args=f.dataset.cmd.split(' ');
-  if(e.submitter.value)args.push('--'+e.submitter.value);
+  if(e.submitter?.value)args.push('--'+e.submitter.value);
   else for(const [k,v] of new FormData(f)){
     if(k==='positional')args.push(v);
     else args.push('--'+k,v);
@@ -255,17 +354,25 @@ main.addEventListener('submit',async e=>{
       message.setAttribute('role','status');
       message.className='purpose';
       message.textContent=args[0]==='delete'?args[1]+' · 취소':data.data.effective||'저장했습니다.';
-      main.querySelector('nav')?.after(message);
+      if(editor){
+        const section=main.querySelector('[data-part="'+args[4]+'"]');
+        message.textContent=(clear?'설정을 초기화했습니다. ':'저장했습니다. ')+'다음 실행부터 적용됩니다.';
+        section.querySelector('.row').after(message);
+        section.scrollIntoView();
+      }else main.querySelector('nav')?.after(message);
     }
   }catch(err){
-    if(f.isConnected){
+    if(f.isConnected&&editor)editor.querySelector('[role=alert]').textContent=err.message;
+    else if(f.isConnected){
       main.querySelector('[role=alert]').textContent=err.message;
       scrollTo(0,0);
     }
-  }finally{delete f.dataset.busy}
+  }finally{delete f.dataset.busy;if(editor)f.elements.text.readOnly=false}
 });
 refresh.onclick=()=>load(location.href,false);
 onpopstate=async e=>{
+  const d=promptEditor();
+  if(d&&!discard(d)){history.pushState(null,'',d.dataset.url);return}
   if(refresh.hidden||!await load(location.href,false))return;
   if(e.state?.strategyOpen)main.querySelector('details.strategy')?.setAttribute('open','');
   scrollTo(0,e.state?.y||0);

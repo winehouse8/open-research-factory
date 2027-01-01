@@ -116,3 +116,38 @@ class Controls(Lab):
         self.cli('set','instructions','other','--text','x',fail=True)
         self.cli('set','instructions','researcher','--clear')
         self.assertEqual(self.cli('show','instructions','researcher')['extra'],'')
+
+    @case('6.06b','SYS-FRAME-011 SYS-FRAME-012 SYS-FRAME-027 ARC-FRAME-013 ARC-FRAME-014 ARC-CLI-001 ARC-FRAME-009')
+    def test_prompt_parts(self):
+        self.start('other='+str(self.install('other')))
+        def read(role,**opts):return self.cli('show','instructions',role,**opts)
+        for role in ['researcher','director','research-reviewer']:
+            built=read(role)
+            self.assertIn('agent context',built['launch'])
+            self.assertTrue(built['startup'].strip())
+            self.assertEqual(built['custom'],[])
+            self.cli('set','instructions',role,'--text','원래 추가 지침')
+            for part in ['common','startup']:
+                args=['set','instructions',role,'--part',part]
+                self.cli(*args,'--text','권한 없음',token=READ,fail=True)
+                v=read(role)['version']
+                tmp=self.base/'instruction.md'
+                tmp.write_text('---\n# 개인 원문\n\n'+role+'\n<표본> & 조건\n')
+                self.cli(*args,'--file',tmp,'--preview')
+                self.assertEqual(read(role)[part],built[part])
+                self.cli(*args,'--file',tmp,'--if-version',v)
+                r=read(role)
+                self.assertEqual((r[part],r['extra']),(tmp.read_text(),'원래 추가 지침'))
+                self.assertIn(part,r['custom'])
+                self.assertEqual(read(role,lab='other')[part],built[part])
+                self.cli(*args,'--text','새 문안','--if-version',v,fail=True)
+                self.assertEqual(read(role)[part],tmp.read_text())
+                self.cli(*args,'--text','새 문안')
+                self.assertEqual(read(role)[part],'새 문안')
+                self.cli(*args,'--clear')
+                self.assertEqual(read(role)[part],built[part])
+                self.assertEqual(read(role)['custom'],['extra'])
+            self.cli('set','instructions',role,'--clear')
+            self.assertEqual(read(role)['custom'],[])
+        self.cli('set','instructions','director','--part','launch','--text','다른 명령',fail=True)
+        self.cli('set','instructions','researcher','--part','common','--text',' ',fail=True)

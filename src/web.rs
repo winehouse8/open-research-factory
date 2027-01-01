@@ -194,7 +194,17 @@ fn view(
         html.push_str("</nav>");
     }
     match id {
-        Some("settings") => settings(&mut html, &read(&["show", "settings"])?, owner)?,
+        Some("settings") => settings(&mut html, &read(&["show", "settings"])?, owner, &name)?,
+        Some(id) if id.starts_with("prompt-") => {
+            let role = &id[7..];
+            prompt_page(
+                &mut html,
+                &name,
+                role,
+                &read(&["show", "instructions", role])?,
+                owner,
+            )?;
+        }
         Some("inbox") => {
             let inbox = read(&["list", "inbox", "--limit", "1000000"])?;
             let items = inbox["items"].as_array().context("편지함 없음")?;
@@ -1081,7 +1091,102 @@ fn pi_request(v: &Value) -> String {
     }
 }
 
-fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
+const ROLES: [(&str, &str); 3] = [
+    (crate::api::DIRECTOR, "연구 방향과 과제 배정"),
+    (crate::api::RESEARCHER, "문헌 조사와 실험"),
+    (crate::api::REVIEWER, "근거 검토와 병합 판단"),
+];
+
+fn prompt_page(
+    html: &mut String,
+    name: &str,
+    role: &str,
+    instructions: &Value,
+    owner: bool,
+) -> Result<()> {
+    let role_name = label(&Value::from(role));
+    let version = &instructions["version"];
+    write!(
+        html,
+        r#"<div class="prompts" data-prompt="{role}"><h1>역할별 프롬프트</h1>
+    <p class="meta">설정 {version}판 · 다음 실행에 적용될 내용{}</p>
+    <nav class="tabs roles" aria-label="역할 선택">"#,
+        if owner { "" } else { " · 읽기 전용" }
+    )?;
+    for (r, _) in ROLES {
+        write!(
+            html,
+            r#"<a href="/?lab={name}&amp;id=prompt-{r}"{}>{}</a>"#,
+            current(r == role),
+            label(&Value::from(r))
+        )?;
+    }
+    html.push_str(r#"</nav><div class="prompt-layout"><aside><b>이 페이지에서</b>"#);
+    let parts = [
+        ("startup", "시작 지침"),
+        ("common", "역할 지침"),
+        ("extra", "추가 지침"),
+        ("launch", "시작 명령"),
+    ];
+    for (part, title) in parts {
+        write!(
+            html,
+            r#"<button type="button" data-jump="{part}">{title}</button>"#
+        )?;
+    }
+    html.push_str("</aside><div>");
+    for (part, title) in parts {
+        let custom = instructions["custom"]
+            .as_array()
+            .is_some_and(|v| v.iter().any(|p| p == part));
+        let state = if part == "launch" {
+            "실행기 고정"
+        } else if custom {
+            "직접 작성"
+        } else if part == "extra" {
+            "미설정"
+        } else {
+            "기본값"
+        };
+        write!(
+            html,
+            r#"<section data-part="{part}"><div class="row"><h2>{title} <small>{state}</small></h2>"#
+        )?;
+        if owner && part != "launch" {
+            write!(
+                html,
+                r#"<button type="button" data-edit="{part}" data-title="{title}" data-custom="{custom}">크게 편집</button>"#
+            )?;
+        }
+        html.push_str("</div>");
+        if part == "launch" {
+            html.push_str(r#"<p class="meta">Codex가 시작할 때 이 명령으로 연구 목적과 위 지침을 가져옵니다.</p>"#);
+        }
+        write!(
+            html,
+            r#"<div class="prompt-copy" tabindex="0">{}</div></section>"#,
+            text(instructions, part)
+        )?;
+    }
+    html.push_str("</div></div>");
+    if owner {
+        write!(
+            html,
+            r#"<dialog id="editor" aria-labelledby="editor-title">
+        <form data-version="{version}">
+          <div class="editor-head"><div><small>{role_name} · 설정 {version}판</small><h2 id="editor-title"></h2></div>
+          <button type="button" data-cancel>취소</button><button type="submit">저장</button></div>
+          <textarea name="text" aria-labelledby="editor-title" spellcheck="false" required></textarea>
+          <div class="editor-end"><button type="submit" value="clear" formnovalidate>기본값 복원</button>
+          <span role="alert"></span><small>다음 실행부터 적용</small></div>
+        </form></dialog>"#
+        )?;
+    }
+    html.push_str("</div>");
+    Ok(())
+}
+
+fn settings(html: &mut String, c: &Value, owner: bool, name: &str) -> Result<()> {
     let version = &c["version"];
     write!(
         html,
@@ -1090,6 +1195,15 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         c["usage"]["researchers"],
         c["researchers"]
     )?;
+    html.push_str(r#"<section class="prompt-list"><h2>역할별 프롬프트</h2>"#);
+    for (role, note) in ROLES {
+        let title = label(&Value::from(role));
+        write!(
+            html,
+            r#"<a href="/?lab={name}&amp;id=prompt-{role}" aria-label="{title} 프롬프트"><b>{title}</b><small>{note}</small></a>"#
+        )?;
+    }
+    html.push_str("</section>");
     let model = match c["provider"].as_str() {
         Some("codex") => "연결됨 · Codex",
         Some("local") => "연결됨 · 로컬 모델 API",
@@ -1134,18 +1248,6 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         text(c, "direction"),
         c["exploration"]
     )?;
-    for role in [
-        crate::api::DIRECTOR,
-        crate::api::RESEARCHER,
-        crate::api::REVIEWER,
-    ] {
-        write!(
-            html,
-            r#"<form data-cmd="set instructions {role}" data-version="{version}"><label>{} 추가 지침<textarea name="text" required>{}</textarea></label><button>지침 저장</button><button value="clear" formnovalidate>지침 지우기</button></form>"#,
-            label(&Value::from(role)),
-            text(&c["instructions"], role)
-        )?;
-    }
     Ok(())
 }
 

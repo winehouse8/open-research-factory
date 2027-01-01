@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T16:22:02Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T16:55:32Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -269,6 +269,16 @@ Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [Dir
 설정을 열면 시스템은 사용자 권한에 따라 [연구실 운영 설정](cli.md#arc-cli-001)과 모델 연결에서 가능한 조작을 구분해 보여 줘야 한다.
 
 [PI의 연구 방향](mandate.md#sys-goal-024)과 [탐험 목표](selection.md#sys-pick-057)는 다음 연구를 고를 때 참고한다. 가동 상태, 연구자 수와 역할별 지침은 각각 정해진 시점에 적용한다. [과제 배정이나 검토 판정](mandate.md#arc-goal-023)을 설정에서 바꿀 수 없다.
+
+### SYS-HAI-053
+
+사용자가 설정에서 역할을 선택하면 시스템은 그 역할의 [지침 전문](framework.md#sys-frame-011)을 한 화면에서 이어 읽을 수 있게 해야 한다.
+
+### SYS-HAI-054
+
+PI가 지침을 편집할 때 시스템은 컴퓨터와 휴대폰에서 화면을 넓게 쓰는 편집기를 제공해야 한다.
+
+[작성·수정](framework.md#sys-frame-012)과 [기본값 복원](framework.md#sys-frame-027)은 다음 실행부터 반영한다. 저장에 실패해도 입력한 내용은 유지한다.
 
 ## 모델 연결
 

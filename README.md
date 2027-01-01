@@ -41,6 +41,7 @@ python3 tests/run.py
 - [제품 구성](spec/framework.md)에서 개발할 디렉터리와 시스템의 역할을 확인하세요.
 - [개인 AI 운영 매뉴얼](content/personal-ai.md)에서 CLI로 자료를 제안하거나 잘못 입력한 내용을 고치고 연구실을 운영하는 방법을 확인하세요.
 - [Research Reviewer 지침](content/prompts/research-reviewer.md)에서 근거와 저장소를 검토하는 기준을 확인하세요.
+- HAI 설정에서 [역할별 프롬프트](content/personal-ai.md#5-역할별-프롬프트)를 읽거나 수정하세요. 변경은 다음 실행에 적용됩니다.
 - [Researcher 지침](content/prompts/researcher.md)에서 조사·재분석·실험을 고르는 방법을 확인하세요.
 
 이 버전은 새 연구실에서 시작합니다. 이전 버전의 운영 DB와 연구 저장소는 별도로 보존하세요.

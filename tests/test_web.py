@@ -433,3 +433,12 @@ exec /usr/bin/git "$@"
         note.unlink()
         self.start()
         self.assertFalse(copy.exists())
+
+    @case('6.06c','SYS-HAI-053 SYS-HAI-054 SYS-HAI-049 SYS-FRAME-011 SYS-FRAME-012 SYS-FRAME-027 ARC-FRAME-009')
+    def test_full_prompts(self):
+        self.start()
+        self.cli('set','instructions','researcher','--text','별도의 연구실 안내')
+        parts={r:self.cli('show','instructions',r) for r in ('director','researcher','research-reviewer')}
+        browser(self,'prompts',prompts=parts)
+        self.assertEqual(self.cli('show','instructions','researcher')['extra'],'별도의 연구실 안내')
+        self.assertEqual(self.cli('show','instructions','researcher')['common'],parts['researcher']['common'])

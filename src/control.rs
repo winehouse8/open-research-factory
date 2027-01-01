@@ -72,11 +72,27 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    // 기존 연구실의 추가 지침은 역할 이름만으로 저장돼 있다.
+    fn part_key(role: &str, part: &str) -> String {
+        if part == "extra" {
+            role.to_owned()
+        } else {
+            format!("{role}/{part}")
+        }
+    }
     pub fn instructions(&self, role: &str) -> Result<Value> {
-        Ok(
-            json!({"source":format!("content/prompts/{role}.md"),"common":prompt(role)?,
-    "extra":self.instructions.get(role).map(String::as_str).unwrap_or_default(),"version":self.version}),
-        )
+        let mut data = json!({"source":format!("content/prompts/{role}.md"),
+            "common":prompt(role)?,"startup":crate::provider::startup(role)?,
+            "extra":"","version":self.version});
+        let mut custom = vec![];
+        for part in ["startup", "common", "extra"] {
+            if let Some(value) = self.instructions.get(&Self::part_key(role, part)) {
+                data[part] = json!(value);
+                custom.push(part);
+            }
+        }
+        data["custom"] = json!(custom);
+        Ok(data)
     }
     fn change(
         &mut self,
@@ -97,14 +113,20 @@ impl Settings {
             }
             ["instructions", role] => {
                 prompt(role)?;
+                let part = opts.get("part").copied().unwrap_or("extra");
+                ensure!(
+                    matches!(part, "startup" | "common" | "extra"),
+                    "지침 부분은 startup, common, extra 중 하나입니다"
+                );
+                let key = Self::part_key(role, part);
                 ensure!(
                     opts.contains_key("text") != opts.contains_key("clear"),
-                    "추가 지침 또는 --clear 필요"
+                    "지침 본문 또는 --clear 필요"
                 );
                 if let Some(text) = opts.get("text") {
-                    self.instructions.insert(role.to_string(), text.to_string());
+                    self.instructions.insert(key, text.to_string());
                 } else {
-                    self.instructions.remove(*role);
+                    self.instructions.remove(&key);
                 }
             }
             ["direction"] => {
@@ -171,7 +193,8 @@ impl Lab {
         let (what, rest) = args.split_at(i);
         let mut allowed = vec!["preview", "if-version"];
         match what.first().copied() {
-            Some("instructions" | "direction") => allowed.extend(["text", "clear"]),
+            Some("instructions") => allowed.extend(["part", "text", "clear"]),
+            Some("direction") => allowed.extend(["text", "clear"]),
             Some("scope") => allowed.push("text"),
             Some("limits") => allowed.push("researchers"),
             _ => {}

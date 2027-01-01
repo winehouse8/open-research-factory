@@ -47,6 +47,26 @@ fn codex() -> Result<Command> {
 }
 
 // Codex CLI가 도구마다 역할별 권한을 적용한다. 모델에는 현재 과제의 CLI만 전달한다.
+pub const LAUNCH: &str = r#"첫 명령으로 "$ORF_BIN" agent context --summary --json 을 실행한다. data.intent를 먼저 읽고 data.instructions 안의 startup, common, extra 지침을 모두 따라 직접 수행한다. 출력이 길면 같은 응답을 나눠 읽어라. 다른 역할에 위임하지 않는다."#;
+
+pub fn startup(role: &str) -> Result<String> {
+    if role == crate::api::DIRECTOR {
+        return Ok("이번 역할은 Director다. 다른 역할을 직접 수행하지 않는다.".into());
+    }
+    let (start, roles) = include_str!("../content/prompts/codex.md")
+        .split_once("## Researcher\n")
+        .context("연구자 안내 필요")?;
+    let (research, review) = roles
+        .split_once("## Research Reviewer\n")
+        .context("검토자 안내 필요")?;
+    let instructions = if role == crate::api::RESEARCHER {
+        research
+    } else {
+        review
+    };
+    Ok(format!("{start}\n{instructions}"))
+}
+
 pub fn codex_session(bin: &Path, author: bool, director: bool) -> Result<Command> {
     let mut cmd = codex()?;
     let access = if author { "write" } else { "read" };
@@ -79,18 +99,6 @@ pub fn codex_session(bin: &Path, author: bool, director: bool) -> Result<Command
         files.push_str(&format!(r#",{}="read""#, serde_json::to_string(&dir)?));
         paths.push(dir);
     }
-    let prompt = if director {
-        "이번 역할은 Director다. 첫 명령으로 \"$ORF_BIN\" agent context --summary --json 을 실행하고 intent와 instructions를 읽은 후 그 지시를 따른다. 다른 역할을 직접 수행하지 않는다.".to_owned()
-    } else {
-        let (start, roles) = include_str!("../content/prompts/codex.md")
-            .split_once("## Researcher\n")
-            .context("연구자 안내 필요")?;
-        let (research, review) = roles
-            .split_once("## Research Reviewer\n")
-            .context("검토자 안내 필요")?;
-        let instructions = if author { research } else { review };
-        format!("{start}\n{instructions}")
-    };
     cmd.env("PATH", env::join_paths(paths)?)
         .env("LANG", "en_US.UTF-8")
         .args(["exec", "--ignore-user-config", "--ephemeral", "--json"])
@@ -118,7 +126,8 @@ pub fn codex_session(bin: &Path, author: bool, director: bool) -> Result<Command
     if director {
         cmd.arg("--skip-git-repo-check");
     }
-    cmd.arg(prompt);
+    // 연구실에서 편집한 문구는 프로세스 인자에 노출하지 않고 실행 당시의 context로 전달한다.
+    cmd.arg(LAUNCH);
     Ok(cmd)
 }
 

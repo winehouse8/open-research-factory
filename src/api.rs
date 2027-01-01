@@ -486,7 +486,11 @@ impl Lab {
                 data["usage"] = usage;
                 Ok(data)
             }
-            ["show", "instructions", role] => self.settings.instructions(role),
+            ["show", "instructions", role] => {
+                let mut view = self.settings.instructions(role)?;
+                view["launch"] = json!(crate::provider::LAUNCH);
+                Ok(view)
+            }
             ["show", "intent"] => Ok(json!({"text":store::intent(root,&commit)?,"commit":commit})),
             ["show", "index"] => {
                 Ok(json!({"text":store::at(root,&commit,"index.md")?,"commit":commit}))

@@ -308,7 +308,7 @@ else:
     def test_clean_merge_different_description(self):
         self.concurrent_links(True)
 
-    @case('2.17d','ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-EXP-002')
+    @case('2.17d','ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
     def test_changed_output_requires_distinct_attempt(self):
         self.seed()
         self.worker(STUDY + r"""
@@ -361,8 +361,18 @@ if author:
         table.write_text('value\n999\n')
         assert '재분석' in offer(draft(),fail=True)
         table.write_text('value\n2\n')
+    if first:
+        code.write_text('print(999)\n')
+        git('add',str(code))
+        git('commit','-qm','관측 이후 같은 경로에서 코드 수정')
     offer(draft())
 elif sum(e['event']=='registered' for e in task['history'])<3:
+    if sum(e['event']=='registered' for e in task['history'])==1:
+        measured=call('agent','context','--summary')['review_attempts'][0]
+        assert measured['id']=='A-1' and measured['experiment']=='EXP-1-1'
+        assert measured['changed']==['research/experiments/EXP-1-1/code/run.py']
+        assert git('show',measured['code_commit']+':research/experiments/EXP-1-1/code/run.py')=='print(1)'
+        assert git('show',measured['result_commit']+':research/experiments/EXP-1-1/results.csv')=='value\n1'
     revise()
 else:
     call('agent','observe','--source','EXP-1-1','--alternative','이전 판본의 출력이 남았을 수 있음','--test','코드와 표 대조','--text','출력 2')

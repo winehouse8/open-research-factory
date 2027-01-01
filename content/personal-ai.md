@@ -116,7 +116,7 @@ orf list proposals
 | `orf list ongoing` | 진행 중인 과제와 담당자 |
 | `orf list updates` | 각 과제에서 나온 관측·결과와 출처, 검토 여부 |
 | `orf list rejected` | 배정이 거부되거나 중단된 이유 |
-| `orf show instructions researcher` | 공통 지침의 출처와 이 연구실의 역할별 추가 지침 |
+| `orf show instructions researcher` | 지침 전문, 바꾼 부분과 설정 판본 |
 
 연구 근거는 [해당 커밋의 연구 문서](../spec/cli.md#sys-cli-005)를 HAI에서 열어 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
 
@@ -221,15 +221,33 @@ orf set scope --file ./scope.md
 
 [연구실의 최종 목적](../spec/mandate.md#sys-goal-019) 안에서 PI가 동의한 현재 연구 범위를 설정한다. 이 명령은 `intent.md`를 수정하지 않는다. 아이디어 하나를 전달할 때는 `propose`를 쓴다.
 
-### 5. 역할별 추가 지침
+### 5. 역할별 프롬프트
+
+HAI 설정에서 Director, 연구자, 검토자를 선택하면 다음 실행에 쓸 지침을 이어 읽을 수 있다. **크게 편집**에서 선택한 부분만 저장한다. 지침을 바꿔도 실행 권한과 이미 시작한 작업은 유지된다.
+
+CLI의 역할 이름은 `director`, `researcher`, `research-reviewer`다. `show`로 전문과 설정 판본을 확인한다. `custom`에는 직접 설정한 부분의 이름이 들어 있다.
+
+| 부분 | 내용 | `--clear` 결과 |
+|---|---|---|
+| `startup` | 작업을 시작하고 결과를 전달하는 방법 | 배포본 시작 지침 |
+| `common` | 역할의 판단 기준 | 배포본 역할 지침 |
+| `extra` | 연구실이 추가한 안내 | 빈 내용 |
+
+`launch`는 Codex가 지침을 가져오는 고정 명령이다. 연구 목적과 과제 이력은 별도로 전달한다. `--part`를 생략하면 예전처럼 `extra`에만 적용한다. 직접 설정한 부분은 ORF를 업데이트해도 유지된다.
 
 ```sh
 orf show instructions researcher --json
-orf set instructions researcher --file ./researcher.md
-orf show instructions researcher --json
+orf set instructions researcher --part common --file ./researcher.md --preview
+orf set instructions researcher --part common --file ./researcher.md --if-version 7
+orf set instructions researcher --file ./extra.md
+orf set instructions researcher --part common --clear
 ```
 
-역할은 `director`, `researcher` 또는 `research-reviewer`다. 유지할 내용까지 포함해 추가 지침 전체를 교체한다. `--clear`는 해당 역할의 추가분만 지운다. [다음 실행](../spec/framework.md#arc-frame-013)부터 적용하며 공통 지침과 실행 권한은 유지한다.
+예시의 `7`은 조회한 `version`으로 바꾼다. `set`은 선택한 부분의 전문을 새로 쓰거나 교체한다. 지울 때는 `--clear`를 쓴다. [공용 API](../spec/framework.md#arc-frame-009)도 같은 명령을 `POST /api`로 받는다. 인증한 요청의 본문은 다음과 같다. 파일을 읽는 일은 CLI가 맡으므로 API에는 `--text`로 본문을 보낸다.
+
+```json
+{"lab":"demo","args":["set","instructions","director","--part","extra","--text","이전 설명과 다른 가능성을 함께 확인한다.","--if-version","7"]}
+```
 
 도구는 실제 실행 환경에 준비한다. 지침에는 언제 어떻게 사용하고 결과를 어디서 확인할지 적는다. 다음은 연구실이 준비한 가상의 도구 사용 예시다.
 

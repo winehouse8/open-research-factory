@@ -79,6 +79,66 @@ impl Lab {
     pub fn attempts(&self) -> Vec<Value> {
         self.tasks.iter().flat_map(|t| t.attempts()).collect()
     }
+    // 보완이나 재검토에서 제출본의 같은 경로가 과거 실행 코드와 다를 수 있다.
+    pub fn review_attempts(
+        &self,
+        root: &std::path::Path,
+        candidate: &str,
+        checks: &std::collections::BTreeSet<String>,
+        idx: usize,
+    ) -> Result<Vec<Value>> {
+        let ids = checks
+            .iter()
+            .map(|r| r.split(['@', '#']).next().unwrap())
+            .filter(|id| id.starts_with("EXP-"))
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut pairs = Vec::new();
+        if ids.is_empty() {
+            return Ok(pairs);
+        }
+        for (n, t) in self.tasks.iter().enumerate() {
+            if n != idx && !t.done() {
+                continue;
+            }
+            if !t.history.iter().any(|e| {
+                e["event"] == "experiment"
+                    && e["detail"]["experiment"]
+                        .as_str()
+                        .is_some_and(|v| ids.contains(v))
+            }) {
+                continue;
+            }
+            for row in t.attempts() {
+                let Some(id) = row["experiment"].as_str() else {
+                    continue;
+                };
+                if !ids.contains(id) || !row["result_commit"].is_string() {
+                    continue;
+                }
+                let code = row["code_commit"]
+                    .as_str()
+                    .context("시도별 실행 코드 판본 필요")?;
+                let changes = store::git(
+                    root,
+                    &[
+                        "-c",
+                        "core.quotePath=false",
+                        "diff",
+                        "--name-only",
+                        "--no-renames",
+                        "--diff-filter=MDT",
+                        code,
+                        candidate,
+                        "--",
+                        &format!("research/experiments/{id}/code/"),
+                    ],
+                )?;
+                pairs.push(json!({"experiment":id,"id":row["id"],"code_commit":code,
+                    "result_commit":row["result_commit"],"changed":changes.lines().collect::<Vec<_>>()}));
+            }
+        }
+        Ok(pairs)
+    }
     pub fn active_experiments(&self) -> Vec<Value> {
         self.tasks
             .iter()

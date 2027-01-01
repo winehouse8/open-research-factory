@@ -30,6 +30,63 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await target.click();
     await target.and(p.locator('[aria-current=page]')).waitFor();
  }
+ if(x.scenario==='prompts'){
+    const reader=await open(390,x.read),pi=await open(1280);
+    const panel=(p,k)=>p.locator('[data-part="'+k+'"]');
+    const edit=(p,k)=>panel(p,k).getByRole('button',{name:'크게 편집'}).click();
+    const box=p=>p.locator('dialog[open] textarea');
+    const content=(p,k)=>panel(p,k).locator('.prompt-copy').textContent();
+    for(const p of [reader,pi]){
+       await link(p,'설정');
+       await link(p,'Director 프롬프트');
+       for(const [role,name] of [['director','Director'],['research-reviewer','검토자'],['researcher','연구자']]){
+          if(role!=='director')await link(p,name);
+          await p.locator('[data-prompt="'+role+'"]').waitFor();
+          for(const k of ['startup','common','extra','launch']){
+             assert.equal(await content(p,k),x.prompts[role][k]);
+          }
+          await fit(p);
+       }
+    }
+    assert.equal(await reader.locator('form,button[data-edit]').count(),0);
+    await edit(pi,'common');
+    assert.equal(await box(pi).inputValue(),x.prompts.researcher.common);
+    const rect=await box(pi).boundingBox();
+    assert(rect.height>500 && rect.width>800);
+    const src='연구실 역할\n</textarea><img src=x onerror=alert(1)>\n'+('새 판단 & 확인\n'.repeat(60));
+    await box(pi).fill(src);
+    const dialog=pi.locator('dialog[open]');
+    await dialog.getByText('저장', {exact:true}).click();
+    await text(pi,'다음 실행부터');
+    await pi.locator('dialog[open]').waitFor({state:'detached'});
+    assert.equal(await content(pi,'common'),src);
+    assert.equal(await content(pi,'extra'),'별도의 연구실 안내');
+    assert.equal(await pi.locator('main img').count(),0);
+    await reader.locator('#refresh').click();
+    await text(reader,'연구실 역할');
+    for(const width of [320,390]){
+       await pi.setViewportSize({width,height:740});
+       await edit(pi,'common');
+       const mobile=await box(pi).boundingBox();
+       assert(mobile.height>400 && mobile.width>width-75);
+       assert.equal(await box(pi).inputValue(),src);
+       await fit(pi);
+       await dialog.getByText('취소',{exact:true}).click();
+    }
+    await edit(pi,'common');
+    pi.once('dialog',q=>q.accept());
+    await dialog.getByText('기본값 복원',{exact:true}).click();
+    await dialog.waitFor({state:'detached'});
+    assert.equal(await content(pi,'common'),x.prompts.researcher.common);
+    await edit(pi,'startup');
+    await box(pi).fill('저장하지 않은 문구');
+    await pi.request.post(x.url+'/api',{headers:{Authorization:'Bearer '+x.pi},data:{lab:'demo',args:['set','scope','--text','변경'] }});
+    await dialog.getByText('저장',{exact:true}).click();
+    await text(pi,'판본 변경');
+    assert.equal(await box(pi).inputValue(),'저장하지 않은 문구');
+    assert.deepEqual(errors,[]);
+    return;
+ }
  if(x.scenario==='origins'){
     for(const [width,key] of [[375,x.read],[1160,x.pi]]){
        const p=await open(width,key);

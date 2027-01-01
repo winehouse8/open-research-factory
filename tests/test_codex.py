@@ -21,13 +21,16 @@ assert 'agent context' in sys.argv[-1] and ctx['instructions']['extra']=='추가
 assert os.environ['ORF_TOKEN'] not in str(sys.argv) and os.environ['ORF_TOKEN']!='synthetic-private-operator'
 guide=call('agent','guide')['text']
 assert 'x-rf-assessment' in guide and 'argument' in guide and 'x-rf-assessment' not in sys.argv[-1]
-assert 'agent guide' in sys.argv[-1]
-assert ('agent submit HEAD' in sys.argv[-1]) == author
-assert ('agent approve --current' in sys.argv[-1]) != author
+boot=ctx['instructions']['startup']
+assert boot.endswith('개별 실행 지침') and '개별 실행 지침' not in str(sys.argv)
+assert 'code_commit' in boot and 'result_commit' in boot
+assert 'agent guide' in boot
+assert ('agent submit HEAD' in boot) == author
+assert ('agent approve --current' in boot) != author
 if author:
-    assert all(k in sys.argv[-1] for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','발굴 과제에서만','같은 제출본'))
+    assert all(k in boot for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','발굴 과제에서만','같은 제출본'))
 else:
-    assert all(k in sys.argv[-1] for k in ('refs/orf/candidate','agent revise --current'))
+    assert all(k in boot for k in ('refs/orf/candidate','agent revise --current'))
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy
@@ -56,6 +59,8 @@ else:
         browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
         for role in ['researcher','research-reviewer']:
             self.cli('set','instructions',role,'--text','추가 안내')
+            boot=self.cli('show','instructions',role)['startup']
+            self.cli('set','instructions',role,'--part','startup','--text',boot+'개별 실행 지침')
         self.study()
         nested=common/'sub'
         nested.mkdir()

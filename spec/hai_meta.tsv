@@ -51,3 +51,4 @@ D-0305	SYS-HAI-043,SYS-HAI-044,SYS-HAI-007,SYS-HAI-046	PI	→ mandate_meta.tsv
 D-0306	SYS-HAI-002,SYS-HAI-040,SYS-HAI-050,SYS-HAI-041,SYS-HAI-051,SYS-HAI-052,SYS-HAI-038,SYS-HAI-045	PI	→ selection_meta.tsv
 D-0307	SYS-HAI-044	PI	→ selection_meta.tsv
 D-0311	SYS-HAI-007	Codex	→ cycle_meta.tsv
+D-0313	SYS-HAI-053,SYS-HAI-054	PI	제정 · D-0312를 화면에 적용한다. "한눈에 프롬프트를 큰화면으로 볼 수 있고 에딧 할 수 있는 기능도 넣어줘."
