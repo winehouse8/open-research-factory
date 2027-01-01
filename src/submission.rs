@@ -62,7 +62,7 @@ pub fn check_paths(
             if let Some(cause) = denied.get(id) {
                 bail!("{path} · {id} 사용 제한 · {cause}")
             }
-            if !path.contains("/code/") {
+            if path.ends_with(".csv") {
                 let record = &docs[id].path;
                 ensure!(
                     paths.contains(record),
@@ -260,7 +260,7 @@ fn check_attempts(
     }
     // 다른 과제가 main에 넣은 표는 이번 과제의 측정이 아니다.
     for path in files {
-        let Some(id) = store::artifact_owner(path).filter(|_| !path.contains("/code/")) else {
+        let Some(id) = store::artifact_owner(path).filter(|_| path.ends_with(".csv")) else {
             continue;
         };
         if reason(id) {

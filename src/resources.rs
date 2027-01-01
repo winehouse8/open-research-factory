@@ -86,7 +86,7 @@ impl Lab {
             let mut v = json!({"id":id,"outcome":opts["outcome"],"result":opts["result"],"log":opts["log"]});
             if matches!(opts["outcome"], "관측" | "판별력 부족") {
                 let exp = a["experiment"].as_str().context("실험 ID 없음")?;
-                let path = format!(":(glob)research/experiments/{exp}/*.csv");
+                let path = format!(":(glob)research/experiments/{exp}/**/*.csv");
                 v["result_commit"] = json!(committed(work, &path)?);
             }
             t.event("finished", v.clone());

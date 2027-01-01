@@ -383,13 +383,13 @@ else:
         self.worker(STUDY+r"""
 if author:
     d=Path('research/experiments/EXP-1-1')
-    table=d/'values.csv'
+    table=d/'code/values.csv'
     p=d/'experiment.md'
     if not task['submitted']:
-        d.mkdir()
+        table.parent.mkdir(parents=True)
         with (d.parent/'index.md').open('a') as f:
             f.write('- [실험](EXP-1-1/experiment.md)\n')
-        p.write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 비교\nx-rf-results: [R1]\n---\n[기존 데이터](values.csv)\n')
+        p.write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 비교\nx-rf-results: [R1]\n---\n[기존 데이터](code/values.csv)\n')
         table.write_text('v\n0\n')
         offer(draft())
     else:
@@ -419,7 +419,7 @@ else:
         rows=self.cli('list','attempts')['items']
         self.assertEqual(len(rows),3)
         for i,a in enumerate(rows[1:],2):
-            self.assertEqual(self.git('show',a['result_commit']+':research/experiments/EXP-1-1/values.csv'),'v\n'+str(i))
+            self.assertEqual(self.git('show',a['result_commit']+':research/experiments/EXP-1-1/code/values.csv'),'v\n'+str(i))
 
     @case('2.17f','ARC-EXP-007 ARC-REVIEW-024')
     def test_revision_excludes_upstream_csv(self):
