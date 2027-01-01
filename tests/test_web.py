@@ -28,9 +28,10 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         q=self.cli('show','Q-002')
         self.assertEqual([(h['id'], h['cycles'],h['evidence']) for h in q['hypotheses']],
                          [('H-001',0,'근거 상충'), ('H-002',1,'조건부 지지')])
-        browser(self,'dashboard',cause=self.cli('show','H-002')['restricted_by'])
+        browser(self,'dashboard',strategy=self.task()['choice']['strategy'],
+                cause=self.cli('show','H-002')['restricted_by'])
 
-    @case("6.01b", "SYS-HAI-001 SYS-HAI-035 SYS-HAI-036 SYS-HAI-038 SYS-HAI-039 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
+    @case("6.01b", "SYS-HAI-044 SYS-HAI-001 SYS-HAI-035 SYS-HAI-036 SYS-HAI-038 SYS-HAI-039 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
     def test_question_map(self):
         self.descriptions={
             'Q-001':('표현은 언제 전이될까?', '관측이 바뀌는 조건을 살핀다.'),

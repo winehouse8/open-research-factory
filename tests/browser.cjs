@@ -189,8 +189,9 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
  const p=await open(390);
  if(x.scenario==='dashboard'){
     for(const v of [p,await open(1280,x.read)]){
-       await text(v,'Director가 아직 전략을 작성하지 않았습니다.');
-       assert.equal(await v.locator('details.strategy').count(),0);
+       const strategy=v.locator('details.strategy');
+       assert.equal(await strategy.locator('summary small').innerText(),'T-1 배정 기준');
+       assert.equal(await strategy.locator('summary span').innerText(),x.strategy);
        for(const id of ['H-001','H-002']){
           const h=v.locator('[data-hypothesis="'+id+'"]');
           assert.equal(await h.count(),1);
@@ -266,6 +267,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     }
  }else if(x.scenario==='question-map'){
     for(const v of [p,await open(1280,x.read)]){
+       await text(v,'Director가 아직 전략을 작성하지 않았습니다.');
+       assert.equal(await v.locator('details.strategy').count(),0);
        const a=v.locator('[data-hypothesis="H-001"]'), b=v.locator('[data-hypothesis="H-002"]');
        for(const [h,ids] of [[a,['Q-001','Q-002']],[b,['Q-002']]]){
           await h.getByRole('heading',{name:/가설/}).waitFor();
