@@ -242,3 +242,75 @@ else:
         self.assertEqual(self.cli('show','EXP-001')['version'],2)
         self.assertEqual(self.git('show',base+':'+str(table.relative_to(self.root))),'x,y\n1,2')
         self.assertEqual(table.read_text(),'x,y\n1,999\n')
+
+    @case('2.20','ARC-STORE-016 ARC-REVIEW-018 ARC-REVIEW-021 ARC-REVIEW-013 ARC-REVIEW-014 SYS-REVIEW-007 ARC-FRAME-016 ARC-CYCLE-006 ARC-MERGE-002')
+    def test_review_session(self):
+        self.seed()
+        self.worker(STUDY + r"""
+s=call('status')
+assert s['account']==task['role'] and 'agent' in s['allowed'] and 'set' not in s['allowed']
+if author:
+    call('agent','approve','--current','--checked','--text','거절',fail=True)
+    assert git('rev-parse','refs/orf/base')==task['base']
+    git('merge','--no-edit','refs/orf/base')
+    path=Path('research/index.md')
+    path.write_text(path.read_text()+'\n검토용 변경\n')
+    git('add',str(path))
+    git('commit','-qm','연구 기록')
+    sha=git('rev-parse','HEAD')
+    args=['--text','관측','--study',json.dumps(draft())]
+    assert 'HEAD' in call('agent','submit',sha[:-1]+('0' if sha[-1]!='0' else '1'),*args,fail=True)
+    call('agent','submit','HEAD',*args)
+else:
+    assert '검토용 변경' in ctx['diff']
+    assert '--current' in call('agent','approve',pair[0]+'6',pair[1],'--checked','--text','잘못된 판본',fail=True)
+    call('agent','approve','--current','--text','검사 빠짐',fail=True)
+    if sum(e['event']=='registered' for e in task['history'])==1:
+        call('agent','revise','--current','--reason','독립 비교 필요','--text','비교 보완')
+    else:
+        call('agent','approve','--current','--checked','--text','보완 확인')
+    call('agent','approve','--current','--checked','--text','종료한 실행',fail=True)
+""")
+        self.study()
+        first=self.run_agent('prepare','assigned')['submitted']
+        t=self.run_agent('revise','assigned')
+        self.assertEqual(t['role'],'researcher')
+        self.doc('Q-002')
+        base=self.commit()
+        final=self.run_agent('correct','assigned')['submitted']
+        self.assertNotEqual(first,final)
+        t=self.run_agent('review','done')
+        verdicts=[x['detail'] for x in t['history'] if 'decision' in x['detail']]
+        self.assertEqual([(d['decision'],d['submitted']) for d in verdicts],[('revise',first),('approve',final)])
+        self.assertEqual(verdicts[-1]['base'],base)
+        self.assertEqual(self.git('show','-s','--format=%P','main'),f'{base} {final}')
+
+    @case('2.21','ARC-REVIEW-020 SYS-STORE-013 ARC-EXP-006 ARC-EVID-006')
+    def test_invalid_artifact_owner(self):
+        self.seed()
+        self.worker(STUDY + r"""
+if author:
+    d=Path('research/experiments/EXP-1-1')
+    (d/'code').mkdir(parents=True)
+    (d/'code/run.py').write_text('print(1)')
+    (d/'results.csv').write_text('x\n1\n')
+    with (d.parent/'index.md').open('a') as f:
+        f.write('\n- [실험](EXP-1-1/experiment.md)\n')
+    p=d/'experiment.md'
+    text='---\ntype: Experiment\ntitle: 비교\ndescription: 실험\nx-rf-id: EXP-1-1\nx-rf-rev: 1\nx-rf-results: [R1]\n---\n[표](results.csv)\n'
+    for body,expected in [
+        (text+'[다른 실험](EXP-001/experiment.md)\n','EXP-001/experiment.md'),
+        (text.replace('rev: 1','rev: 2\nx-rf-changes: [{ref: "EXP-1-1@1#R1", kind: 정정}]'),'x-rf-changes'),
+        (text.replace('rev: 1','rev: 1\nx-rf-uses: [{ref: "Q-001@1", role: 전제}]'),'상대 링크')]:
+        p.write_text(body)
+        why=offer(draft(),fail=True)
+        assert str(p) in why and expected in why,why
+    p.write_text(text)
+    offer(draft())
+else:
+    approve()
+""")
+        self.study()
+        self.run_agent('correct','assigned')
+        self.run_agent('review','done')
+        self.assertEqual(self.cli('show','EXP-1-1')['version'],1)

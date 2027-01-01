@@ -239,6 +239,10 @@ impl Runtime {
                 ],
             )?;
         }
+        if author {
+            // 이전 작업은 그대로 두고, 이번 실행이 통합해야 할 커밋만 이름으로 제공한다.
+            git(&work, &["update-ref", "refs/orf/base", &rev])?;
+        }
         if !author && (t.submitted.is_none() || t.resolve(root) != t.submitted) {
             t.problem = Some("등록본 불일치 · 지정 판본 복원 후 재개".into());
             t.stage = Stage::Review;

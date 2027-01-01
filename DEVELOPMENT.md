@@ -85,7 +85,7 @@ python3 tests/run.py --live
 2. `"$ORF_BIN" agent context --json`으로 목적, 지침, 역할, 과제 이력과 기준 커밋을 확인한다. 중단 후 기존 사본에는 미제출 변경이 남아 있을 수 있다. 새 기준과 작업 사본이 다르면 먼저 변경을 보존하고 기준 커밋을 통합한다.
 3. 분석이 필요하면 `"$ORF_BIN" agent infer --file - --json`의 표준 입력에 질문과 필요한 자료만 준다. 역할·목적·범위·지침은 서버가 추가한다. 외부 제공자에게 보낼 수 있는 자료인지 확인한다. Codex는 [비대화 실행](https://learn.chatgpt.com/docs/non-interactive-mode)에서 읽기 전용·임시 세션을 사용하고 셸·앱·플러그인과 웹 검색을 끈다. 서명을 위한 키나 모델 계정 파일을 사본에 복사하지 않는다.
 4. 중간 관측은 `agent observe`로 남긴다. 사람에게 답을 요청해 기다릴 때만 `agent report`로 끝낸다. 연구 성과와 조사 한계는 `agent submit`으로 검토에 넘긴다. [보고 형식](content/prompts/codex.md#researcher)에 따라 연구 문서를 참조한다. 기존 순서나 구성이 바뀌면 `rank_changed`를 확인하고 검토자는 두 축을 대조해 `--rank-checked`를 보낸다.
-5. 검토자는 기준과 제출 커밋을 모두 지정해 `agent revise` 또는 `agent approve`를 호출한다. 서버가 최신 판본과 대상 제한을 다시 확인하고 로컬 Git에 반영한다. 사용자 CLI에 병합 권한은 없다.
+5. 연구자는 `refs/orf/base`를 통합하고 `agent submit HEAD`로 현재 커밋을 제출한다. 검토자는 `agent revise --current` 또는 `agent approve --current`로 이번 실행에서 검토한 두 커밋에 판정한다. 전체 ID를 직접 지정해도 대조 기준은 같다. 서버가 최신 판본과 대상 제한을 다시 확인하고 로컬 Git에 반영한다. 사용자 CLI에 병합 권한은 없다.
 
 연구자는 과제에 맞게 원문과 조사 범위를 정한다. 확인한 단서에만 `agent proposal <접수 ID> --use yes|no --reason <이유>`를 호출한다. 미검토 단서는 다음 실행에도 전달된다.
 

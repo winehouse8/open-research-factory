@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006")
+    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004")
     def test_codex_worker(self):
         self.seed()
         exe=self.base/'codex-mock'
@@ -19,7 +19,9 @@ assert 'web_search="live"' in sys.argv and 'shell_tool' not in sys.argv
 assert 'default_permissions="orf"' in sys.argv and 'permissions.orf.network.enabled=true' in sys.argv
 assert 'agent context' in sys.argv[-1] and ctx['instructions']['extra']=='추가 안내'
 assert os.environ['ORF_TOKEN'] not in str(sys.argv) and os.environ['ORF_TOKEN']!='synthetic-private-operator'
-assert 'agent submit' in sys.argv[-1] and 'agent approve' in sys.argv[-1]
+assert all(item in sys.argv[-1] for item in [
+    'refs/orf/base','agent submit HEAD','agent revise --current','agent approve --current'])
+assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy
 assert ('"."="write"' if author else '"."="read"') in policy
@@ -35,7 +37,7 @@ if author:
     submit('자율 조사 기록')
 else:
     call('agent','submit',task['submitted'],'--text','거절',fail=True)
-    call('agent','approve',*pair,'--checked','--text','독립 검토')
+    call('agent','approve','--current','--checked','--text','독립 검토')
 """)
         exe.chmod(0o700)
         common,private=self.base/'shared tools',self.base/'author tools'

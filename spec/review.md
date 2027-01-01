@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T15:21:07Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T01:01:45Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -40,7 +40,7 @@ sources:
 
 ### ARC-REVIEW-018
 
-Researcher가 [현재 과제의 CLI](framework.md#arc-frame-015)로 커밋 ID를 제출하면 시스템은 실행기를 통해 지정한 커밋만 [기준 저장소](records.md#arc-store-001)에 해당 과제의 제출본으로 등록해야 한다.
+Researcher가 [현재 과제의 CLI](framework.md#arc-frame-015)로 전체 커밋 ID나 작업 사본의 `HEAD`를 지정하면 시스템은 제출 시점에 확인한 커밋만 [기준 저장소](records.md#arc-store-001)에 해당 과제의 제출본으로 등록해야 한다.
 
 ### ARC-REVIEW-021
 
@@ -52,7 +52,7 @@ Researcher가 [현재 과제의 CLI](framework.md#arc-frame-015)로 커밋 ID를
 
 제출 경로 또는 [연구 기록의 구조와 연결](records.md#sys-store-013)에 문제가 있으면 시스템은 검토 인계 전에 해당 실행에서 바로 수정할 수 있도록 경로와 사유를 알려야 한다.
 
-새 오류 또는 이번 과제에 영향을 주는 오류를 고친 뒤에만 등록한다. [병합 직전](#arc-merge-009)에는 최신 기준으로 다시 확인한다. 등록해도 `main`은 바뀌지 않는다. 새 가설은 [두 순위표에 먼저 넣는다](selection.md#arc-pick-034).
+실험 코드나 결과표가 연결된 문서의 오류는 해당 문서의 잘못된 링크나 인용 항목까지 알린다. 새 오류 또는 이번 과제에 영향을 주는 오류를 고친 뒤에만 등록한다. [병합 직전](#arc-merge-009)에는 최신 기준으로 다시 확인한다. 등록해도 `main`은 바뀌지 않는다. 새 가설은 [두 순위표에 먼저 넣는다](selection.md#arc-pick-034).
 
 ### ARC-REVIEW-019
 
@@ -102,7 +102,7 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 
 시스템은 [현재 과제의 검토 실행](framework.md#arc-frame-016)이 ORF에 제출한 판정만 연구실의 공식 검토 결과로 인정해야 한다.
 
-보완 요청은 [과제에 남긴 원문](cycle.md#arc-cycle-035)으로 전달한다.
+판정할 때 `--current`는 그 실행에 제시한 [두 커밋](#arc-review-013)을 지정한다. 이후의 변경에는 이 판정을 적용할 수 없다. 보완 요청은 [과제에 남긴 원문](cycle.md#arc-cycle-035)으로 전달한다.
 
 ### SYS-REVIEW-007
 

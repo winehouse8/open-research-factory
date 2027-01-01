@@ -51,10 +51,17 @@ pub fn check_paths(
     for path in paths {
         check_scope(path)?;
         if let Some(id) = store::artifact_owner(path) {
+            if let Some(reason) = docs.problems.get(id) {
+                bail!("{reason}")
+            }
             ensure!(
-                docs.contains_key(id) && !denied.contains_key(id),
-                "{path} · 사용 가능한 실험 기록 {id} 필요"
+                docs.contains_key(id),
+                "{path} · {} 필요",
+                store::path_for(id)?
             );
+            if let Some(cause) = denied.get(id) {
+                bail!("{path} · {id} 사용 제한 · {cause}")
+            }
             if !path.contains("/code/") {
                 let record = &docs[id].path;
                 ensure!(
@@ -166,7 +173,7 @@ pub fn compare(settings: &Settings, docs: &Records, id: &str, log: &Value) -> Re
             let (pair, why) = entry
                 .as_str()
                 .and_then(|s| s.split_once('|'))
-                .context("비교 쌍과 이유 필요")?;
+                .with_context(|| format!("pairs[{id}].{axis}에 `상위ID > 하위ID | 이유` 필요"))?;
             let (a, b) = pair.split_once('>').context("상위 > 하위 필요")?;
             ensure!(
                 !why.trim().is_empty()
@@ -214,7 +221,7 @@ pub fn inspect(
     }
     ensure!(
         store::git(work, &["merge-base", "--is-ancestor", &t.base, sha]).is_ok(),
-        "이번 실행의 기준 커밋이 제출 이력에 없습니다 · 작업을 보존하고 git merge --no-edit {} 후 충돌을 해결해 다시 제출하세요",
+        "이번 실행의 기준 커밋이 제출 이력에 없습니다 · 작업을 보존하고 git merge --no-edit refs/orf/base (기준 {}) 후 충돌을 해결해 다시 제출하세요",
         t.base
     );
     let files = crate::merge::changed(work, &t.base, sha)?;

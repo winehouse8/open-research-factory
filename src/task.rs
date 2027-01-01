@@ -350,7 +350,15 @@ impl Lab {
             .first()
             .is_some_and(|x| x == "list" || x == "show" || x == "status")
         {
-            return self.apply(lab, root, args, false);
+            let mut result = self.apply(lab, root, args, false)?;
+            if args[0] == "status" {
+                result["account"] = json!(self.tasks[idx].role);
+                result["allowed"]
+                    .as_array_mut()
+                    .context("실행 권한 목록 없음")?
+                    .push(json!("agent"));
+            }
+            return Ok(result);
         }
         if let [agent, op, id, rest @ ..] = args
             && agent == "agent"
@@ -488,29 +496,48 @@ impl Lab {
                     .map(|s| serde_json::from_str(s))
                     .transpose()?
                     .unwrap_or_default();
-                ensure!(store::oid(sha), "전체 커밋 ID 필요");
-                crate::submission::inspect(
-                    task,
-                    &self.settings,
-                    root,
-                    &workspace.join(&task.id),
-                    sha,
-                    &mut study,
-                )?;
-                task.staged = Some(sha.to_string());
+                let work = workspace.join(&task.id);
+                // HEAD는 요청을 받았을 때 한 번만 해석한다. 등록과 복구는 같은 ID를 쓴다.
+                let sha = if *sha == "HEAD" {
+                    store::git(&work, &["rev-parse", "--verify", "HEAD^{commit}"])?
+                        .trim()
+                        .to_owned()
+                } else {
+                    ensure!(
+                        store::oid(sha)
+                            && store::git(&work, &["cat-file", "-t", sha])
+                                .is_ok_and(|s| s.trim() == "commit"),
+                        "작업 사본에 해당 커밋이 없습니다 · git log -1로 확인하고 현재 커밋은 agent submit HEAD로 제출하세요"
+                    );
+                    sha.to_string()
+                };
+                crate::submission::inspect(task, &self.settings, root, &work, &sha, &mut study)?;
+                task.staged = Some(sha.clone());
                 finish = Some((
                     Stage::Register,
                     json!({"text":need(&o,"text")?,"commit":sha,"study":study}),
                 ));
             }
-            ["agent", op @ ("revise" | "approve"), base, sha, rest @ ..] if !author => {
+            ["agent", op @ ("revise" | "approve"), args @ ..] if !author => {
+                // 검토를 시작할 때 실제로 제시한 변경에만 판정을 묶는다.
+                let (base, sha, rest) = match args {
+                    ["--current", rest @ ..] => (
+                        ctx["task"]["base"].as_str().context("검토 기준 없음")?,
+                        ctx["task"]["submitted"]
+                            .as_str()
+                            .context("검토 제출본 없음")?,
+                        rest,
+                    ),
+                    [base, sha, rest @ ..] => (*base, *sha, rest),
+                    _ => anyhow::bail!("검토한 판본 지정 필요 · --current 또는 기준ID 제출ID"),
+                };
                 let o = options(
                     rest,
                     &["text", "reason", "checked", "rank-checked", "advice"],
                 )?;
                 ensure!(
-                    *base == task.base && Some(*sha) == task.submitted.as_deref(),
-                    "현재 판본 쌍 필요"
+                    base == task.base && Some(sha) == task.submitted.as_deref(),
+                    "현재 판본 쌍 필요 · agent context에서 검토할 변경을 확인하고 --current를 사용하세요"
                 );
                 let approved = *op == "approve";
                 if approved {

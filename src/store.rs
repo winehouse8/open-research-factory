@@ -417,7 +417,7 @@ fn check_result(meta: &Value, result: Option<&str>) -> Result<()> {
     if let Some(key) = result {
         ensure!(
             strings(meta, "x-rf-results")?.iter().any(|r| r == key),
-            "결과 없음"
+            "x-rf-results에 결과 {key} 없음"
         )
     }
     Ok(())
@@ -630,14 +630,14 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                     if target.meta["x-rf-rev"] == num {
                         check_result(&target.meta, result).with_context(msg)?;
                     } else {
-                        history.find(s).with_context(msg)?;
+                        history.find(s).with_context(|| format!("{} · main에 반영된 판본과 결과를 확인하세요. 초안은 정정 대상이 아닙니다",msg()))?;
                     }
                 }
             }
             Ok(())
         })();
         if let Err(e) = check {
-            records.problems.insert(id.clone(), e.to_string());
+            records.problems.insert(id.clone(), format!("{e:#}"));
         }
     }
     for (id, other) in edges {

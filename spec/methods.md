@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T15:21:07Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T01:01:45Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -36,7 +36,7 @@ sources:
 
 연구를 시작하면 시스템은 이전 문헌·실험 기록과 과제에서 미해결로 남긴 질문 및 제안한 실험을 먼저 확인하라는 지침을 Researcher에게 제공해야 한다.
 
-기존 가설을 다시 연구할 때는 [방법 선택](selection.md#arc-pick-005)에서 예상 비용과 정보 가치를 함께 비교한다. 같은 의문이 반복된다면 추가 조사와 직접 실험 중 어느 쪽이 판단을 바꿀지 따져 본다.
+기존 가설을 다시 연구할 때는 [방법 선택](selection.md#arc-pick-005)에서 예상 비용과 정보 가치를 함께 비교한다. 같은 의문이 반복된다면 무엇을 더 확인해야 판단이 달라질지 살핀다. 같은 자료를 재분석했다면 새로 확인한 점과 독립된 자료가 있어야 확인할 수 있는 점을 구분한다.
 
 ### ARC-METHOD-006
 
