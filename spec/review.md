@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:47:02Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T10:23:03Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -85,6 +85,8 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 연구 변경을 검토할 때 시스템은 기준 저장소의 최신 `main`과 해당 과제의 최신 제출본을 커밋 ID로 고정해 병합할 변경 전체를 제시해야 한다.
 
 검토할 변경은 최신 `main`과 **두 커밋을 병합한 예상 결과**의 차이다. 작업 사본의 미제출 변경은 포함하지 않는다. [두 판본을 확인할 수 없으면 해당 단계를 보류한다](records.md#arc-store-018).
+
+검토자는 두 커밋 ID와 변경 파일 목록부터 보고 [파일별 변경 내용을 연다](framework.md#arc-frame-025). 검토 범위는 병합할 변경 전체다. 목록만 보고 승인할 수 없다.
 
 ### ARC-REVIEW-009
 

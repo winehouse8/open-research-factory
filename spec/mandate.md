@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:03:54Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T10:23:03Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -62,7 +62,9 @@ PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 첫 가동
 
 ### ARC-GOAL-021
 
-Researcher가 연구를 시작하거나 이어받을 때 시스템은 미검토 단서 목록과 [접수 ID](cli.md#sys-cli-008)별 원문을 해당 과제에 제공해야 한다.
+Researcher가 연구를 시작하거나 이어받을 때 시스템은 해당 과제에 전달한 미검토 단서의 목록을 먼저 보여 주고 [접수 ID](cli.md#sys-cli-008)로 전달 당시의 원문을 열 수 있게 해야 한다.
+
+연구를 시작하거나 이어받을 때 미검토 단서를 모두 과제에 전달한다. 이때부터 [수정·삭제가 제한된다](cli.md#arc-cli-025). [원문은 필요한 항목만 연다](framework.md#arc-frame-025).
 
 ### SYS-GOAL-022
 
