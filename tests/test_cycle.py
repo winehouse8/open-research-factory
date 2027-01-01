@@ -224,7 +224,7 @@ if author:
 else:
     assert '미허용 변경' not in ctx['diff']
     assert '표본 수 집계' in ctx['diff']
-    call('agent','observe','--source','EXP-001','--test','추가 코드 확인','--text','계획 주석만 있고 실행문 없음')
+    call('agent','observe','--source','EXP-001','--alternative','계획이 실제 관측으로 오인될 가능성','--test','추가 코드 확인','--text','계획 주석만 있고 실행문 없음')
     approve()
 """)
         self.study()

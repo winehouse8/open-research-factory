@@ -99,7 +99,7 @@ if author:
     offer(draft())
 else:
     assert 'results.csv' in ctx['diff'] and '+1,0.75' in ctx['diff']
-    call('agent','observe','--source','EXP-1-1','--test','원자료 행과 분모를 대조','--text','반복 표본은 하나뿐이다')
+    call('agent','observe','--source','EXP-1-1','--alternative','반복 관측이 독립 표본으로 집계됨','--test','원자료 행과 분모를 대조','--text','반복 표본은 하나뿐이다')
     approve()
 """)
         self.study()
@@ -365,7 +365,7 @@ if author:
 elif sum(e['event']=='registered' for e in task['history'])<3:
     revise()
 else:
-    call('agent','observe','--source','EXP-1-1','--test','코드와 표 대조','--text','출력 2')
+    call('agent','observe','--source','EXP-1-1','--alternative','이전 판본의 출력이 남았을 수 있음','--test','코드와 표 대조','--text','출력 2')
     approve()
 """)
         self.study()
@@ -477,7 +477,7 @@ if author:
     offer(draft())
 else:
     assert '표본 단위 정정' in ctx['diff'] and '+1,999' in ctx['diff']
-    call('agent','observe','--source','EXP-001','--test','변경 전후 열과 행 번호 비교','--text','행 1에 999가 기록됐다')
+    call('agent','observe','--source','EXP-001','--alternative','결측치 표시를 실측값으로 해석할 가능성','--test','변경 전후 열과 행 번호 비교','--text','행 1에 999가 기록됐다')
     approve()
 """)
         self.study()
@@ -562,7 +562,7 @@ if author:
     p.write_text(text)
     offer(draft())
 else:
-    call('agent','observe','--source','EXP-1-1','--test','계산 코드와 저장한 표를 대조','--text','코드와 결과 모두 1')
+    call('agent','observe','--source','EXP-1-1','--alternative','실행과 무관한 결과표가 남았을 수 있음','--test','계산 코드와 저장한 표를 대조','--text','코드와 결과 모두 1')
     approve()
 """)
         self.study()
@@ -586,19 +586,24 @@ if author:
         p.write_text(f'---\ntype: Experiment\nx-rf-id: {uid}\nx-rf-rev: 1\ntitle: 비교\ndescription: 조건 변경\n---\n변경 후 1\n')
         if task['submitted']:
             p.write_text(p.read_text()+'두 번째부터 1\n')
-        call('agent','observe','--source',uid,'--test','연구자 확인','--text','자기 승인 불가',fail=True)
+        call('agent','observe','--source',uid,'--alternative','자기 확인','--test','연구자 확인','--text','자기 승인 불가',fail=True)
     offer(draft())
 else:
     assert ctx['review_checks']==['EXP-1-1','EXP-1-2']
     observe('표에 1이 있다','EXP-1-1')
+    call('agent','observe','--source','EXP-1-1','--alternative','대안만','--text','설명',fail=True)
+    call('agent','observe','--source','EXP-1-1','--alternative',' ','--test','입력','--text','설명',fail=True)
     assert 'EXP-1-1' in approve(fail=True)
-    call('agent','observe','--source','EXP-1-1','--test','두 번째 값 대조','--text','두 번째 값 1')
+    assert '--alternative' in call('agent','observe','--source','EXP-1-1',
+                                   '--test','CSV 행 수','--text','두 행이 존재',fail=True)
+    assert 'EXP-1-1' in approve(fail=True)
+    call('agent','observe','--source','EXP-1-1','--alternative','첫 시점의 값이 바뀌었을 수 있음','--test','두 번째 값 대조','--text','두 번째 값 1')
     assert 'EXP-1-2' in approve(fail=True)
     if not any(x['event']=='report' and x['role']=='research-reviewer' for x in task['history']):
         revise()
     else:
         call('agent','observe','--source','EXP-1-2','--test',' ','--text','두 번째 값 1',fail=True)
-        call('agent','observe','--source','EXP-1-2','--test','첫 값과 두 번째 값 대조','--text','두 번째부터 1')
+        call('agent','observe','--source','EXP-1-2','--alternative','처음부터 1일 수 있음','--test','첫 값과 두 번째 값 대조','--text','두 번째부터 1')
         approve()
 """)
         self.study()
@@ -607,6 +612,7 @@ else:
         t=self.run_agent('verify','done')
         proof=[e for e in t['history'] if e['detail'].get('test')]
         self.assertEqual(len(proof),3)
+        self.assertEqual(proof[-1]['detail']['alternative'],'처음부터 1일 수 있음')
         original=proof[0]['detail']['source_commit']
         self.assertNotEqual(original,t['candidate'])
         self.assertNotIn('두 번째부터',self.cli('show','EXP-1-1','--at',original)['text'])
@@ -731,7 +737,7 @@ else:
     assert '실제 비교' in git('show','refs/orf/candidate:'+path)
     assert '수정 중인 내용' not in git('diff','refs/orf/base','refs/orf/candidate')
     assert '동시 변경' in git('show','refs/orf/candidate:research/index.md')
-    call('agent','observe','--test','실제 커밋 대조','--text','동시 변경과 원본 일치','--source','EXP-1-1')
+    call('agent','observe','--alternative','동시 변경에서 출처가 바뀔 가능성','--test','실제 커밋 대조','--text','동시 변경과 원본 일치','--source','EXP-1-1')
     info=call('agent','context','--summary')
     assert not info['pending_checks'] and info['task']['history'][-1]['event']=='observation'
     approve()

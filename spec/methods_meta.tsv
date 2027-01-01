@@ -22,3 +22,5 @@ D-0282	SYS-METHOD-008	PI	→ selection_meta.tsv
 D-0286	ARC-METHOD-010	PI	제정 · D-0270·D-0276의 질문 재검토를 연구 도중에도 할 수 있게 한다. "이것만으로는 안 되지 않아?"
 D-0298	SYS-METHOD-012,ARC-METHOD-005	PI	→ selection_meta.tsv
 D-0299	SYS-METHOD-011	PI	→ selection_meta.tsv
+D-0309	ARC-EXP-010,SYS-EXP-011	Codex	제정 · D-0273의 시도별 이력을 유지한다. 이전 시도가 남은 채 재실행을 반복하고 마지막 결과를 제출하지 못한 문제를 해결한다.
+D-0310	SYS-EXP-008	Codex	변경 · D-0275를 보완한다. 정답이 고정되거나 정답 생성 규칙을 직접 사용하면 의도한 능력 없이도 통과하므로 대안 설명을 실제로 대조한다.

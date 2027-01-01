@@ -412,6 +412,13 @@ fn view(
                     label(&detail["decision"]),
                     label(&e["role"])
                 )?;
+                if detail["alternative"].is_string() {
+                    write!(
+                        html,
+                        "<p><b>검토한 다른 설명</b> {}</p>",
+                        text(detail, "alternative")
+                    )?;
+                }
                 for field in ["reason", "test", "text", "source", "resume"] {
                     if detail[field].is_string() {
                         write!(html, "<p>{}</p>", text(detail, field))?;

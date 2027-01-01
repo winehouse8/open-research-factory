@@ -387,9 +387,9 @@ if author:
     call('agent','submit','HEAD','--text','수정 확인','--study',json.dumps(synthetic_study('대조')))
 else:
     assert ctx['review_checks']==['EXP-001','EXP-001@1#R1']
-    call('agent','observe','--source','EXP-001','--test','수정본 입력','--text','수정 확인')
+    call('agent','observe','--source','EXP-001','--alternative','수정 뒤에도 정답이 입력에 남을 수 있음','--test','수정본 입력','--text','수정 확인')
     call('agent','approve','--current','--checked','--text','수정본만 대조',fail=True)
-    call('agent','observe','--source','EXP-001@1#R1','--test','원래 입력','--text','오류 확인')
+    call('agent','observe','--source','EXP-001@1#R1','--alternative','원본에 정답이 노출됐을 수 있음','--test','원래 입력','--text','오류 확인')
     call('agent','approve','--current','--checked','--text','두 판본 차이 대조')
 """)
         self.assertIn('recheck',self.cli('show','H-001')['allowed'])

@@ -204,7 +204,7 @@ if not ctx['recent']['total']:
     assert p==call(*proposal,'H-001')
     guide=ctx['instructions']['common']
     for cue in ('`intent.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면',
-                '옳은 질문','선행연구와 우리 결과','다른 설명, 반례','전제부터 확인','다음 결정','실제 선택에 영향을 준 이유만'):
+                '옳은 질문','선행연구와 우리 결과','다른 설명, 반례','같은 측정법','능력 없이도','전제부터 확인','다음 결정','실제 선택에 영향을 준 이유만'):
         assert cue in guide,cue
     call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')
     assign('exploit','H-001')

@@ -20,6 +20,34 @@ fn committed(work: &std::path::Path, path: &str) -> Result<String> {
 }
 
 impl crate::task::Task {
+    pub fn unfinished_attempts(&self) -> Vec<Value> {
+        self.attempts()
+            .into_iter()
+            .filter(|a| a["outcome"].is_null())
+            .collect()
+    }
+
+    pub fn check_finished(&self, experiment: Option<&str>) -> Result<()> {
+        let pending: Vec<_> = self
+            .unfinished_attempts()
+            .iter()
+            .filter(|a| experiment.is_none_or(|id| a["experiment"] == id))
+            .map(|a| {
+                format!(
+                    "{} · {}",
+                    a["experiment"].as_str().unwrap_or_default(),
+                    a["id"].as_str().unwrap_or_default()
+                )
+            })
+            .collect();
+        ensure!(
+            pending.is_empty(),
+            "실험 종료 미확인 · {} · agent context --summary에서 unfinished_attempts를 확인하세요. 새로 시작하지 말고 실제 종료를 확인한 각 시도에 agent finish 시도ID --outcome 분류 --log 위치 --result 관측을 기록하세요",
+            pending.join(", ")
+        );
+        Ok(())
+    }
+
     pub fn attempts(&self) -> Vec<Value> {
         let mut attempts = Vec::<Value>::new();
         let mut pending = 0;
@@ -52,9 +80,9 @@ impl Lab {
         self.tasks.iter().flat_map(|t| t.attempts()).collect()
     }
     pub fn active_experiments(&self) -> Vec<Value> {
-        self.attempts()
-            .into_iter()
-            .filter(|a| a["outcome"].is_null())
+        self.tasks
+            .iter()
+            .flat_map(|t| t.unfinished_attempts())
             .collect()
     }
     pub fn experiment(
@@ -96,6 +124,7 @@ impl Lab {
             id.starts_with("EXP-") && store::path_for(id).is_ok(),
             "실험 ID 필요"
         );
+        t.check_finished(Some(id))?;
         let mut opts = options(
             rest,
             &[

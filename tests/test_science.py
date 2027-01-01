@@ -703,7 +703,7 @@ guide=call('agent','context','--summary')['instructions']['common']
 assert '모두 1로' in call('show','EXP-001')['text']
 folder=Path('research/experiments/EXP-1-1')
 if author:
-    for cue in ('본 측정 전에','과제에 남긴다','이전 실험 ID','한계가 해소','판별에 필요한 규모'):
+    for cue in ('본 측정 전에','주장한 원인이 없어도','과제에 남긴다','이전 실험 ID','한계가 해소','판별에 필요한 규모'):
         assert cue in guide,cue
     code=folder/'code/probe.py'
     code.parent.mkdir(parents=True)
@@ -730,12 +730,12 @@ if author:
         f.write('- [비교](EXP-1-1/experiment.md)\n')
     offer(draft(method='실험',cost='두 입력 모두 확인',reason='EXP-001의 중복 입력을 수정하고 전처리 후 값을 대조',observation=result))
 else:
-    assert '이전 실험의 한계' in guide and '본 측정 전의 관측' in guide
+    assert '이전 실험의 한계' in guide and '본 측정 전의 관측' in guide and '정답을 지워도' in guide
     assert 'EXP-001' in ctx['diff']
     notes=[(e['detail']['source'],e['detail']['text']) for e in task['history'] if e['event']=='observation']
     assert notes==[('A-1','실제 입력 1, 1'),('A-2','실제 입력 1, 2')]
     assert git('show','refs/orf/candidate:'+str(folder/'code/A-2.log'))=='1, 2'
-    call('agent','observe','--source','EXP-1-1','--test','입력과 부호 대조','--text','두 입력의 크기는 다르지만 둘 다 양수')
+    call('agent','observe','--source','EXP-1-1','--alternative','입력 크기가 바뀌어도 양수라면 같은 부호가 나옴','--test','입력과 부호 대조','--text','두 입력의 크기는 다르지만 둘 다 양수')
     approve('A-1의 입력 중복은 A-2에서 해소. 부호는 같다.')
 """)
         self.assertEqual([e['event'] for e in t['history'] if e['role']=='researcher' and

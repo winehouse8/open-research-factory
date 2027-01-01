@@ -442,13 +442,7 @@ impl Lab {
             return self.experiment(idx, op, id, &tail, &workspace.join(&self.tasks[idx].id));
         }
         if args.get(1).is_some_and(|a| a == "submit") {
-            ensure!(
-                !self
-                    .active_experiments()
-                    .iter()
-                    .any(|a| a["task"] == self.tasks[idx].id),
-                "실험 종료 미확인"
-            );
+            self.tasks[idx].check_finished(None)?;
         }
         let task = &mut self.tasks[idx];
         let author = task.role == RESEARCHER;
@@ -474,6 +468,11 @@ impl Lab {
                     .collect::<serde_json::Map<_, _>>();
                 let summary = words.len() == 3;
                 let mut view = task.view(!summary);
+                if author {
+                    view["unfinished_attempts"] = json!(task.unfinished_attempts().iter().map(|a|
+                        json!({"id":a["id"], "experiment":a["experiment"], "resource":a["resource"], "unknown":a["unknown"]})
+                    ).collect::<Vec<_>>());
+                }
                 if summary {
                     view["history_count"] = json!(task.history.len());
                     view["history"] = json!(task.history.last().into_iter().collect::<Vec<_>>());
@@ -519,7 +518,11 @@ impl Lab {
                 return Ok(json!({"id":id}));
             }
             ["agent", "observe", rest @ ..] => {
-                let o = options(rest, &["source", "text", "test"])?;
+                let o = options(rest, &["source", "text", "test", "alternative"])?;
+                ensure!(
+                    !o.contains_key("alternative") || o.contains_key("test"),
+                    "다른 설명을 확인한 --test 검사 방법 필요"
+                );
                 let source = need(&o, "source")?;
                 let mut note = json!({"text":need(&o,"text")?, "source":source, "reviewed":false});
                 // 외부 출처도 그대로 보존한다. 내부 문서만 당시 읽을 수 있던 판본에 연결한다.
@@ -531,6 +534,15 @@ impl Lab {
                                 .is_some_and(|ids| ids.iter().any(|id| id == source)),
                         "이번 검토에서 확인할 자료 ID 필요"
                     );
+                    if source.starts_with("EXP-") {
+                        note["alternative"] = json!(o.get("alternative").context(
+                            "실험 검토에는 --alternative 필요 · 주장한 원인이 없어도 같은 결과가 나올 다른 설명을 적고 --test로 구별한 방법과 --text로 직접 확인한 결과를 남기세요")?);
+                    } else {
+                        ensure!(
+                            !o.contains_key("alternative"),
+                            "--alternative는 실험 검토에 사용하세요"
+                        );
+                    }
                     note["test"] = json!(test);
                     let candidate = task.candidate.as_deref().context("병합 후보 필요")?;
                     note["review_commit"] = json!(candidate);
@@ -672,8 +684,13 @@ impl Lab {
                 if approved {
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
                     if let Some(id) = task.pending_checks(ctx)?.first() {
+                        let alternative = if id.starts_with("EXP-") {
+                            " --alternative 다른설명"
+                        } else {
+                            ""
+                        };
                         bail!(
-                            "{id} 검증 필요 · agent observe --source {id} --test 검사방법 --text 직접확인한결과"
+                            "{id} 검증 필요 · agent observe --source {id}{alternative} --test 검사방법 --text 직접확인한결과"
                         );
                     }
                 } else {

@@ -74,6 +74,10 @@ python3 tests/run.py --live
 
 연구자는 과제에 맞게 원문과 조사 범위를 정한다. 확인한 단서에만 `agent proposal <접수 ID> --use yes|no --reason <이유>`를 호출한다. 미검토 단서는 다음 실행에도 전달된다.
 
+검토자는 `review_checks`의 실험마다 [검토 명령](content/prompts/codex.md#research-reviewer)의 `--alternative`에 다른 설명을, `--test`와 `--text`에 구별 방법과 관측을 담는다. 문헌 검토에는 `--alternative`를 쓰지 않는다.
+
+재개할 때 `agent context --summary`의 `task.unfinished_attempts`에서 실험과 시도 ID를 확인한다. 같은 과제에서 같은 실험을 다시 시작하기 전에 실제 종료를 확인하고 해당 시도에 `finish`를 남긴다. 과제 제출 전에는 모든 시도의 종료를 확인한다.
+
 첫 시도에서만 계획을 등록한다. 같은 ID로 재시도할 때는 `--code`와 `--input`을 다시 지정한다. 설계가 바뀌면 새 ID에 `--previous`로 원 실험을 연결한다. 실험은 `agent start <실험 ID> --gap <공백> --compare <비교> --control <대조군> --criterion <판정 기준> --code <코드 판본> --input <입력 판본>`으로 기록한다. 전용 자원이 필요할 때만 `--resource <이름>`을 덧붙인다. 같은 이름을 사용 중이면 기다린다. 종료를 확인하면 `agent finish <시도 ID> --outcome <분류> --log <로그> --result <결과>`로 보고한다.
 
 Codex는 [전역 지침](https://learn.chatgpt.com/docs/agent-configuration/agents-md)을 작업 폴더와 별도로 읽는다. ORF는 작업 폴더의 자동 지침을 끄고, 연결과 각 실행 전에 Codex 폴더에 `AGENTS.md` 또는 `AGENTS.override.md`가 있는지 확인한다. 파일이 있으면 새 실행을 보류하고 현황에 원인을 표시한다. 연구실에 필요한 안내는 [역할별 추가 지침](content/personal-ai.md)으로 설정한다.

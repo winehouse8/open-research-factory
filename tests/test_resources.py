@@ -317,3 +317,44 @@ call('agent','report','--text','시도 종료')
         self.study()
         self.run_agent('retry','assigned')
         self.assertEqual(self.cli('list','attempts')['total'],3)
+
+    @case("5.10e","ARC-EXP-003 ARC-EXP-010 SYS-EXP-011 ARC-RUN-014 ARC-RUN-015")
+    def test_unfinished_attempts_are_actionable(self):
+        """시도 도중 인계돼도 다른 실험과 구별하고 같은 과제에서 복구한다."""
+        self.seed()
+        self.worker(PLAN+"""
+def pending():
+    return call('agent','context','--summary')['task']['unfinished_attempts']
+if not any(e['event']=='reply' for e in task['history']):
+    a=begin(resource=None)
+    b=begin('EXP-1-2',resource='bench')
+    err=begin(resource=None,fail=True)
+    assert 'A-1' in err and 'EXP-1-1' in err and 'agent finish' in err and 'A-2' not in err
+    assert [a['id'] for a in pending()]==['A-1','A-2']
+    for tail in ([], ['--preview']):
+        msg=call('agent','submit','HEAD',*tail,fail=True)
+        assert all(k in msg for k in ['A-1','A-2','EXP-1-1','EXP-1-2','agent finish'])
+    wait_for_input('두 시도의 종료 확인이 필요함')
+else:
+    a,b=pending()
+    assert a['unknown'] and b['resource']=='bench'
+    assert a['id']=='A-1' and a['experiment']=='EXP-1-1'
+    end(a,'중단')
+    c=begin(resource=None)
+    assert c['id']=='A-3'
+    end(c,'관측')
+    msg=call('agent','submit','HEAD','--preview',fail=True)
+    assert 'A-2' in msg and 'A-1' not in msg and 'A-3' not in msg
+    end(b,'실행 실패')
+    assert not pending()
+    wait_for_input('종료 확인')
+""")
+        self.study()
+        self.run_agent('start','assigned')
+        self.assertEqual(self.cli('list','attempts')['total'],2)
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.cli('reply','R-1','--text','두 작업 모두 중단 확인')
+        self.run_agent('resume','assigned')
+        self.assertEqual([a['outcome'] for a in self.cli('list','attempts')['items']],
+                         ['중단','실행 실패','관측'])
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
