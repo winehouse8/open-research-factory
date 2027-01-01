@@ -145,6 +145,34 @@ wait_for_input('확인')
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
         self.assertNotIn('bench',str(self.cli('list','inbox')))
 
+    @case("5.06b", "ARC-CYCLE-044 ARC-CYCLE-005 ARC-CYCLE-020")
+    def test_reply_context(self):
+        self.seed()
+        self.worker("""
+answers=call('agent','context','--summary')['task']['replies']
+assert answers==task['replies']
+if not any(e['event']=='reply' for e in task['history']):
+    assert not answers
+    for item in ('수정할 표','추가 열람'):
+        call('agent','request','--text',item,'--reason','표 확인','--resume','답변 필요')
+    call('agent','report','--text','자료 요청')
+elif task['run']==2 or not author:
+    assert [(a['id'],a['text'],a['answer']) for a in answers]==[('R-2','추가 열람','거절'),('R-1','수정할 표','표 <A>')]
+    if author: submit('표 수정')
+    else: revise()
+else:
+    assert not answers
+    assert len([e for e in task['history'] if e['event']=='reply'])==2
+    wait_for_input('다른 조건')
+""")
+        self.study()
+        self.run_agent('ask','assigned')
+        self.cli('reply','R-2','--decline')
+        self.cli('reply','R-1','--text','표 <A>')
+        self.assertEqual(self.run_agent('resume','assigned')['role'],'research-reviewer')
+        self.assertEqual(self.run_agent('review','assigned')['role'],'researcher')
+        self.assertTrue(self.run_agent('follow','assigned')['problem'])
+
     @case("5.06", "ARC-CYCLE-028 ARC-CYCLE-029 ARC-CYCLE-030 SYS-CYCLE-019 ARC-CYCLE-020 ARC-RUN-004")
     def test_waiting(self):
         self.seed(3)

@@ -50,3 +50,4 @@ D-0304	SYS-HAI-007	PI	→ selection_meta.tsv
 D-0305	SYS-HAI-043,SYS-HAI-044,SYS-HAI-007,SYS-HAI-046	PI	→ mandate_meta.tsv
 D-0306	SYS-HAI-002,SYS-HAI-040,SYS-HAI-050,SYS-HAI-041,SYS-HAI-051,SYS-HAI-052,SYS-HAI-038,SYS-HAI-045	PI	→ selection_meta.tsv
 D-0307	SYS-HAI-044	PI	→ selection_meta.tsv
+D-0311	SYS-HAI-007	Codex	→ cycle_meta.tsv

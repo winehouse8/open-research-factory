@@ -468,6 +468,21 @@ impl Lab {
                     .collect::<serde_json::Map<_, _>>();
                 let summary = words.len() == 3;
                 let mut view = task.view(!summary);
+                // 이 역할이 다른 담당자에게 마지막으로 넘긴 뒤 받은 답만 이어받는다.
+                let mut replies = task
+                    .history
+                    .iter()
+                    .rev()
+                    .take_while(|e| {
+                        !(e["event"] == "handoff"
+                            && e["detail"]["from"] == task.role
+                            && e["role"] != task.role)
+                    })
+                    .filter(|e| e["event"] == "reply")
+                    .map(|e| &e["detail"])
+                    .collect::<Vec<_>>();
+                replies.reverse();
+                view["replies"] = json!(replies);
                 if author {
                     view["unfinished_attempts"] = json!(task.unfinished_attempts().iter().map(|a|
                         json!({"id":a["id"], "experiment":a["experiment"], "resource":a["resource"], "unknown":a["unknown"]})

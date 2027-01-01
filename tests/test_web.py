@@ -214,7 +214,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         browser(self,'authenticated')
         self.assertEqual(self.cli('show','settings')['scope'],'웹에서 갱신')
 
-    @case("6.04", "SYS-HAI-015 SYS-HAI-016 SYS-HAI-017 SYS-HAI-018 ARC-FRAME-010 ARC-CYCLE-029")
+    @case("6.04", "SYS-HAI-007 SYS-HAI-015 SYS-HAI-016 SYS-HAI-017 SYS-HAI-018 ARC-FRAME-010 ARC-CYCLE-029")
     def test_inbox(self):
         self.seed()
         self.worker("""

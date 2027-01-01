@@ -399,6 +399,16 @@ fn view(
             )?;
             for e in t["history"].as_array().context("이력 없음")? {
                 let detail = &e["detail"];
+                if e["event"] == "reply" {
+                    write!(
+                        html,
+                        r#"<li data-seq="{}" data-event="reply"><b>답변 {}</b><p>{}</p></li>"#,
+                        e["seq"],
+                        text(detail, "id"),
+                        text(detail, "answer")
+                    )?;
+                    continue;
+                }
                 let run = e["run"]
                     .as_u64()
                     .map(|n| format!(" · 실행 {n}"))
@@ -412,6 +422,9 @@ fn view(
                     label(&detail["decision"]),
                     label(&e["role"])
                 )?;
+                if e["event"] == "request" {
+                    write!(html, " <small>{}</small>", text(detail, "id"))?;
+                }
                 if detail["alternative"].is_string() {
                     write!(
                         html,

@@ -426,6 +426,14 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await p.getByRole('button',{name:'거절'}).click();
     await text(p,'답변 완료 · 거절');
     await fit(p);
+    await p.locator('a[href*="id=T-1"]').first().click();
+    await p.locator('[data-event="reply"]').first().waitFor();
+    const replies=await p.locator('[data-event="reply"]').allInnerTexts();
+    assert.equal(replies.length,2);
+    assert.match(replies[0],/R-1[\s\S]*동의/);
+    assert.match(replies[1],/R-2[\s\S]*거절/);
+    assert.doesNotMatch(replies.join(' '),/접근 필요|발행 여부|연구자/);
+    await fit(p);
  }else if(x.scenario==='model'){
     await link(p,'설정');
     await p.getByRole('button',{name:x.button,exact:true}).click();

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T13:14:51Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T16:22:02Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -191,7 +191,7 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 ### SYS-HAI-007
 
-과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 검토 판정과 반영 상태를 표시해야 한다.
+과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 요청 ID로 연결한 [답변과 거절](cycle.md#arc-cycle-044), 검토 판정과 반영 상태를 표시해야 한다.
 
 Director가 제안한 과제에서는 [배정 당시의 전략과 PI의 추가 요청, 선택 이유](selection.md#sys-pick-064)를 확인한다. 당시 전략이 기록되지 않았으면 그 사실을 표시한다. 배정과 [실제 실행](cycle.md#sys-cycle-003)을 구분한다. 검토 인계마다 [검토 대기 시간](cycle.md#sys-cycle-043)과 보완 사유를 확인한다.
 

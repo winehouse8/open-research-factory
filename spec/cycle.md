@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T10:43:35Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T16:22:02Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -221,6 +221,12 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 ### ARC-CYCLE-029
 
 답변이나 거절이 도착하면 시스템은 같은 과제의 현재 대기 사유가 모두 해소된 경우에만 [재개](#arc-cycle-020)를 허용해야 한다.
+
+### ARC-CYCLE-044
+
+담당자가 과제를 이어받을 때 시스템은 현재 단계와 직전 단계에서 받은 [Inbox 답변과 거절](hai.md#sys-hai-017)을 요청별로 구분해 시작 문맥에 제공해야 한다.
+
+담당 역할이 바뀔 때 단계를 구분한다. 같은 역할이 중단 후 재개해도 답변은 남는다. 그보다 앞선 답변은 [과제 이력](#sys-cycle-021)에서 확인한다.
 
 ### ARC-CYCLE-030
 
