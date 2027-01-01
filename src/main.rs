@@ -145,7 +145,7 @@ fn serve(args: &[String]) -> Result<()> {
                     {
                         ensure!(!busy.contains_key(&token), "이미 모델 실행 중");
                         let text = question.clone();
-                        input.args = vec!["agent".into(), "context".into()];
+                        input.args = vec!["agent".into(), "context".into(), "--summary".into()];
                         let ctx = server_state.execute(&token, input)?;
                         return Ok(Reply::Model(token, ctx, text));
                     }

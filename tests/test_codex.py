@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
+    @case("3.10b", "ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         exe=self.base/'codex-mock'
@@ -12,6 +12,16 @@ class NativeAgent(Lab):
 import sys
 if sys.argv[1:]==['login','status']:
     print('Logged in using ChatGPT')
+    sys.exit()
+if sys.argv[-1]=='-':
+    import json
+    message=sys.stdin.read()
+    data=json.loads(message.splitlines()[1])
+    assert '반복 관측' in data['목적'] and '범위' in data
+    assert '개별 실행 지침' not in message and 'startup' not in data['지침']
+    assert '코드와 설정' in data['지침']['common'] and data['지침']['extra']=='추가 안내'
+    assert message.endswith('분석 전용 확인')
+    print(json.dumps(dict(type='item.completed',item=dict(type='agent_message',text=data['역할']))))
     sys.exit()
 """+(ROOT/'tests/actor.py').read_text()+"""
 assert sys.argv[1]=='exec' and '--ephemeral' in sys.argv
@@ -25,6 +35,7 @@ boot=ctx['instructions']['startup']
 assert boot.endswith('개별 실행 지침') and '개별 실행 지침' not in str(sys.argv)
 assert 'code_commit' in boot and 'result_commit' in boot
 assert 'agent guide' in boot
+assert call('agent','infer','--text','분석 전용 확인')['answer']==task['role']
 assert ('agent submit HEAD' in boot) == author
 assert ('agent approve --current' in boot) != author
 if author:

@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T19:45:38Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T20:28:51Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -99,7 +99,7 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 
 에이전트에게 정보를 제공할 때 시스템은 현재 단계에 필수인 내용과 에이전트가 요청한 범위만 펼치고, 나머지 자료는 어디서 찾는지 안내해야 한다.
 
-이 원칙(Progressive Disclosure)은 시작·인계·재개와 이후 CLI·API 조회에 모두 적용한다. [`research_goal.md` 전문](records.md#arc-store-014)과 [역할 지침](#arc-frame-013)은 시작할 때 필요하다. 보완할 때는 [이번 요청의 원문과 판본](cycle.md#arc-cycle-036)도 필요하다. 질문·가설 전체 목록이나 과거 보고를 매번 전달하지 않는다. [색인과 과제 이력](#arc-frame-006)에서 필요한 자료를 찾아 연다.
+이 원칙(Progressive Disclosure)은 시작·인계·재개와 이후 CLI·API 조회에 모두 적용한다. [`research_goal.md` 전문](records.md#arc-store-014)과 [역할 지침](#arc-frame-013)은 시작할 때 필요하다. 도구 없이 분석만 맡은 모델에는 연구 목적과 범위, 역할 지침과 추가 지침을 주고 실행용 시작 지침은 보내지 않는다. 보완할 때는 [이번 요청의 원문과 판본](cycle.md#arc-cycle-036)도 필요하다. 질문·가설 전체 목록이나 과거 보고를 매번 전달하지 않는다. [색인과 과제 이력](#arc-frame-006)에서 필요한 자료를 찾아 연다.
 
 ID를 알면 바로 연다. 연결된 기록은 [같은 판본](records.md#arc-store-017)에서 확인한다.
 

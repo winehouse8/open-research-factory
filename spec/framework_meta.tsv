@@ -35,3 +35,4 @@ D-0312	SYS-FRAME-011,SYS-FRAME-012,SYS-FRAME-027,ARC-FRAME-013,ARC-FRAME-014	PI	
 D-0317	ARC-FRAME-025	PI	→ mandate_meta.tsv
 D-0318	ARC-FRAME-001,ARC-FRAME-006,ARC-FRAME-025	PI	변경 · D-0301을 저장·조회와 역할 지침에 적용하고 설계 철학을 명세 위에 둔다. "progressive disclosure 방식으로 정보를 저장해야 해." "그 결정에 대한 디버깅을 할 수 있도록 로그가 잘 남아야 한다"
 D-0319	ARC-FRAME-021	Codex	정정 · D-0306에서 폐기한 순위 예시를 판본 대조와 근거 판단으로 교체.
+D-0324	ARC-FRAME-025	Codex	구체화 · D-0318에 따라 도구 없는 분석 호출에서 실행용 지침을 뺀다. 불필요한 안내로 로컬 모델의 입력 한도를 넘었다.

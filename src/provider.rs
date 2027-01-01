@@ -285,7 +285,12 @@ fn run_codex(input: &str) -> Result<String> {
     }
 }
 
-pub fn infer(ctx: Value, question: String) -> Result<Value> {
+pub fn infer(mut ctx: Value, question: String) -> Result<Value> {
+    // 도구를 다루는 시작 지침은 호출자가 이미 받았다.
+    ctx["instructions"] = json!({
+        "common":ctx["instructions"]["common"],
+        "extra":ctx["instructions"]["extra"]
+    });
     let provider = ctx["provider"].as_str().context("모델 연결 필요")?;
     let context = if ctx["role"] == crate::api::DIRECTOR {
         ctx.clone()

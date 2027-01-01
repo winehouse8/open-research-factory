@@ -53,7 +53,7 @@ class Live(Lab):
 
 class Provider(Live):
 
-    @case("3.10", "SYS-HAI-012 SYS-HAI-013 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-GOAL-023")
+    @case("3.10", "ARC-FRAME-025 SYS-HAI-012 SYS-HAI-013 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-GOAL-023")
     def test_models(self):
         self.seed()
         api=start_api(self)
