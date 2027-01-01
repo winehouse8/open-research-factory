@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "실행기가 할 일과 연구할 질문이나 가설을 한 번에 뽑고, Researcher가 방법을 고른다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T04:15:16Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T05:57:45Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -50,6 +50,8 @@ Revisit과 두 발굴은 탐험(Exploration)이다. 아래 예시는 네 가지 
 ### SYS-PICK-035
 
 가설을 처음 등록하거나 [다시 평가](#arc-pick-002)할 때 시스템은 각 축에서 Researcher가 실제로 비교한 가설 쌍과 이유를 모두 과제에 남겨야 한다.
+
+Novelty는 두 가설 각각에 가장 가까운 선행연구를 출처와 함께 밝히고, 이미 알려진 결과를 빼면 어느 쪽이 더 큰 새 예측이나 설명을 제공하는지 적는다. 방법이 다르다는 말만으로는 우열을 설명할 수 없다. 해당 연구를 찾지 못했다면 [검색 범위와 한계](methods.md#sys-lit-005)를 밝힌다.
 
 순서를 유지해도 근거가 필요하다. 연구 횟수나 [근거 판정](evidence.md#sys-evid-001)의 변화만으로 순위를 바꾸지 않는다.
 
@@ -157,6 +159,8 @@ B 반증, C 보류 → A와 D를 비교해 A를 활용한다.
 ### ARC-PICK-005
 
 시스템은 Researcher가 추첨된 일의 [조사 요건](methods.md)을 지키면서 다음 판단을 가장 크게 바꿀 연구 방법을 고르도록 해야 한다.
+
+실험 규모는 허용된 자원 안에서 가설을 판별하기에 충분하게 정한다. [작은 사례로 하는 검사](methods.md#sys-exp-008)는 본 측정의 규모를 제한하지 않는다. 같은 수준의 판단을 내릴 수 있는 방법끼리 비용을 비교한다.
 
 ### SYS-PICK-006
 

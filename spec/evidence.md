@@ -3,7 +3,7 @@ type: "Specification"
 title: "가설의 근거 판정"
 description: "누가 언제 가설을 다시 판단하며 그 결과가 무엇을 뜻하는지 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:50:08Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T05:57:45Z"}
 sources:
   - id: decisions
     resource: "evidence_meta.tsv"
@@ -44,11 +44,13 @@ sources:
 
 ### ARC-EVID-003
 
-새 조사나 실험이 기존 가설에 영향을 줄 때 시스템은 Researcher가 누적된 근거와 반례를 함께 평가해 판정안을 제출하도록 해야 한다.
+새 조사나 실험이 기존 가설에 영향을 줄 때 시스템은 Researcher가 누적된 근거와 반례를 함께 평가해 판정의 유지 또는 변경 이유를 제출하도록 해야 한다.
+
+더 공정한 대조에서 이전 효과가 사라지면 조건부 지지의 근거가 남아 있는지 다시 살핀다. 지지할 조건도 반증할 근거도 없고 예측을 구별할 수 없다면 미판별로 되돌린다. [순위](selection.md#sys-pick-035)와는 별도로 판단한다.
 
 ### ARC-EVID-004
 
-가설 판정안을 검토할 때 시스템은 Research Reviewer가 결론과 근거를 대조해 독립적으로 내린 판단을 기록해야 한다.
+가설 판정안을 검토할 때 시스템은 Research Reviewer가 최신 결과를 반영해도 남는 근거가 제안한 판정을 뒷받침하는지 독립적으로 판단해 기록해야 한다.
 
 ## 추가 연구를 보류할 때
 

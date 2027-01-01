@@ -861,3 +861,106 @@ else:
         study=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
         self.assertEqual(study['pairs']['H-002']['novelty'],'비교 상대 없음')
         self.assertEqual(self.cli('show','H-002')['importance'],2)
+
+    @case("3.13c","SYS-EXP-008 SYS-EXP-009 ARC-PICK-005 SYS-PICK-006 ARC-EXP-003 SYS-EXP-005 ARC-REVIEW-022")
+    def test_probe_before_measurement(self):
+        """같은 조건을 두 번 실행한 오류를 먼저 찾는다. 수정 뒤 결과가 같아도 측정은 유효하다."""
+        self.seed()
+        self.doc('EXP-001','','두 조건의 입력을 모두 1로 잘라서 입력 크기 효과를 구분하지 못했다.')
+        self.commit()
+        t=self.one(r"""
+guide=call('agent','context','--summary')['instructions']['common']
+assert '모두 1로' in call('show','EXP-001')['text']
+folder=Path('research/experiments/EXP-1-1')
+if author:
+    for cue in ('본 측정 전에','과제에 남긴다','이전 실험 ID','한계가 해소','판별에 필요한 규모'):
+        assert cue in guide,cue
+    code=folder/'code/probe.py'
+    code.parent.mkdir(parents=True)
+    args=['agent','start','EXP-1-1','--code','probe.py','--input','양수']
+    for cap in (1,2):
+        code.write_text(f'print(*(min(x,{cap}) for x in [1,2]))\n')
+        git('add',str(code.parent))
+        git('commit','-qm','입력 범위 설정')
+        if cap==1:
+            a=call(*args,'--gap','EXP-001의 입력 잘림을 전처리 후 값으로 확인','--compare','1과 2','--control','1','--criterion','부호가 다른가')
+        else:
+            a=call(*args)
+        x,y=map(int,sp.check_output(['/usr/bin/python3','-IB',code],text=True).split())
+        observe(f'실제 입력 {x}, {y}',a['id'])
+        log=folder/'code'/(a['id']+'.log')
+        log.write_text(f'{x}, {y}\n')
+        if x==y:
+            outcome,result='무효','두 조건이 같은 입력을 받았다'
+        else:
+            outcome,result='관측',f'양수 여부 {x>0}, {y>0}'
+        call('agent','finish',a['id'],'--log',str(log),'--outcome',outcome,'--result',result)
+    (folder/'experiment.md').write_text('---\ntype: Experiment\ntitle: 부호\ndescription: 입력 크기\nx-rf-id: EXP-1-1\nx-rf-rev: 1\nx-rf-results: [A-2]\n---\n[EXP-001](../EXP-001/experiment.md)과 A-1은 입력이 같아 무효. A-2는 입력 1, 2 모두 양수다.\n')
+    with (folder.parent/'index.md').open('a') as f:
+        f.write('- [비교](EXP-1-1/experiment.md)\n')
+    offer(draft(method='실험',cost='두 입력 모두 확인',reason='EXP-001의 중복 입력을 수정하고 전처리 후 값을 대조',observation=result))
+else:
+    assert '이전 실험의 한계' in guide and '본 측정 전의 관측' in guide
+    assert 'EXP-001' in ctx['diff']
+    notes=[(e['detail']['source'],e['detail']['text']) for e in task['history'] if e['event']=='observation']
+    assert notes==[('A-1','실제 입력 1, 1'),('A-2','실제 입력 1, 2')]
+    assert git('show','refs/orf/candidate:'+str(folder/'code/A-2.log'))=='1, 2'
+    call('agent','observe','--source','EXP-1-1','--test','입력과 부호 대조','--text','두 입력의 크기는 다르지만 둘 다 양수')
+    approve('A-1의 입력 중복은 A-2에서 해소. 부호는 같다.')
+""")
+        self.assertEqual([e['event'] for e in t['history'] if e['role']=='researcher' and
+                          e['event'] in ('experiment','observation','finished')],
+                         ['experiment','observation','finished']*2)
+        a,b=self.cli('list','attempts')['items']
+        self.assertEqual((a['outcome'],b['outcome']),('무효','관측'))
+        self.assertEqual(a['plan'],b['plan'])
+        self.assertIn('EXP-001',b['plan']['gap'])
+        self.assertEqual(b['result'],'양수 여부 True, True')
+        self.assertNotEqual(a['code_commit'],b['code_commit'])
+
+    @case("3.21i","SYS-PICK-035 ARC-REVIEW-010 ARC-EVID-003 ARC-EVID-004 SYS-EVID-001")
+    def test_prior_result_and_weakened_evidence(self):
+        """보완 때 가장 가까운 선행 결과를 비교한다. 지지 근거가 사라져도 순위는 유지할 수 있다."""
+        self.seed(2,evidence={1:'조건부 지지'})
+        self.doc('LIT-001','x-rf-results: [R1]\n','같은 입력에서 두 방법 모두 성공. 새로운 입력은 측정하지 않음.')
+        self.doc('LIT-002','x-rf-results: [R1]\n','H-002와 같은 반복 입력 조건에서 이미 성공했다.')
+        self.commit()
+        self.worker(STUDY+r"""
+guide=ctx['instructions']['common']
+reports=[e['detail'] for e in task['history'] if e['event']=='report']
+if author:
+    for cue in ('가장 가까운 선행','이미 알려진 결과를 빼면','남은 근거','미판별'):
+        assert cue in guide,cue
+    path=Path('research/hypotheses/H-001.md')
+    h=path.read_text().replace('rev: 1','rev: 2')
+    why='다른 방법이다'
+    if not reports:
+        h+='\n같은 입력에서 성공했다.\n'
+    else:
+        assert reports[-1]['decision']=='revise' and 'LIT-001' in reports[-1]['text']
+        h=h.replace('조건부 지지','미판별').replace('x-rf-rev: 2','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 반례}]')
+        h+='[재분석](../literature/LIT-001.md)에서 입력을 맞추자 우위가 사라져 새 입력의 효과는 미판별이다.\n'
+        why='LIT-001@1#R1은 새 입력을 다루지 않았다. H-002의 예측은 LIT-002@1#R1이 이미 확인해 H-001만 새 입력에 대한 예측이 남는다'
+    path.write_text(h)
+    offer(draft(observation=why,pairs={'H-001':dict(
+        importance='H-001 > H-002 | 새 입력에서도 맞으면 적용 범위가 더 넓다',
+        novelty='H-001 > H-002 | '+why)}))
+else:
+    for cue in ('양쪽의 가장 가까운 선행','미판별','남은 근거'):
+        assert cue in guide,cue
+    assert '두 방법 모두 성공' in call('show','LIT-001')['text']
+    why=reports[-1]['study']['pairs']['H-001']['novelty']
+    assert '반복 입력' in call('show','LIT-002')['text']
+    if not all(x in why for x in ('LIT-001@1#R1','LIT-002@1#R1')) or '+x-rf-evidence: 미판별' not in ctx['diff']:
+        call('agent','revise',*pair,'--text','LIT-001과 비교하고 우위의 근거를 다시 확인','--reason','방법 차이만 제시')
+    else:
+        assert '새 입력' in why and ctx['rank_check_required'] and not ctx['rank_changed']
+        approve('새 입력의 효과를 검증한 자료가 없어 미판별. 그 예측의 새로움은 유지한다.','--rank-checked')
+""")
+        self.study()
+        for run in range(4):
+            t=self.run_agent(str(run),'done' if run==3 else 'assigned')
+        self.assertEqual([e['detail']['decision'] for e in t['history']
+                          if e['event']=='report' and e['role']=='research-reviewer'],['revise','approve'])
+        h=self.cli('show','H-001')
+        self.assertEqual((h['evidence'],h['importance'],h['novelty'],h['cycles']),('미판별',1,1,1))
