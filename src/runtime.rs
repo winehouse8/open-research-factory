@@ -257,7 +257,7 @@ impl Runtime {
             return Ok(task);
         }
         let rev = store::head(root)?;
-        if lab.waiting(&rev) {
+        if lab.waiting(&rev)? {
             return Ok(None);
         }
         let Some(lock) = self.guard(name, "director")? else {

@@ -125,6 +125,31 @@ wait_for_input('새 표본 요청')
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
         self.assertEqual(self.cli('show','assignments')['total'],1)
 
+    @case('7.02c','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
+    def test_defer_until_result(self):
+        from test_resources import PLAN
+        self.seed()
+        self.run_lab("""
+if not ctx['recent']['total']:
+    assign('exploit','H-001')
+else:
+    result=next(u for u in ctx['updates']['items'] if u['event']=='finished')
+    assert not result['reviewed'] and result['summary']=='차이 없음' and result['source'].startswith('logs/')
+    call('agent','strategy','--text','실험 결과 도착')
+defer()
+""",worker=PLAN+"""
+while not any(r['id']=='R-0' for r in call('list','inbox')['items']): time.sleep(.05)
+trial=begin()
+# 시작만으로는 Director를 다시 부르지 않는다. 서버의 배정 확인 주기를 여러 차례 지난다.
+time.sleep(1)
+end(trial)
+while not call('show','strategy')['text']: time.sleep(.05)
+""")
+        self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='실험 결과 도착' or self.cli('status')['director_runs']>2)
+        self.assertEqual(self.cli('status')['director_runs'],2)
+        self.assertEqual(self.cli('show','strategy')['text'],'실험 결과 도착')
+        self.assertEqual(self.cli('list','rejected')['total'],0)
+
     @case('7.03','SYS-PICK-059 SYS-PICK-067 SYS-CLI-033 ARC-PICK-037 ARC-PICK-012')
     def test_recent(self):
         self.seed(10)

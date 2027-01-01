@@ -51,7 +51,12 @@ impl Lab {
                 let d = &e["detail"];
                 let kind = e["event"].as_str().unwrap_or_default();
                 let check = t.action == "verify" && kind == "assigned";
-                if !check && !matches!(kind, "observation" | "report" | "merged" | "reply") {
+                if !check
+                    && !matches!(
+                        kind,
+                        "observation" | "finished" | "report" | "merged" | "reply"
+                    )
+                {
                     continue;
                 }
                 let reviewed = kind == "merged";
@@ -70,10 +75,12 @@ impl Lab {
                 let text = report["study"]
                     .get("observation")
                     .or_else(|| report.get("answer"))
+                    .or_else(|| report.get("result"))
                     .unwrap_or(&report["text"]);
                 let source = d
                     .get("source")
                     .or_else(|| d.get("citation"))
+                    .or_else(|| d.get("log"))
                     .unwrap_or(&report["study"]["evidence"]);
                 let mut item = json!({
                     "task":t.id, "target":t.target, "seq":e["seq"], "event":kind, "time":e["time"],
@@ -108,15 +115,16 @@ impl Lab {
             && basis["leads"] == self.basis(commit)["leads"]
             && self.updates(&checkpoint).is_empty())
     }
-    pub fn waiting(&mut self, commit: &str) -> bool {
+    pub fn waiting(&mut self, commit: &str) -> Result<bool> {
         let Some(notice) = &self.notice else {
-            return false;
+            return Ok(false);
         };
-        if notice["basis"] == self.basis(commit) {
-            return true;
+        let basis = &notice["basis"];
+        if basis["slots"] == self.vacancies() && self.decision_current(basis, commit)? {
+            return Ok(true);
         }
         self.notice = None;
-        false
+        Ok(false)
     }
     pub fn defer(&mut self, commit: &str, reason: &str, resume: &str) {
         self.notice = Some(
