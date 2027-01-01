@@ -130,6 +130,9 @@ else:
     @case("6.01f", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-014 SYS-HAI-035 SYS-HAI-040 SYS-HAI-050")
     def test_ranked_tabs(self):
         self.seed(4,order=[4,2,3,1])
+        strategy=self.base/'state/strategies/demo/strategy.md'
+        strategy.parent.mkdir(parents=True,exist_ok=True)
+        strategy.write_text('질문을 구분할 예측을 먼저 찾는다.\n\n'+'집단별 차이를 비교한다. '*40)
         before=self.cli('show','settings')['exploration']
         browser(self,'ranked')
         self.assertEqual(before,self.cli('show','settings')['exploration'])

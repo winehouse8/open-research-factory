@@ -223,7 +223,7 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('a');
   if(!a||refresh.hidden||a.origin!==location.origin)return;
   e.preventDefault();
-  history.replaceState({y:scrollY},'');
+  history.replaceState({y:scrollY,strategyOpen:!!main.querySelector('details.strategy[open]')},'');
   load(a.href,true).then(ok=>{if(ok)scrollTo(0,0)});
 });
 main.addEventListener('submit',async e=>{
@@ -261,5 +261,9 @@ main.addEventListener('submit',async e=>{
   }finally{delete f.dataset.busy}
 });
 refresh.onclick=()=>load(location.href,false);
-onpopstate=async e=>{if(!refresh.hidden&&await load(location.href,false))scrollTo(0,e.state?.y||0)};
+onpopstate=async e=>{
+  if(refresh.hidden||!await load(location.href,false))return;
+  if(e.state?.strategyOpen)main.querySelector('details.strategy')?.setAttribute('open','');
+  scrollTo(0,e.state?.y||0);
+};
 </script></body></html>
