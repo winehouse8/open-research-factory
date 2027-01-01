@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T16:22:02Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T20:21:06Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -45,7 +45,7 @@ flowchart TD
     D -->|선택| E["연구 수행"]
     E --> REPORT["처음 풀려던 의문에 어디까지 답했는지 보고 · SYS-CYCLE-007"]
     REPORT --> Q{"관측에서 독립된 질문이나 예측이 나왔나? · SYS-CYCLE-014"}
-    Q -->|있음| PROPOSE["출발 근거와 연결해 같은 과제에서 제안 · SYS-CYCLE-041"]
+    Q -->|있음| PROPOSE["선행연구와 대조하고 같은 과제에서 제안 · SYS-METHOD-007 · SYS-CYCLE-041"]
     PROPOSE --> PEER["제출 전 관련 과제의 관측 확인 · SYS-METHOD-011"]
     Q -->|없음| PEER
     PEER --> U["Researcher가 커밋 지정 · ARC-REVIEW-018"]
@@ -266,7 +266,7 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 
 연구 중 독립된 [질문](questions.md#arc-question-004)이나 [예측](questions.md#arc-hyp-009)을 찾으면 시스템은 Researcher가 출발 근거와 연결한 새 문서를 같은 과제의 [제출본](review.md#arc-review-018)에 포함하도록 안내해야 한다.
 
-별도 발굴 과제를 기다릴 필요가 없다. 같은 예측을 더 정밀하게 측정하는 일은 [기존 가설의 후속 연구](questions.md#arc-hyp-003)로 남긴다. [완료 횟수](#sys-cycle-012)는 처음 선택한 가설에만 더한다.
+같은 과제에서 [선행연구 대조](methods.md#sys-method-007)를 함께 보고한다. 같은 예측을 더 정밀하게 측정하는 일은 [기존 가설의 후속 연구](questions.md#arc-hyp-003)로 남긴다. [완료 횟수](#sys-cycle-012)는 처음 선택한 가설에만 더한다.
 
 ### ARC-CYCLE-037
 

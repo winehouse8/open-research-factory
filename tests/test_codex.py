@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
+    @case("3.10b", "SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         exe=self.base/'codex-mock'
@@ -28,9 +28,12 @@ assert 'agent guide' in boot
 assert ('agent submit HEAD' in boot) == author
 assert ('agent approve --current' in boot) != author
 if author:
-    assert all(k in boot for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','발굴 과제에서만','같은 제출본'))
+    assert all(k in boot for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','새 질문·가설을 추가','같은 제출본'))
 else:
-    assert all(k in boot for k in ('refs/orf/candidate','agent revise --current'))
+    assert all(k in boot for k in ('refs/orf/candidate','agent revise --current','task.discovery'))
+guide=ctx['instructions']['common']
+assert '코드와 설정' in guide and '가장 가까운' in guide
+assert ('--gap' if author else '실험 중 추가한') in guide
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy

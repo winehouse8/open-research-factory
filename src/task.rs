@@ -503,6 +503,18 @@ impl Lab {
                                 && v["detail"]["decision"] == "revise"
                                 && v["detail"]["submitted"].as_str() == task.submitted.as_deref())
                     );
+                    if !author
+                        && let Some(d) = task
+                            .submitted
+                            .as_deref()
+                            .and_then(|sha| task.report_for(sha))
+                            .and_then(|report| report["study"].get("discovery"))
+                    {
+                        view["discovery"] = json!({
+                            "scope":crate::director::brief(&d["scope"]),
+                            "prior":crate::director::brief(&d["prior"])
+                        });
+                    }
                     if task.action == "verify" {
                         view["verification"] = task.history[0].clone();
                     }

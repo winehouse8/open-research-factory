@@ -95,14 +95,14 @@ if author:
         add_doc(h,'노출 순서를 바꾸면 잊는 양이 달라진다',
                 'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001, Q-2-1]\nx-rf-hold: false\nx-rf-evidence: 미판별\n',
                 '[기존 질문](../questions/Q-001.md) [새 질문](../questions/Q-2-1.md) [기존 가설](H-001.md)')
-        offer(draft(observation='노출 수가 같아도 결과가 달랐다',next=f'{q}와 {h}에서 노출 순서의 영향을 구별한다'))
+        offer(draft(discovery=prior_work(),observation='노출 수가 같아도 결과가 달랐다',next=f'{q}와 {h}에서 노출 순서의 영향을 구별한다'))
     elif task['action']=='revisit':
         # 다른 과제에서 문서를 수정해도 첫 등록 과제는 바뀌지 않는다.
         f=Path('research/questions/Q-1-1.md')
         f.write_text(f.read_text().replace('rev: 1','rev: 2')+'추가 관측')
-        offer(draft(next=q+'를 별도로 조사한다'))
+        offer(draft(discovery=prior_work(),next=q+'를 별도로 조사한다'))
     else:
-        offer(draft(next=q+'를 별도로 조사한다'))
+        offer(draft(discovery=prior_work(),next=q+'를 별도로 조사한다'))
 else:
     approve('질문과 예측을 확인했다')
 """)

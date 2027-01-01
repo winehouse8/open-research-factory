@@ -51,3 +51,4 @@ D-0306	ARC-REVIEW-010,ARC-REVIEW-020,ARC-MERGE-014,ARC-MERGE-008,ARC-MERGE-009	P
 D-0310	ARC-REVIEW-022	Codex	→ methods_meta.tsv
 D-0314	ARC-REVIEW-026	Codex	제정 · D-0310의 검토에서 나중에 수정한 코드를 과거 시도의 실행 코드로 오인한 문제를 바로잡는다.
 D-0317	ARC-MERGE-002,ARC-MERGE-012	PI	→ mandate_meta.tsv
+D-0323	ARC-REVIEW-023	PI	→ methods_meta.tsv

@@ -344,7 +344,7 @@ elif task['id']=='T-1' and author:
     add_doc('Q-1-1','관측이 언제 중복되는가?','x-rf-open: 장비별 대조 필요\\nx-rf-uses: [{ref: "EXP-001@1", role: 전제}]\\n',
         '[평균 차이](Q-001.md)로는 집단 효과와 중복을 구별할 수 없다. [관측](../experiments/EXP-001/experiment.md)을 구분할 조건을 묻는다.')
     assert lookup()[0]['source']=='EXP-001@1'
-    offer(draft(observation='중복을 제거하니 차이가 사라짐',counter='독립성 가정 위반',limit='다른 장비 미확인',next='Q-1-1에서 장비별로 구별'))
+    offer(draft(discovery=prior_work(),observation='중복을 제거하니 차이가 사라짐',counter='독립성 가정 위반',limit='다른 장비 미확인',next='Q-1-1에서 장비별로 구별'))
 elif task['id']=='T-1':
     assert not author
     approve('독립성을 가정하지 않아도 같은 평균이 나와 중복 효과를 먼저 확인해야 한다')

@@ -230,9 +230,6 @@ pub fn inspect(
     study: &mut Value,
 ) -> Result<Vec<String>> {
     require(study, "method reason observation limit next")?;
-    if t.action.starts_with("discover-") {
-        discovery(&mut study["discovery"])?;
-    }
     ensure!(
         store::git(work, &["merge-base", "--is-ancestor", &t.base, sha]).is_ok(),
         "이번 실행의 기준 커밋이 제출 이력에 없습니다 · 작업을 보존하고 git merge --no-edit refs/orf/base (기준 {}) 후 충돌을 해결해 다시 제출하세요",
@@ -256,6 +253,19 @@ pub fn inspect(
     let docs = store::submission(root, &base, work, &tree)?;
     check_paths(work, &tree, &docs, &files, settings)?;
     check_records(t, &before, &docs, &files)?;
+    // 같은 과제에서 새로 제안한 질문·가설도 최초 발굴과 같은 근거를 남긴다.
+    let new_idea = files.iter().any(|path| {
+        let id = store::key_from_path(path);
+        !before.contains_key(id)
+            && docs
+                .get(id)
+                .is_some_and(|r| r.path == *path && matches!(r.kind(), "Question" | "Hypothesis"))
+    });
+    if t.action.starts_with("discover-") || new_idea || study.get("discovery").is_some() {
+        discovery(&mut study["discovery"]).map_err(|e| anyhow::anyhow!(
+            "선행연구 대조 · study.discovery에 scope, prior와 sources(원문 url, 확인 범위 limit)를 기록하세요. 검색 결과가 없으면 date, no_hits를 남기세요 · {e}"
+        ))?;
+    }
     check_attempts(t, work, sha, &files, &docs, study)?;
     for (id, r) in docs
         .iter()

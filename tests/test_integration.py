@@ -15,7 +15,7 @@ if author:
     add_doc('LIT-1-1', '조건 비교', 'x-rf-results: [R1]\n', '첫 문헌')
     add_doc('LIT-1-2', '독립 대조', 'x-rf-results: [R1]\n', '둘째 문헌')
     add_doc('Q-1-1', '후속 질문', '', '어떤 조건에서 달라지는가?')
-    offer(draft())
+    offer(draft(discovery=prior_work()))
 else:
     assert '첫 문헌' in ctx['diff'] and '후속 질문' in ctx['diff']
     assert '- [LIT-1-1]' in ctx['diff'] and '- [Q-1-1]' in ctx['diff']
@@ -308,7 +308,7 @@ else:
     def test_clean_merge_different_description(self):
         self.concurrent_links(True)
 
-    @case('2.17d','ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
+    @case('2.17d','SYS-METHOD-003 ARC-REVIEW-023 ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
     def test_changed_output_requires_distinct_attempt(self):
         self.seed()
         self.worker(STUDY + r"""
@@ -370,6 +370,7 @@ elif sum(e['event']=='registered' for e in task['history'])<3:
     if sum(e['event']=='registered' for e in task['history'])==1:
         measured=call('agent','context','--summary')['review_attempts'][0]
         assert measured['id']=='A-1' and measured['experiment']=='EXP-1-1'
+        assert measured['gap']=='원인'
         assert measured['changed']==['research/experiments/EXP-1-1/code/run.py']
         assert git('show',measured['code_commit']+':research/experiments/EXP-1-1/code/run.py')=='print(1)'
         assert git('show',measured['result_commit']+':research/experiments/EXP-1-1/results.csv')=='value\n1'

@@ -99,6 +99,42 @@ else:
         self.assertIn('세부 미확인',a['text'])
         self.assertIn('2026-12-01',self.cli('show','LIT-1-2')['text'])
 
+    @case("3.15a", "SYS-METHOD-007 ARC-METHOD-006 ARC-REVIEW-023 SYS-LIT-003")
+    def test_prior_work_for_new_idea_during_research(self):
+        for action in ('exploit','revisit'):
+            with self.subTest(action=action):
+                if action=='revisit':
+                    self.prefer_target='Q-001'
+                else:
+                    self.seed()
+                self.worker(STUDY+r"""
+if author:
+    if task['action']=='exploit':
+        create_hyp('H-1-1')
+    else:
+        add_doc('Q-2-1','재표집이 오류를 줄이는가?', '', '독립 표본과 비교한다.')
+    assert 'discovery' in offer(draft(),fail=True)
+    partial=dict(scope='표본 추출 논문과 저자 구현',prior='Q-001과 같은 표본이지만 추출 방법이 다르다',
+                 sources=[dict(url='https://example.invalid/model/tree/revision/sample.py')])
+    assert 'limit' in offer(draft(discovery=partial),fail=True)
+    partial['sources'][0]['limit']='sample.py 12행 · 중복 추출, 수정본은 미확인'
+    offer(draft(discovery=partial))
+else:
+    summary=call('agent','context','--summary')['task']['discovery']
+    assert summary['scope']=='표본 추출 논문과 저자 구현'
+    assert '추출 방법' in summary['prior']
+    report=next(e['detail'] for e in task['history'] if e['event']=='report' and e['detail'].get('commit')==task['submitted'])
+    assert '12행' in report['study']['discovery']['sources'][0]['limit']
+    approve('기존 구현이 같은 표본을 중복 추출하는 점을 확인했다')
+""")
+                self.prefer=action
+                self.cli('set','mode','running')
+                tid=self.pulse(action)['task']
+                self.run_agent('author-'+action,'assigned',tid)
+                self.run_agent('review-'+action,'done',tid)
+        self.assertEqual(self.cli('show','H-1-1')['origin']['task'],'T-1')
+        self.assertEqual(self.cli('show','Q-2-1')['origin']['task'],'T-2')
+
     @case("3.15", "SYS-QUESTION-001 ARC-QUESTION-004 ARC-QUESTION-005")
     def test_question(self):
         self.seed(0)
@@ -124,7 +160,7 @@ else:
 if author:
     uid='H-1-1'
     h=create_hyp(uid)
-    offer(draft(hypotheses={uid:h}))
+    offer(draft(hypotheses={uid:h},discovery=prior_work()))
 else:
     assert 'rank_check_required' not in ctx
     approve('근거가 없는 부분을 확인했다')
@@ -133,7 +169,7 @@ else:
 if author:
     uid='H-2-1'
     h=create_hyp(uid,direction='분산 증가',parent='H-1-1')
-    offer(draft(hypotheses={uid:h}))
+    offer(draft(hypotheses={uid:h},discovery=prior_work()))
 else:
     assert 'rank_changed' not in ctx
     approve('후속 가설의 대조 조건 확인')
@@ -153,7 +189,7 @@ else:
         self.one("""
 if author:
     h=create_hyp('H-1-1')
-    offer(draft(hypotheses={'H-1-1':h}))
+    offer(draft(hypotheses={'H-1-1':h},discovery=prior_work()))
 else:approve('예측 확인')
 ""","discover-hypothesis")
         self.worker(STUDY+r"""
@@ -168,7 +204,7 @@ if author:
         assert '중복' in str(task['history'])
         p.write_text(orig.replace('평균 증가','평균이 증가한다'))
         create_hyp(uid,direction='상위 집단의 평균 감소',parent='H-1-1')
-    offer(draft())
+    offer(draft(discovery=prior_work()))
 else:
     before=call('show','H-1-1','--at',task['base'])['text']
     assert '평균 증가' in before
@@ -618,7 +654,7 @@ if author:
             add_doc('Q-2-1','예전 규칙이 돌아오면 무엇을 기억해야 할까?','',
                     '[기존 질문](Q-001.md)에서 출발했다. 규칙이 영구히 바뀐 경우와 비교한다.')
         with open('research/index.md','a') as f:f.write('\\n'+decision+'\\n')
-        offer(draft(observation=result,next=decision))
+        offer(draft(observation=result,next=decision,**({} if first else dict(discovery=prior_work()))))
 else:
     for cue in ('질문의 전제','next','새 제안','다른 설명','같은 과제'):
         assert cue in guide,cue

@@ -134,6 +134,7 @@ impl Lab {
                     ],
                 )?;
                 pairs.push(json!({"experiment":id,"id":row["id"],"code_commit":code,
+                    "gap":crate::director::brief(&row["plan"]["gap"]),
                     "result_commit":row["result_commit"],"changed":changes.lines().collect::<Vec<_>>()}));
             }
         }

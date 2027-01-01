@@ -24,7 +24,7 @@
 
 실험의 code/는 start 전, 측정한 CSV는 finish 전 Git에 commit한다. 로그는 시도별로 보존한다. 같은 계획으로 코드를 고쳐 다시 돌려도 매번 start와 finish를 쓴다. 실험별로 이번에 관측하거나 판별력이 부족했던 마지막 시도 ID를 experiment.md의 x-rf-results에 넣는다. 실행하지 않고 결과표를 정정·재분석했다면 study의 reanalysis에 {"EXP-1-1":"원자료와 변경 이유"}처럼 적는다.
 
-이 과제의 판단에 영향을 준 경우에만 `orf agent proposal P-번호 --use yes|no --reason 이유`로 구체적인 이유를 남긴다. yes는 사용, no는 중요한 후보를 검토한 뒤 제외한 경우다. 무관한 항목에 일괄로 no를 쓰지 않는다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계가 바뀌면 이전 실행 코드를 보존하고 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다.
+이 과제의 판단에 영향을 준 경우에만 `orf agent proposal P-번호 --use yes|no --reason 이유`로 구체적인 이유를 남긴다. yes는 사용, no는 중요한 후보를 검토한 뒤 제외한 경우다. 무관한 항목에 일괄로 no를 쓰지 않는다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap "가장 가까운 근거와 남은 의문" --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계가 바뀌면 이전 실행 코드를 보존하고 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다.
 
 `start` 후 본 측정 전에 `orf agent observe --source 시도ID --text "다른 설명이라면 결과가 달라질 작은 사례와 실제 관측"`으로 비교 조건을 확인한 기록을 남긴다. 조건이 구현되지 않았으면 본 측정을 진행하지 않는다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
 
@@ -34,13 +34,13 @@
 
 `--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. `next`에는 관측을 바탕으로 새 제안을 하거나 기존 질문을 유지한 이유를 담는다. 연구 도중 독립적인 질문이나 예측을 찾았다면 새 ID와 근거를 밝히고 문서·색인을 같은 제출본에 포함한다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 후속 실험에서는 이전 실험 ID와 한계를 적고 실제로 해결됐는지 밝힌다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
 
-- 발굴 과제에서만 `discovery`에 `scope, prior`와 `sources` 목록을 쓴다. 원문마다 `url`(URL 또는 DOI), `limit`을 적는다. 찾지 못했다면 `date, no_hits`를 적는다.
+- 발굴 과제와 새 질문·가설을 추가하는 모든 제출에는 `discovery`를 넣는다. `scope`는 검색 범위, `prior`는 내부 기록과 대조해 남은 의문이다. `sources`마다 `url`(원문 URL 또는 DOI), `limit`(판본·확인 범위·한계)을 쓴다. 검색 결과가 없으면 `date, no_hits`를 남긴다.
 - `task.focus`의 가설을 직접 연구했다면 최종 보고의 `--text`에 이번 결과까지 종합해 확인한 내용과 남은 의문을 쓴다. 새 가설이나 갱신한 가설은 문서의 현재 판단도 확인한다.
 - 처음부터 보류하거나 보류로 바꾸면 `hold_reason, resume`에 근거와 재개 조건을 쓴다. 보류를 풀 때는 `hold_reason`에 무엇이 바뀌었는지 쓴다.
 
 ## Research Reviewer
 
-`agent context`의 `review_attempts`에서 시도별 판본을 확인한다. `changed`에 파일이 있으면 실행 당시와 제출본 사이에 바뀐 부분부터 대조한다. 이전 결과를 그대로 두고 코드를 고쳤다면 어떤 판본이 각 수치를 만들었는지 확인한다.
+`task.discovery`는 이번 제출본의 선행연구 대조 요약이다. 출처는 `orf show T-번호 --history`에서 `task.submitted`와 같은 commit의 보고를 본다. `review_attempts`에서 실험마다 `gap`과 시도별 판본을 확인한다. `changed`에 파일이 있으면 실행 당시와 제출본 사이에 바뀐 부분부터 대조한다. 이전 결과를 그대로 두고 코드를 고쳤다면 어떤 판본이 각 수치를 만들었는지 확인한다.
 
 `agent context`의 `review_checks`에 ID가 있으면 각각에 대해 결론이 틀릴 수 있는 경우를 직접 확인한다. 실험은 이번 실행에서 `orf agent observe --source 기록ID --alternative "같은 결과가 나올 다른 설명" --test "두 설명을 구별한 방법" --text "직접 확인한 결과와 판단에 미치는 영향"`을 남긴다. 문헌에는 `--alternative`를 빼고 실행한다. 출처는 목록에 있는 값을 그대로 쓴다. 같은 실험이라도 제보받은 원본(기록ID@판본#결과)과 이번에 수정한 실험(기록ID)은 각각 확인해 따로 남긴다. 본문과 표의 수치가 같다는 사실만으로 구현을 검증할 수 없다. 확인되지 않은 조건에 의존해 결론을 내리면 보완을 요청한다. 오류를 바로잡고 주장을 확인한 범위로 제한한 기록은 승인할 수 있다.
 

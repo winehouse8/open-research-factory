@@ -558,7 +558,7 @@ fn view(
                     }
                     html.push_str("</dl>");
                     for (k, name) in [
-                        ("discovery", "발굴 조사"),
+                        ("discovery", "선행연구 대조"),
                         ("literature", "문헌별 확인 범위"),
                     ] {
                         if !study[k].is_null() {

@@ -17,13 +17,16 @@ def git(*args):
     return sp.check_output(['git',*args],text=True).strip()
 
 
+def prior_work():
+    return dict(scope='합성 자료 목록',prior='과제 기록과 비교',
+                sources=[dict(url='https://example.invalid/sample',limit='합성 자료')])
+
 def synthetic_study(message):
     report=dict(method='합성 표본 재분석',reason='중복 집계 확인',cost='예시 표본 대조',
                 evidence='과제의 합성 입력',counter='표본 독립성 미확정',observation=message,
                 limit='합성 표본에 한정',next='추가 제안 없음')
     if task['action'].startswith('discover-'):
-        report['discovery']=dict(scope='합성 자료 목록',prior='과제 기록과 비교',
-                sources=[dict(url='https://example.invalid/sample',limit='합성 자료')])
+        report['discovery']=prior_work()
     return report
 
 

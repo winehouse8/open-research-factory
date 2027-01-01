@@ -258,7 +258,7 @@ if author:
     if reports:
         assert reports[-1]['detail']['decision']=='revise'
         with open('research/index.md','a') as f:f.write('\n독립 대조군 추가\n')
-    offer(draft(hypotheses={uid:h}))
+    offer(draft(discovery=prior_work(),hypotheses={uid:h}))
 elif len(reports)==1:
     revise()
 else:
