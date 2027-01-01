@@ -34,3 +34,4 @@ D-0230	ARC-CYCLE-023	Codex	→ execution_meta.tsv
 D-0245	ARC-CYCLE-040	Codex	제정 · 할 일이나 대기 사유가 없는 경과 보고가 같은 역할을 반복 호출하는 일을 막는다.
 D-0266	SYS-CYCLE-019	Codex	변경 · 종료 코드만으로는 연결과 인증 문제를 구별할 수 없어 확인한 오류 종류만 기록한다.
 D-0270	SYS-CYCLE-014	PI	변경 · D-0028의 후속 검토에 질문 자체를 유지하거나 바꿀 이유를 포함. "옳은 질문을 찾아가는 과정이라고 우린 볼 수 있어."
+D-0271	-	PI	→ review_meta.tsv

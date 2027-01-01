@@ -231,7 +231,9 @@ pub fn inspect(
         "이번 실행의 기준 커밋이 제출 이력에 없습니다 · 작업을 보존하고 git merge --no-edit refs/orf/base (기준 {}) 후 충돌을 해결해 다시 제출하세요",
         t.base
     );
-    let files = crate::merge::changed(work, &t.base, sha)?;
+    // 같은 실행 중 이미 합친 다른 과제의 문서를 이번 과제의 신규 기록으로 세지 않는다.
+    let (base, tree) = crate::merge::submission_tree(root, work, &t.base, sha)?;
+    let files = crate::merge::changed(work, &base, &tree)?;
     ensure!(
         !files.is_empty(),
         "연구 기록 변경 필요 · 새 발견이 없어도 조사 범위와 한계를 기록하세요"
@@ -243,9 +245,9 @@ pub fn inspect(
             "실험 기록 필요 · {id}"
         );
     }
-    let before = store::load(root, &t.base)?;
-    let docs = store::submission(root, &t.base, work, sha)?;
-    check_paths(work, sha, &docs, &files, settings)?;
+    let before = store::load(root, &base)?;
+    let docs = store::submission(root, &base, work, &tree)?;
+    check_paths(work, &tree, &docs, &files, settings)?;
     check_records(t, &before, &docs, &files, study)?;
     for (id, r) in docs
         .iter()

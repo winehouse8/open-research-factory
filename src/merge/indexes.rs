@@ -48,7 +48,7 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
     }
     let conflict = || {
         format!(
-            "통합 충돌 · {base} 기준으로 수정 필요 · {}",
+            "통합 충돌 · {} · 작업을 보존하고 git merge --no-edit {base} 후 양쪽 변경을 대조해 충돌을 해결하고 다시 제출하세요",
             paths.join(", ")
         )
     };

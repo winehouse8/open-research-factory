@@ -232,22 +232,11 @@ impl Runtime {
     fn fetch_refs(root: &Path, work: &Path, rev: &str, candidate: Option<&str>) -> Result<()> {
         // 기준과 실제 병합 후보는 같은 Git 연산으로 가져온다. 작업 트리는 유지한다.
         let base = format!("+{rev}:refs/orf/base");
-        let mut args = vec![
-            "fetch",
-            "-q",
-            "--atomic",
-            "--no-tags",
-            "--no-write-fetch-head",
-            root.to_str().context("저장소 경로")?,
-            &base,
-        ];
-        let review;
         if let Some(sha) = candidate {
-            review = format!("+{sha}:refs/orf/candidate");
-            args.push(&review);
+            store::fetch(root, work, &[&base, &format!("+{sha}:refs/orf/candidate")])
+        } else {
+            store::fetch(root, work, &[&base])
         }
-        git(work, &args)?;
-        Ok(())
     }
     fn launch(&mut self, name: &str, root: &Path, lab: &mut Lab, idx: usize) -> Result<bool> {
         let rev = store::head(root)?;

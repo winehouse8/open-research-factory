@@ -22,6 +22,22 @@ pub fn git(dir: &Path, args: &[&str]) -> Result<String> {
     ensure!(out.status.success(), "Git {} 실패", args[0]);
     Ok(String::from_utf8(out.stdout)?)
 }
+// 작업 트리나 FETCH_HEAD를 바꾸지 않고 지정한 객체 또는 참조만 가져온다.
+pub fn fetch(root: &Path, work: &Path, refs: &[&str]) -> Result<()> {
+    let mut args = vec![
+        "fetch",
+        "-q",
+        "--atomic",
+        "--no-tags",
+        "--no-write-fetch-head",
+        "--no-auto-maintenance",
+        root.to_str().context("저장소 경로")?,
+    ];
+    args.extend_from_slice(refs);
+    git(work, &args)?;
+    Ok(())
+}
+
 pub fn head(dir: &Path) -> Result<String> {
     Ok(
         git(dir, &["rev-parse", "--verify", "refs/heads/main^{commit}"])?

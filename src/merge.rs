@@ -40,6 +40,33 @@ pub fn changed(root: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
     .map(String::from)
     .collect())
 }
+
+fn check_submitted_paths(root: &Path, base: &str, sub: &str) -> Result<()> {
+    let origin = git(root, &["merge-base", base, sub])?;
+    for path in changed(root, origin.trim(), sub)? {
+        crate::submission::check_scope(&path)?;
+    }
+    Ok(())
+}
+
+// 실행 시작 시점의 refs/orf/base와 작업 트리는 그대로 둔다. 충돌하면 같은 사본에서
+// 이 커밋 ID로 병합할 수 있도록 main의 Git 객체만 가져온다.
+pub fn submission_tree(
+    root: &Path,
+    work: &Path,
+    start: &str,
+    sub: &str,
+) -> Result<(String, String)> {
+    let base = head(root)?;
+    if base == start {
+        return Ok((base, sub.to_owned()));
+    }
+    store::fetch(root, work, &[&base])?;
+    check_submitted_paths(work, &base, sub)?;
+    let tree = indexes::merge_tree(work, &base, sub)?;
+    Ok((base, tree))
+}
+
 impl Task {
     // 검토해야 할 실험은 작업 폴더가 아니라 병합 후보와 기준의 차이에서 얻는다.
     pub fn review_checks(&self, root: &Path) -> Result<std::collections::BTreeSet<String>> {
@@ -97,10 +124,7 @@ impl Task {
         );
         let paths = changed(root, base, candidate)?;
         ensure!(!paths.is_empty(), "기록 변경 없음");
-        let origin = git(root, &["merge-base", base, sub])?;
-        for path in changed(root, origin.trim(), sub)? {
-            crate::submission::check_scope(&path)?;
-        }
+        check_submitted_paths(root, base, sub)?;
         let old = store::load(root, base)?;
         let docs = store::load(root, candidate)?;
         crate::submission::check_paths(root, candidate, &docs, &paths, settings)?;
