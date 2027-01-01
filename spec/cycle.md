@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:44:52Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T10:43:35Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -26,7 +26,9 @@ flowchart TD
     A -->|없음| B{"가능한 새 연구가 있나? · ARC-PICK-008"}
     B -->|없음| W["새 배정만 보류 · ARC-PICK-023"]
     W -->|조건 변경| A
-    B -->|있음| D0["Director가 겹치는 일을 살피고 빈자리만큼 제안 · ARC-PICK-068 · ARC-RUN-018"]
+    B -->|있음| CHOOSE["Director가 지난 결과와 다음 연구 기회를 비교 · ARC-PICK-070 · ARC-PICK-071 · ARC-PICK-072"]
+    CHOOSE -.->|논문을 제안할 때| PI["Inbox에서 PI가 작성 여부 결정 · SYS-GOAL-016"]
+    CHOOSE --> D0["겹치는 일을 살피고 빈자리만큼 제안 · ARC-PICK-068 · ARC-RUN-018"]
     D0 -->|독립적으로 할 일이 더 없음| W
     D0 --> D1{"실행기가 제안별로 현재 조건 확인 · ARC-PICK-065"}
     D1 -->|변경 또는 충돌| A
@@ -37,11 +39,12 @@ flowchart TD
     C -->|질문 또는 가설 발굴| S["인터넷 선행연구와 누적 기록 대조 · SYS-METHOD-007"]
     S --> E
     X["원자료 정정·철회·무효 · ARC-EVID-013 · ARC-EVID-016"] --> Y["기존 판단을 다시 확인 · ARC-EVID-008"]
-    Y --> Q
+    Y --> REPORT
     D -->|이 가설의 추가 연구 보류 제안| N["근거와 재개 조건 보고 · SYS-CYCLE-031"]
-    N --> Q
-    D -->|선택| E["연구 수행 · SYS-CYCLE-007"]
-    E --> Q{"관측에서 독립된 질문이나 예측이 나왔나? · SYS-CYCLE-014"}
+    N --> REPORT
+    D -->|선택| E["연구 수행"]
+    E --> REPORT["처음 풀려던 의문에 어디까지 답했는지 보고 · SYS-CYCLE-007"]
+    REPORT --> Q{"관측에서 독립된 질문이나 예측이 나왔나? · SYS-CYCLE-014"}
     Q -->|있음| PROPOSE["출발 근거와 연결해 같은 과제에서 제안 · SYS-CYCLE-041"]
     PROPOSE --> PEER["제출 전 관련 과제의 관측 확인 · SYS-METHOD-011"]
     Q -->|없음| PEER
@@ -58,7 +61,7 @@ flowchart TD
     F --> G{"기준 main과 제출본, 질문에 대한 판단 검토 · ARC-REVIEW-013 · ARC-REVIEW-023 · ARC-REVIEW-025"}
     G -->|보완 또는 충돌| H["과제에 요청 기록 · ARC-CYCLE-035"]
     H --> R["Researcher가 같은 과제에서 보완 · ARC-CYCLE-006"]
-    R --> Q
+    R --> REPORT
     G -->|승인과 이유 기록| I["실행기가 승인 판본과 병합 조건 확인 · ARC-MERGE-002"]
     I -->|승인 대상 일치 · 필수 조건 통과| J["자동 병합 · ARC-MERGE-003"]
     I -->|기준 또는 변경 판본 달라짐| P
@@ -237,7 +240,9 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 
 ### SYS-CYCLE-007
 
-연구 결과를 정리할 때 시스템은 Researcher가 방법, 관측과 한계를 포함한 보고를 남기도록 해야 한다.
+연구 결과를 정리할 때 시스템은 Researcher가 방법, 관측과 한계를 근거로 처음 풀려던 의문에 어디까지 답했는지 과제에 보고하도록 해야 한다.
+
+관측 결과를 [처음 배정한 이유](selection.md#arc-pick-062)나 [재검토 사유](evidence.md#arc-evid-014)와 대조한다. 답을 얻지 못했다면 무엇이 판단을 막았는지 밝힌다. [과제에 남긴 관측과 출처](#sys-cycle-026)는 [다음 배정](selection.md#arc-pick-071)에서 다시 확인할 수 있다.
 
 ### SYS-CYCLE-031
 

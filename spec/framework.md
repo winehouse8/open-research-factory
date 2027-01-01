@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T10:24:08Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T10:39:38Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -68,7 +68,7 @@ flowchart TD
     API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
     Lab <-->|판본 조회 · 제출 · 병합| Git["서버의 로컬 Git · ARC-STORE-001"]
-    Director["Director"] <-->|연구 현황 · 전략 · 배정 제안 · ARC-FRAME-024| CLI
+    Director["Director"] <-->|연구 현황 · 전략 · 배정과 논문 제안 · ARC-FRAME-024| CLI
     Roles["Researcher · Research Reviewer"] <-->|현재 과제 · ARC-FRAME-015| CLI
     Roles <-->|편집 · 로컬 커밋| Work["과제별 Git 작업 사본 · ARC-CYCLE-032"]
     Work -->|제출한 커밋 · ARC-REVIEW-018| Lab
@@ -113,7 +113,7 @@ ID를 알면 바로 연다. 연결된 기록은 [같은 판본](records.md#arc-s
 
 ### ARC-FRAME-024
 
-Director가 CLI와 [공용 API](#arc-frame-009)를 사용할 때 시스템은 현재 연구실의 자료 조회, [전략 파일 갱신](records.md#arc-store-027)과 해당 실행의 [배정 제안](selection.md#arc-pick-062)만 허용해야 한다.
+Director가 CLI와 [공용 API](#arc-frame-009)를 사용할 때 시스템은 현재 연구실의 자료 조회, [전략 파일 갱신](records.md#arc-store-027), 해당 실행의 [배정 제안](selection.md#arc-pick-062)과 [논문 작성 여부 요청](mandate.md#sys-goal-016)만 허용해야 한다.
 
 Director는 과제를 점유하지 않는다. 실행기의 [확정 절차](selection.md#arc-pick-051)를 거쳐야 과제가 생긴다. Director에게 연구 기록이나 PI 설정을 수정하거나 병합을 승인할 권한은 없다.
 

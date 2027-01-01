@@ -30,3 +30,4 @@ D-0279	ARC-FRAME-006,ARC-FRAME-020	PI	→ mandate_meta.tsv
 D-0284	ARC-FRAME-024	Codex	→ selection_meta.tsv
 D-0291	ARC-FRAME-024	PI	→ records_meta.tsv
 D-0301	ARC-FRAME-025,ARC-FRAME-026	PI	제정·변경 · D-0242의 단서와 D-0226의 검토 범위를 유지하고 D-0299의 배정 자료를 포함해 모든 역할이 필요한 내용을 단계별로 열게 한다. "에이전트에 제공되는 정보들은 언제나 프로그레시브 디스클로저 원칙을 따라야 해."
+D-0302	ARC-FRAME-024	PI	→ selection_meta.tsv

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T10:23:03Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T10:39:38Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -18,7 +18,7 @@ sources:
 |---|---|
 | PI | 연구할 문제, 중요한 가치 판단과 연구자 수 |
 | [개인 AI](../content/personal-ai.md) | PI가 필요할 때 부르는 조력자. 연구 현황 설명과 위임받은 조작 |
-| Director | [지금 연구할 의문과 선택 이유](selection.md#arc-pick-062) 제안 |
+| Director | [다음 연구 선택](selection.md#arc-pick-062)과 [논문 작성 제안](#sys-goal-016) |
 | Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
 | Research Reviewer | [연구 변경의 독립 판정](review.md) |
 | 실행기 | [배정 확정](selection.md#arc-pick-051), [과제 인계](cycle.md), 자원 관리, [제출과 병합](review.md#arc-review-018) |
@@ -96,7 +96,15 @@ Researcher가 단서를 검토하면 시스템은 해당 접수 ID에서 검토�
 
 ### SYS-GOAL-016
 
-연구 결과가 논문화할 단계라고 판단하면 시스템은 Inbox에서 근거와 한계를 제시하며 PI에게 논문 작성 여부를 물어야 한다.
+Director가 [검토된 연구 성과](records.md#arc-store-001)를 종합해 논문을 쓸 단계라고 판단하면 시스템은 근거와 한계를 담은 [Inbox 요청](hai.md#sys-hai-015)으로 PI에게 논문 작성 여부를 물어야 한다.
+
+Director는 [다음 연구를 고를 때](selection.md#arc-pick-069) 누적된 결과로 어떤 새 주장을 뒷받침할 수 있는지 살핀다. 제안에는 미해결 문제, 선행연구에 비해 새롭게 알아낸 점, 이를 뒷받침하는 연구 기록의 판본, 가장 강한 반론과 남은 한계를 적는다. 작성 여부는 PI가 정한다. 응답으로 논문 작성이나 외부 제출이 자동으로 시작되지는 않는다.
+
+### ARC-GOAL-025
+
+논문 작성 여부에 대한 답을 기다리는 동안에도 시스템은 기존 조건에 따라 연구 배정과 진행을 계속해야 한다.
+
+제안은 연구실 차원의 요청이다. 과제를 만들거나 연구자 자리를 차지하지 않는다. Director는 기존 요청과 PI의 답변 또는 거절을 확인하고 같은 제안을 반복하지 않는다.
 
 ## 실행기 조작 범위
 

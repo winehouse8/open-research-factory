@@ -27,3 +27,4 @@ D-0279	ARC-GOAL-014,ARC-GOAL-023,ARC-GOAL-018	PI	변경 · D-0152의 ARC-GOAL-01
 D-0280	SYS-GOAL-024,SYS-GOAL-002,SYS-GOAL-017	PI	변경 · D-0184·D-0186의 가설별 정수와 선택 제한 및 미리보기를 폐기하고 SYS-GOAL-024로 대체한다. "priority를 없애고 PI가 연구 방향을 글로 전달한다"
 D-0281	ARC-GOAL-018	PI	→ selection_meta.tsv
 D-0301	ARC-GOAL-021	PI	→ framework_meta.tsv
+D-0302	SYS-GOAL-016,ARC-GOAL-025	PI	→ selection_meta.tsv

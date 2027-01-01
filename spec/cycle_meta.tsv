@@ -43,3 +43,4 @@ D-0296	ARC-CYCLE-039	PI	→ execution_meta.tsv
 D-0297	ARC-CYCLE-002,ARC-CYCLE-038,ARC-CYCLE-039	PI	→ selection_meta.tsv
 D-0298	ARC-CYCLE-015,SYS-CYCLE-012,SYS-CYCLE-041	PI	→ selection_meta.tsv
 D-0299	SYS-CYCLE-042,SYS-CYCLE-043	PI	→ selection_meta.tsv
+D-0302	SYS-CYCLE-007	PI	→ selection_meta.tsv
