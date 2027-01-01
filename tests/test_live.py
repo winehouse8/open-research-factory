@@ -27,8 +27,9 @@ def start_api(lab):
         s.bind(('127.0.0.1',0))
         port=s.getsockname()[1]
     addr=f'http://127.0.0.1:{port}'
+    # 연결 확인에 쓰는 단어가 무작위 추출에 따라 달라지지 않게 한다.
     server=sp.Popen(['llama-server','-m',model,'-ngl','0','--host','127.0.0.1','--port',str(port),
-                     '-c','8192','-t','4','--no-webui','--alias','orf','--log-disable'],
+                     '-c','8192','-t','4','--temp','0','--seed','42','--no-webui','--alias','orf','--log-disable'],
                     cwd=lab.base,stdout=sp.DEVNULL,stderr=sp.DEVNULL)
     lab.addCleanup(server.wait,timeout=10)
     lab.addCleanup(server.terminate)

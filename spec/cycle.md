@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:38:03Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T01:09:35Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -164,6 +164,8 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 ### SYS-CYCLE-019
 
 과제가 계속 진행될 수 없으면 시스템은 중단 이유와 재개 조건이 있는 차단 상태를 표시해야 한다.
+
+실행이 끝난 이유를 확인할 수 있으면 오류 종류를 알려 준다. 확인하지 못한 원인은 추측하지 않는다. 실행 도구의 오류 원문에는 개인 자료가 섞일 수 있어 과제 이력과 Inbox에 그대로 남기지 않는다.
 
 ### ARC-CYCLE-020
 

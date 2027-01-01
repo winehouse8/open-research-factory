@@ -20,6 +20,7 @@ struct Session {
     token: String,
     child: Child,
     context: Value,
+    diagnostic: Option<std::sync::mpsc::Receiver<String>>,
 }
 enum Worker {
     Codex,
@@ -94,7 +95,14 @@ impl Runtime {
                         .rev()
                         .take_while(|e| e["event"] != "report" && e["event"] != "reply")
                         .any(|e| e["event"] == "interrupted");
-                    task.interrupt();
+                    let cause = s
+                        .diagnostic
+                        .and_then(|rx| rx.recv_timeout(std::time::Duration::from_millis(100)).ok());
+                    let reason = format!(
+                        "{} · {status}",
+                        cause.as_deref().unwrap_or("최종 보고 전 중단")
+                    );
+                    task.interrupt(&reason);
                     if repeated {
                         task.problem = Some("답변 대기 · 응답 후 재개".into());
                         let id = format!("R-{}", lab.requests.len() + 1);
@@ -102,7 +110,7 @@ impl Runtime {
                             id: id.clone(),
                             task: task.id.clone(),
                             text: "역할 실행 환경을 점검해 주세요".into(),
-                            reason: format!("{} 최종 보고 전 연속 종료 · {status}", task.role),
+                            reason: format!("{} 연속 종료 · {reason}", task.role),
                             resume: "실행 환경 점검 후 답변".into(),
                             answer: None,
                             related: vec![task.id.clone()],
@@ -120,7 +128,7 @@ impl Runtime {
                 && !self.sessions.iter().any(|s| s.name == name && s.idx == idx)
                 && self.guard(name, t)?.is_some()
             {
-                t.interrupt();
+                t.interrupt("서버 재시작 후 이전 실행 종료 확인");
             }
         }
         Ok(())
@@ -312,16 +320,29 @@ impl Runtime {
             .env("ORF_URL", &self.url)
             .env("ORF_LAB", name)
             .env("ORF_TOKEN", &token)
-            .stdin(lock)
-            .stdout(Stdio::null())
-            .stderr(Stdio::inherit());
-        let child = cmd.spawn().context("격리 실행 시작 실패")?;
+            .stdin(lock);
+        if self.uses_codex() {
+            cmd.stdout(Stdio::piped()).stderr(Stdio::null());
+        } else {
+            cmd.stdout(Stdio::null()).stderr(Stdio::inherit());
+        }
+        let mut child = cmd.spawn().context("격리 실행 시작 실패")?;
+        let diagnostic = child.stdout.take().map(|pipe| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                if let Err(err) = crate::provider::codex_events(pipe, false) {
+                    let _ = tx.send(err.to_string());
+                }
+            });
+            rx
+        });
         self.sessions.push(Session {
             name: name.to_owned(),
             idx,
             run,
             token,
             child,
+            diagnostic,
             context,
         });
         Ok(())

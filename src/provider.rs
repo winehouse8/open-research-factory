@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
     env,
-    io::{Read, Write},
+    io::{BufRead, BufReader, Read, Write},
     path::{Path, PathBuf},
     process::{Command, Stdio},
     thread,
@@ -171,11 +171,63 @@ pub fn connect(name: &str) -> Result<()> {
     }
     Ok(())
 }
+// 오류 원문에는 토큰, 경로, 질문 본문이 있을 수 있다. 고정된 분류만 내보낸다.
+fn failure(message: &str) -> &'static str {
+    let text = message.to_ascii_lowercase();
+    if text.contains("usage limit")
+        || text.contains("rate limit")
+        || text.contains("429 too many requests")
+    {
+        "Codex 사용 한도 또는 요청 빈도 제한"
+    } else if text.contains("unauthorized")
+        || text.contains("login required")
+        || text.contains("authentication")
+    {
+        "Codex 인증 오류"
+    } else if text.contains("context window") || text.contains("context_length_exceeded") {
+        "Codex 입력 길이 초과"
+    } else if text.contains("disconnected")
+        || text.contains("connect error")
+        || text.contains("timed out")
+    {
+        "Codex 연결 중단 또는 시간 초과"
+    } else {
+        "Codex 실행 실패 · 원인 미확인"
+    }
+}
+
+// 역할 실행에서는 도구 출력과 모델 답변을 보존하지 않는다. 단일 분석 요청만 최종 답변을 읽는다.
+pub fn codex_events(pipe: impl Read, answer: bool) -> Result<String> {
+    let mut result = String::new();
+    for line in BufReader::new(pipe).lines() {
+        let line = line.context("Codex 응답 읽기 실패")?;
+        if !answer && !line.contains("turn.failed") {
+            continue;
+        }
+        let Ok(event) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if event["type"] == "turn.failed" {
+            bail!(failure(
+                event["error"]["message"].as_str().unwrap_or_default()
+            ))
+        }
+        if answer && event["type"] == "item.completed" && event["item"]["type"] == "agent_message" {
+            result = event["item"]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned();
+        }
+    }
+    Ok(result)
+}
+
 fn run_codex(input: &str) -> Result<String> {
     let mut c = codex()?;
     c.args([
         "exec",
         "--ignore-user-config",
+        "--json",
         "--skip-git-repo-check",
         "-c",
         "project_doc_max_bytes=0",
@@ -195,23 +247,17 @@ fn run_codex(input: &str) -> Result<String> {
         "-",
     ]);
     let mut proc = c.stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
-    let mut pipe = proc.stdout.take().unwrap();
-    let read = thread::spawn(move || {
-        let mut buf = String::new();
-        pipe.read_to_string(&mut buf)?;
-        Ok::<_, std::io::Error>(buf)
-    });
+    let pipe = proc.stdout.take().unwrap();
+    let read = thread::spawn(move || codex_events(pipe, true));
     proc.stdin.take().unwrap().write_all(input.as_bytes())?;
     let start = Instant::now();
     loop {
         if let Some(status) = proc.try_wait()? {
-            ensure!(
-                status.success(),
-                "Codex 실행 실패 · {status} · 공식 로그인 및 사용 한도 확인"
-            );
-            return Ok(read
+            let answer = read
                 .join()
-                .map_err(|_| anyhow::anyhow!("응답 확인 실패"))??);
+                .map_err(|_| anyhow::anyhow!("응답 확인 실패"))??;
+            ensure!(status.success(), "Codex 실행 실패 · {status} · 원인 미확인");
+            return Ok(answer);
         }
         if start.elapsed() > Duration::from_secs(135) {
             let _ = proc.kill();

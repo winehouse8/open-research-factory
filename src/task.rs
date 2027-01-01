@@ -176,10 +176,10 @@ fn need<'a>(o: &Options<'a>, key: &str) -> Result<&'a str> {
 }
 
 impl Task {
-    pub fn interrupt(&mut self) {
+    pub fn interrupt(&mut self, reason: &str) {
         self.event(
             "interrupted",
-            json!({"reason":"최종 보고 전 중단","resume":"같은 과제에서 재개"}),
+            json!({"reason":reason,"resume":"같은 과제에서 재개"}),
         );
         self.stage = Stage::Assigned;
         self.run = None;
@@ -509,7 +509,7 @@ impl Lab {
                                 .is_ok_and(|s| s.trim() == "commit"),
                         "작업 사본에 해당 커밋이 없습니다 · git log -1로 확인하고 현재 커밋은 agent submit HEAD로 제출하세요"
                     );
-                    sha.to_string()
+                    sha.to_ascii_lowercase()
                 };
                 crate::submission::inspect(task, &self.settings, root, &work, &sha, &mut study)?;
                 task.staged = Some(sha.clone());

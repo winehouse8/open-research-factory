@@ -120,3 +120,31 @@ else: call('agent','approve',*pair,'--checked','--text','독립 검토')
         self.assertEqual(self.pulse('next-clean')['task'],'T-2')
         self.run_agent('next-work','assigned','T-2')
         self.assertEqual(self.cli('status')['runs'],runs+1)
+
+    @case('5.03d','SYS-CYCLE-019 ARC-CYCLE-018 ARC-CYCLE-037 ARC-FRAME-016')
+    def test_codex_exit(self):
+        self.seed()
+        stub=self.base/'failing-codex'
+        stub.write_text("""#!/usr/bin/python3 -IB
+import json,sys
+if sys.argv[1:]==['login','status']:
+    print('Logged in using ChatGPT')
+    sys.exit()
+print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'usage limit'}}))
+print(json.dumps({'type':'turn.failed','error':{'message':'stream disconnected before completion: PRIVATE_INPUT'}}))
+sys.exit(1)
+""")
+        stub.chmod(0o700)
+        self.start(ORF_WORKER='codex',ORF_CODEX=str(stub))
+        browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
+        self.study()
+        for key in ('failed-once','failed-twice'):
+            self.assertEqual(self.pulse(key)['task'],'T-1')
+            task=self.await_task(lambda t:t['run'] is None)
+        req=self.cli('show','R-1')
+        self.assertIn('연결',req['reason'])
+        stops=[e['detail'] for e in task['history'] if e['event']=='interrupted']
+        self.assertEqual(len(stops),2)
+        self.assertTrue(all('연결' in e['reason'] for e in stops))
+        self.assertNotIn('PRIVATE_INPUT',str([req,task]))
+        self.assertNotIn('사용 한도',str(req))
