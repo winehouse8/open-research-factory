@@ -429,6 +429,7 @@ else:
         data=json.loads(con.execute("SELECT data FROM lab WHERE name='demo'").fetchone()[0])
         event=data['tasks'][0]['history'][seq-1]
         event.pop('has_diff')
+        old+=('Z'*11_000_000+'끝')
         event['diff']=old
         con.execute("UPDATE lab SET data=? WHERE name='demo'",(json.dumps(data),))
         con.execute("DROP TABLE review_diff")
@@ -506,3 +507,46 @@ else:
         self.assertIsNone(t['problem'])
         for action in ('blocked','resumed','started'):
             self.assertEqual(sum(e['event']==action for e in t['history']),1)
+
+    @case('2.27','SYS-CYCLE-019 ARC-CYCLE-020 ARC-RUN-002 ARC-CYCLE-034')
+    def test_review_can_wait_for_git_writes(self):
+        self.seed(2)
+        self.study()
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.worker("""if author:
+    submit(path='research/index.md' if task['id']=='T-1' else 'research/questions/index.md')
+else:
+    call('agent','approve','--current','--text','대조','--checked')
+""")
+        self.run_agent('prepare','assigned')
+        copy=self.base/'state/copies/demo/T-1'
+        lock=copy/'.git/refs/orf/candidate.lock'
+        lock.write_text('다른 작업')
+        self.run_agent('second-author','assigned','T-2')
+        self.assertEqual(lock.read_text(),'다른 작업')
+        self.assertIn('작업 사본',self.task()['problem'])
+        self.run_agent('second-review','done','T-2')
+        lock.unlink()
+        self.run_agent('first-review','done')
+        self.start()
+        self.assertFalse(copy.exists())
+
+    @case('2.28','ARC-CYCLE-020 ARC-CYCLE-032 SYS-CYCLE-019')
+    def test_fetch_interruption(self):
+        self.seed()
+        self.study()
+        wrapper=self.base/'git'
+        wrapper.write_text("""#!/bin/sh
+case " $* " in
+  *" fetch "*) if test -e "$INTERRUPT"; then exit 1; fi ;;
+esac
+exec /usr/bin/git "$@"
+""")
+        wrapper.chmod(0o700)
+        flag=self.base/'interrupt'
+        flag.touch()
+        self.worker("submit()",PATH=str(self.base)+':'+self.env['PATH'],INTERRUPT=str(flag))
+        self.assertIsNone(self.pulse('break')['task'])
+        self.assertIn('작업 사본',self.task()['problem'])
+        flag.unlink()
+        self.run_agent('restore','assigned')

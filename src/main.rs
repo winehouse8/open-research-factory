@@ -88,14 +88,17 @@ fn client(mut args: Vec<String>) -> Result<Value> {
         .timeout_global(Some(std::time::Duration::from_secs(155)))
         .build();
     let agent: ureq::Agent = config.into();
-    let data = agent
+    let mut response = agent
         .post(format!("http://127.0.0.1:{port}/api"))
         .header("Authorization", format!("Bearer {token}"))
         .send_json(json!({"lab":lab,"args":args}))
-        .map_err(|_| anyhow::anyhow!("로컬 API 연결 실패"))?
-        .body_mut()
-        .read_json()?;
-    Ok(data)
+        .map_err(|_| anyhow::anyhow!("로컬 API 연결 실패"))?;
+    // 로컬에서 명시적으로 요청한 변경 원문은 단일 CSV도 클 수 있다.
+    if args.iter().any(|a| a == "--diff") || args.starts_with(&["agent".into(), "context".into()]) {
+        let input = io::BufReader::new(response.body_mut().as_reader());
+        return Ok(serde_json::from_reader(input)?);
+    }
+    Ok(response.body_mut().read_json()?)
 }
 fn serve(args: &[String]) -> Result<()> {
     ensure!(

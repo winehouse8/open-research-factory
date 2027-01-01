@@ -155,38 +155,14 @@ impl Runtime {
             return Ok(None);
         }
         if self.worker.is_some() {
-            // 과제 하나의 손상된 사본이 다음 과제 배정과 앞선 인계를 막지 않게 한다.
-            for t in &mut lab.tasks {
-                let blocked = t.problem.as_deref() == Some(WORKSPACE_BLOCKED);
-                if t.stage != Stage::Assigned || (t.problem.is_some() && !blocked) {
-                    continue;
-                }
-                let work = self.workspace(name).join(&t.id);
-                let usable = if work.is_symlink() {
-                    false
-                } else if !work.exists() {
-                    true
-                } else {
-                    work.canonicalize().is_ok_and(|p| p == work)
-                        && work.join(".git").is_dir()
-                        && git(&work, &["rev-parse", "--verify", "HEAD^{commit}"]).is_ok()
-                };
-                if usable && blocked {
-                    t.problem = None;
-                    t.event("resumed", json!({"reason":"작업 사본 사용 가능"}));
-                } else if !usable && !blocked {
-                    t.problem = Some(WORKSPACE_BLOCKED.into());
-                    t.event("blocked", json!({"reason":WORKSPACE_BLOCKED}));
-                }
-            }
             lab.refresh_targets(store::load(root, &store::head(root)?)?.as_ref());
-            let mut chosen = None;
-            for (idx, t) in lab.tasks.iter().enumerate() {
+            for idx in 0..lab.tasks.len() {
+                let t = &lab.tasks[idx];
                 if lab.waiting_for_target(idx) {
                     continue;
                 }
                 if t.stage != Stage::Assigned
-                    || t.problem.is_some()
+                    || (t.problem.is_some() && t.problem.as_deref() != Some(WORKSPACE_BLOCKED))
                     || self.sessions.iter().any(|s| s.name == name && s.idx == idx)
                 {
                     continue;
@@ -203,12 +179,9 @@ impl Runtime {
                 } else if lab.usage(RESEARCHER) >= lab.settings.researchers {
                     continue;
                 }
-                chosen = Some(idx);
-                break;
-            }
-            if let Some(idx) = chosen {
-                self.launch(name, root, lab, idx)?;
-                return Ok(Some(lab.tasks[idx].id.clone()));
+                if self.launch(name, root, lab, idx)? {
+                    return Ok(Some(lab.tasks[idx].id.clone()));
+                }
             }
         }
         lab.reserve(root)
@@ -230,83 +203,99 @@ impl Runtime {
         lab.receipts.insert(k.clone(), result.clone());
         Ok(result)
     }
-    fn launch(&mut self, name: &str, root: &Path, lab: &mut Lab, idx: usize) -> Result<()> {
-        let rev = store::head(root)?;
-        let intent = store::intent(root, &rev)?;
-        let records = store::load(root, &rev)?;
-        let t = &mut lab.tasks[idx];
-        let author = t.role == RESEARCHER;
-        if let Some(target) = &t.target {
-            ensure!(
-                records.contains_key(target)
-                    && !crate::selection::targets(&records, &lab.settings).contains_key(target),
-                "대상 사용 제한 · 복구 후 재개"
-            )
-        }
-        let lock = self.guard(name, t)?.context("기존 실행 종료 대기")?;
-        let work = self.workspace(name).join(&t.id);
-        fs::create_dir_all(work.parent().unwrap())?;
-        if !work.exists() {
-            fs::create_dir(&work)?;
-            git(&work, &["init", "-q", "-b", "work"])?;
-            git(
-                &work,
-                &["fetch", "-q", "--no-tags", root.to_str().unwrap(), &rev],
-            )?;
-            git(&work, &["reset", "--hard", &rev])?;
+    // 빈 작업 폴더만 초기화한다. 이미 있는 파일이나 다른 프로세스의 잠금은 건드리지 않는다.
+    fn prepare_copy(root: &Path, work: &Path, rev: &str, candidate: Option<&str>) -> Result<()> {
+        if !work.try_exists()? {
+            // 초기화가 끝난 작업 사본만 다음 실행에 넘긴다.
+            let temp = work.with_extension(format!("init-{:016x}", rand::random::<u64>()));
+            fs::create_dir(&temp)?;
+            let setup = (|| {
+                git(&temp, &["init", "-q", "-b", "work"])?;
+                Self::fetch_refs(root, &temp, rev, candidate)?;
+                git(&temp, &["reset", "--hard", rev])?;
+                fs::rename(&temp, work)?;
+                Ok(())
+            })();
+            if setup.is_err() {
+                let _ = fs::remove_dir_all(&temp);
+            }
+            return setup;
         }
         ensure!(
             !work.is_symlink() && work.canonicalize()? == work,
             "작업 사본 경로 오류"
         );
-        if author && git(&work, &["cat-file", "-e", &rev]).is_err() {
-            git(
-                &work,
-                &[
-                    "fetch",
-                    "--quiet",
-                    "--no-tags",
-                    root.to_str().unwrap(),
-                    &rev,
-                ],
-            )?;
+        ensure!(work.join(".git").is_dir(), "작업 저장소 없음");
+        git(work, &["rev-parse", "--verify", "HEAD^{commit}"])?;
+        Self::fetch_refs(root, work, rev, candidate)
+    }
+    fn fetch_refs(root: &Path, work: &Path, rev: &str, candidate: Option<&str>) -> Result<()> {
+        // 기준과 실제 병합 후보는 같은 Git 연산으로 가져온다. 작업 트리는 유지한다.
+        let base = format!("+{rev}:refs/orf/base");
+        let mut args = vec![
+            "fetch",
+            "-q",
+            "--atomic",
+            "--no-tags",
+            "--no-write-fetch-head",
+            root.to_str().context("저장소 경로")?,
+            &base,
+        ];
+        let review;
+        if let Some(sha) = candidate {
+            review = format!("+{sha}:refs/orf/candidate");
+            args.push(&review);
         }
-        if author {
-            // 이전 작업은 그대로 두고, 이번 실행이 통합해야 할 커밋만 이름으로 제공한다.
-            git(&work, &["update-ref", "refs/orf/base", &rev])?;
+        git(work, &args)?;
+        Ok(())
+    }
+    fn launch(&mut self, name: &str, root: &Path, lab: &mut Lab, idx: usize) -> Result<bool> {
+        let rev = store::head(root)?;
+        let intent = store::intent(root, &rev)?;
+        let records = store::load(root, &rev)?;
+        let t = &mut lab.tasks[idx];
+        let author = t.role == RESEARCHER;
+        if let Some(target) = &t.target
+            && (!records.contains_key(target)
+                || crate::selection::targets(&records, &lab.settings).contains_key(target))
+        {
+            return Ok(false);
         }
+        let Some(lock) = self.guard(name, t)? else {
+            return Ok(false);
+        };
+        let dir = self.workspace(name);
+        fs::create_dir_all(&dir)?;
+        ensure!(dir.canonicalize()? == dir, "과제 작업 경로 오류");
+        let work = dir.join(&t.id);
         if !author && (t.submitted.is_none() || t.resolve(root) != t.submitted) {
             t.problem = Some("등록본 불일치 · 지정 판본 복원 후 재개".into());
             t.stage = Stage::Review;
-            return Ok(());
+            return Ok(true);
         }
         let (diff, rank_changed) = if !author {
             match t.prepare(root, &rev, &records) {
-                Ok((diff, changed)) => {
-                    let candidate = t.candidate.as_deref().context("검토할 커밋 없음")?;
-                    // 파일을 덮어쓰지 않고 기준과 실제 병합 후보를 읽을 이름만 고정한다.
-                    git(
-                        &work,
-                        &[
-                            "fetch",
-                            "-q",
-                            "--no-tags",
-                            "--no-write-fetch-head",
-                            root.to_str().unwrap(),
-                            &format!("+{rev}:refs/orf/base"),
-                            &format!("+{candidate}:refs/orf/candidate"),
-                        ],
-                    )?;
-                    (Some(diff), changed)
-                }
+                Ok((diff, changed)) => (Some(diff), changed),
                 Err(e) => {
                     t.handoff(RESEARCHER, &e.to_string());
-                    return Ok(());
+                    return Ok(true);
                 }
             }
         } else {
             (None, false)
         };
+        let candidate = if author { None } else { t.candidate.as_deref() };
+        if Self::prepare_copy(root, &work, &rev, candidate).is_err() {
+            t.candidate = None;
+            if t.problem.is_none() {
+                t.problem = Some(WORKSPACE_BLOCKED.into());
+                t.event("blocked", json!({"reason":WORKSPACE_BLOCKED}));
+            }
+            return Ok(false);
+        }
+        if t.problem.take().is_some() {
+            t.event("resumed", json!({"reason":"작업 사본 사용 가능"}));
+        }
         let mut proposals = vec![];
         for p in lab.proposals.values_mut() {
             if p.cancelled || p.decision.is_some() {
@@ -390,7 +379,7 @@ impl Runtime {
             diagnostic,
             context,
         });
-        Ok(())
+        Ok(true)
     }
 }
 #[cfg(target_os = "macos")]
@@ -449,10 +438,19 @@ impl Runtime {
             let Some(sha) = t.submitted.as_deref() else {
                 continue;
             };
+            // 검토용 참조는 실제 반영된 커밋과 같을 때만 보존 대상에서 뺀다.
+            let kept = t
+                .candidate
+                .as_deref()
+                .filter(|oid| {
+                    git(&copy, &["rev-parse", "--verify", "refs/orf/candidate"])
+                        .is_ok_and(|v| v.trim() == *oid)
+                })
+                .unwrap_or(sha);
             let safe_to_remove = copy.canonicalize().is_ok_and(|p| p == copy)
                 && git(
                     root,
-                    &["merge-base", "--is-ancestor", sha, "refs/heads/main"],
+                    &["merge-base", "--is-ancestor", kept, "refs/heads/main"],
                 )
                 .is_ok()
                 && git(&copy, &["rev-parse", "HEAD"]).is_ok_and(|v| v.trim() == sha)
@@ -466,7 +464,7 @@ impl Runtime {
                     ],
                 )
                 .is_ok_and(|s| s.is_empty())
-                && git(&copy, &["rev-list", "--all", "--not", sha]).is_ok_and(|v| v.is_empty());
+                && git(&copy, &["rev-list", "--all", "--not", kept]).is_ok_and(|v| v.is_empty());
             // 잠금을 얻고 검사한 뒤 보존한 사본은 다음 서버 기동 때 다시 확인한다.
             if !safe_to_remove || fs::remove_dir_all(&copy).is_err() {
                 self.retained.insert(copy);
