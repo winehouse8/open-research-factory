@@ -7,6 +7,18 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
+fn committed(work: &std::path::Path, path: &str) -> Result<String> {
+    ensure!(
+        store::git(
+            work,
+            &["status", "--porcelain", "--untracked-files=all", "--", path]
+        )?
+        .is_empty(),
+        "{path} · 먼저 git add와 git commit으로 판본을 보존하세요"
+    );
+    Ok(store::git(work, &["rev-parse", "HEAD"])?.trim().to_owned())
+}
+
 impl crate::task::Task {
     pub fn attempts(&self) -> Vec<Value> {
         let mut attempts = Vec::<Value>::new();
@@ -71,7 +83,12 @@ impl Lab {
                 ),
                 "결과 분류 오류"
             );
-            let v = json!({"id":id,"outcome":opts["outcome"],"result":opts["result"],"log":opts["log"]});
+            let mut v = json!({"id":id,"outcome":opts["outcome"],"result":opts["result"],"log":opts["log"]});
+            if matches!(opts["outcome"], "관측" | "판별력 부족") {
+                let exp = a["experiment"].as_str().context("실험 ID 없음")?;
+                let path = format!(":(glob)research/experiments/{exp}/*.csv");
+                v["result_commit"] = json!(committed(work, &path)?);
+            }
             t.event("finished", v.clone());
             return Ok(v);
         }
@@ -130,22 +147,7 @@ impl Lab {
                 "전용 자원 사용 중"
             );
         }
-        let path = format!("research/experiments/{id}/code/");
-        ensure!(
-            store::git(
-                work,
-                &[
-                    "status",
-                    "--porcelain",
-                    "--untracked-files=all",
-                    "--",
-                    &path
-                ]
-            )?
-            .is_empty(),
-            "{id} · 실행할 코드를 먼저 git add 및 git commit한 뒤 agent start를 호출하세요"
-        );
-        let commit = store::git(work, &["rev-parse", "HEAD"])?;
+        let commit = committed(work, &format!("research/experiments/{id}/code/"))?;
         let attempt = json!({"id":format!("A-{}",attempts.len()+1),"experiment":id,"task":t.id,
             "related":[id,t.id],"plan":plan,"previous":previous,"code":opts["code"],"code_commit":commit.trim(),
             "input":opts["input"],"resource":resource});

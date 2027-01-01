@@ -90,6 +90,8 @@ if author:
     d.mkdir()
     csv=d/'results.csv'
     csv.write_bytes(b'seed,value\r\n1,0.75\r\n')
+    git('add',str(csv))
+    git('commit','-qm','관측값 저장')
     call('agent','finish',a['id'],'--outcome','관측','--log',str(csv),'--result','0.75')
     with (d.parent/'index.md').open('a') as index:
         index.write('- [EXP-1-1](EXP-1-1/experiment.md) — 반복 관측\n')
@@ -320,6 +322,9 @@ if author:
     first=not task['submitted']
     n=1 if first else 2
     if sum(e['event']=='registered' for e in task['history'])==2:
+        doc.write_text(doc.read_text().replace('A-2','A-99'))
+        assert 'A-2' in offer(draft(),fail=True)
+        doc.write_text(doc.read_text().replace('A-99','A-2'))
         table.write_text('value\n2.0\n')
         assert '재분석' in offer(draft(reanalysis={'EXP-1-1':' '}),fail=True)
         offer(draft(reanalysis={'EXP-1-1':'A-2의 정수를 소수로 표시'}))
@@ -341,6 +346,9 @@ if author:
     a=call(*args)
     assert a['code_commit']==git('rev-parse','HEAD')
     table.write_text('value\n%d\n'%n)
+    git('add',str(table))
+    if git('status','--porcelain'):
+        git('commit','-qm','관측값 저장')
     call('agent','finish',a['id'],'--outcome','관측','--log',str(table),'--result',str(n))
     if first:
         doc.write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 비교\nx-rf-results: [A-1]\n---\n[관측](results.csv)\n')
@@ -365,6 +373,50 @@ else:
             folder=':research/experiments/EXP-1-1/'
             self.assertEqual(self.git('show',a['code_commit']+folder+'code/run.py'),f'print({i})')
             self.assertEqual(self.git('show',a['submission']+folder+'results.csv'),'value\n'+str(i))
+
+    @case('2.17e','ARC-EXP-007 ARC-EXP-003 SYS-EXP-001')
+    def test_reanalysis_and_two_attempts_before_submission(self):
+        self.seed()
+        self.worker(STUDY+r"""
+if author:
+    d=Path('research/experiments/EXP-1-1')
+    table=d/'values.csv'
+    p=d/'experiment.md'
+    if not task['submitted']:
+        d.mkdir()
+        with (d.parent/'index.md').open('a') as f:
+            f.write('- [실험](EXP-1-1/experiment.md)\n')
+        p.write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 비교\nx-rf-results: [R1]\n---\n[기존 데이터](values.csv)\n')
+        table.write_text('v\n0\n')
+        offer(draft())
+    else:
+        table.write_text('v\n9\n')
+        assert 'agent start' in offer(draft(),fail=True)
+        for n in (1,2,3):
+            a=call('agent','start','EXP-1-1','--gap','차이','--compare','반복','--control','기본',
+                   '--criterion','증가','--code',task['base'],'--input',str(n))
+            if n==1:
+                call('agent','finish',a['id'],'--outcome','실행 실패','--log','log1','--result','실패')
+                assert 'agent start' in offer(draft(),fail=True)
+                continue
+            table.write_text('v\n%d\n'%n)
+            end=['agent','finish',a['id'],'--outcome','관측','--log',str(table),'--result',str(n)]
+            assert 'commit' in call(*end,fail=True)
+            git('add',str(table))
+            git('commit','-qm','측정값')
+            call(*end)
+        p.write_text(p.read_text().replace('[R1]','[A-3]'))
+        offer(draft())
+else:
+    revise()
+""")
+        self.study()
+        for sig in ('orig','revise','retry'):
+            self.run_agent(sig,'assigned')
+        rows=self.cli('list','attempts')['items']
+        self.assertEqual(len(rows),3)
+        for i,a in enumerate(rows[1:],2):
+            self.assertEqual(self.git('show',a['result_commit']+':research/experiments/EXP-1-1/values.csv'),'v\n'+str(i))
 
     @case('2.17b','ARC-EXP-006 ARC-REVIEW-020 SYS-EVID-005 ARC-EVID-006')
     def test_csv_revision(self):

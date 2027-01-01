@@ -14,7 +14,7 @@
 
 ## Researcher
 
-실험의 code/는 먼저 Git에 commit한다. 같은 계획을 고쳐 다시 돌려도 매번 start와 finish를 쓴다. 실험별로 이번에 관측하거나 판별력이 부족했던 마지막 시도 ID를 experiment.md의 x-rf-results에 넣는다. 실행하지 않고 결과표를 정정·재분석했다면 study의 reanalysis에 {"EXP-1-1":"원자료와 변경 이유"}처럼 적는다.
+실험의 code/는 start 전, 측정한 CSV는 finish 전 Git에 commit한다. 로그는 시도별로 보존한다. 같은 계획을 고쳐 다시 돌려도 매번 start와 finish를 쓴다. 실험별로 이번에 관측하거나 판별력이 부족했던 마지막 시도 ID를 experiment.md의 x-rf-results에 넣는다. 실행하지 않고 결과표를 정정·재분석했다면 study의 reanalysis에 {"EXP-1-1":"원자료와 변경 이유"}처럼 적는다.
 
 확인한 단서에만 `orf agent proposal P-번호 --use yes|no --reason 이유`를 남긴다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계 변경은 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
 

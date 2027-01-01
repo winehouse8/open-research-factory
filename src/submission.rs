@@ -219,37 +219,57 @@ fn check_attempts(t: &Task, work: &Path, sha: &str, docs: &Records, study: &Valu
     let attempts = t.attempts();
     let mut latest = std::collections::BTreeMap::new();
     for a in &attempts {
-        if a["submission"].is_null()
-            && let Some(commit) = a["code_commit"].as_str()
-        {
-            ensure!(
-                store::git(work, &["merge-base", "--is-ancestor", commit, sha]).is_ok(),
-                "시도 {}의 코드 판본 {commit}을 제출 이력에 보존하세요",
-                a["id"]
-            );
+        if a["submission"].is_null() {
+            for commit in [&a["code_commit"], &a["result_commit"]]
+                .into_iter()
+                .filter_map(Value::as_str)
+            {
+                ensure!(
+                    store::git(work, &["merge-base", "--is-ancestor", commit, sha]).is_ok(),
+                    "시도 {}의 판본 {commit}을 제출 이력에 보존하세요",
+                    a["id"]
+                );
+            }
         }
         if matches!(a["outcome"].as_str(), Some("관측" | "판별력 부족")) {
             latest.insert(a["experiment"].as_str().context("실험 ID 없음")?, a);
         }
     }
-    for (id, a) in latest {
-        if a["submission"].is_null() {
+    let reason = |id: &str| {
+        study["reanalysis"][id]
+            .as_str()
+            .is_some_and(|s| !s.trim().is_empty())
+    };
+    for (&id, a) in &latest {
+        let linked = docs
+            .get(id)
+            .and_then(|r| r.meta["x-rf-results"].as_array())
+            .is_some_and(|ids| ids.contains(&a["id"]));
+        ensure!(
+            linked || (!a["submission"].is_null() && reason(id)),
+            "{id} · 실행 결과 {}를 experiment.md의 x-rf-results에 연결하세요",
+            a["id"]
+        );
+    }
+    if let Some(prev) = &t.submitted {
+        for path in crate::merge::changed(work, prev, sha)? {
+            let Some(id) = store::artifact_owner(&path).filter(|_| !path.contains("/code/")) else {
+                continue;
+            };
+            if latest.get(id).is_some_and(|a| a["submission"].is_null()) || reason(id) {
+                continue;
+            }
+            // 보완 과정에서 새로 제안된 실험과 기존 실험의 표 수정을 구별한다.
             ensure!(
-                docs[id].meta["x-rf-results"]
-                    .as_array()
-                    .is_some_and(|ids| ids.contains(&a["id"])),
-                "{id} · 실행 결과 {}를 experiment.md의 x-rf-results에 연결하세요",
-                a["id"]
-            );
-        } else if let Some(prev) = &t.submitted {
-            let changed = crate::merge::changed(work, prev, sha)?;
-            ensure!(
-                !changed
-                    .iter()
-                    .any(|p| store::artifact_owner(p) == Some(id) && !p.contains("/code/"))
-                    || study["reanalysis"][id]
-                        .as_str()
-                        .is_some_and(|s| !s.trim().is_empty()),
+                store::git(
+                    work,
+                    &[
+                        "cat-file",
+                        "-e",
+                        &format!("{prev}:{}", store::path_for(id)?)
+                    ]
+                )
+                .is_err(),
                 "{id} · 결과표가 바뀌었습니다. 다시 실행할 때는 agent start와 finish로 새 시도를 기록하세요. 실행 없는 정정·재분석이면 study.reanalysis[{id}]에 원자료와 이유를 남기세요"
             );
         }
