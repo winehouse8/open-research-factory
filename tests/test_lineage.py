@@ -189,7 +189,7 @@ if author:
         p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('H-001@1','H-001@2')+'\n기존 답 보류')
     git('add','research')
     git('commit','-qm',reason)
-    d=dict(pairs={uid:dict(importance=uid+' > H-005 | 적용 범위 유지',novelty=uid+' > H-005 | 철회가 예측의 선후를 바꾸지 않음')},
+    d=dict(
            method='재분석',reason=reason,cost='기록 대조',evidence='남은 근거 확인',counter=reason,observation=evidence,limit='한 표본',next='추가 관측')
     call('agent','submit',git('rev-parse','HEAD'),'--text',reason,'--study',json.dumps(d))
 else:
@@ -197,7 +197,7 @@ else:
     proof=call('show',uid,'--at',task['submitted'])
     assert proof['evidence']==('반증' if uid=='H-002' else '미판별')
     assert '원자료 누락' in call('show','LIT-001')['text']
-    call('agent','approve',*pair,'--text','남은 독립 근거를 원문과 대조했다','--checked','--rank-checked')
+    call('agent','approve',*pair,'--text','남은 독립 근거를 원문과 대조했다','--checked')
 """)
         self.cli('set','mode','running')
         for i in (1,2):
@@ -347,10 +347,10 @@ if author:
     call('agent','submit','HEAD','--text','중복 확인','--study',json.dumps(synthetic_study('대조')))
 else:
     assert ctx['review_checks']==['LIT-001@1#R1']
-    call('agent','approve','--current','--checked','--rank-checked','--text','표 일치',fail=True)
+    call('agent','approve','--current','--checked','--text','표 일치',fail=True)
     call('agent','observe','--source','LIT-001','--test','다른 판본','--text','전체 논문만 대조',fail=True)
     call('agent','observe','--source','LIT-001@1#R1','--test','두 논문의 표본 ID 대조','--text','같은 표본을 확인')
-    call('agent','approve','--current','--checked','--rank-checked','--text','중복 집계 없음')
+    call('agent','approve','--current','--checked','--text','중복 집계 없음')
 """)
         args=('recheck','H-001','--source','LIT-001@1#R1','--reason','표본 중복')
         self.cli(*args,token=READ,fail=True)
@@ -421,7 +421,7 @@ else:
         self.record('H-001',[],state='반증',rev=2)
         after=self.commit()
         r=self.cli('show','H-003')
-        self.assertEqual((r['importance'],r['novelty'],r['evidence']),(3,3,'근거 상충'))
+        self.assertEqual(r['evidence'],'근거 상충')
         self.assertIn('표본',r['assessment'])
         self.assertIn('논증 2',r['text'])
         self.assertEqual(set(r['arguments']),{'1','2'})

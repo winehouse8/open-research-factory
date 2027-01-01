@@ -42,10 +42,3 @@ def create_hyp(uid,ref='Q-001',direction='평균 증가',parent=None):
     add_doc(uid,'중복 제거와 '+direction,meta,'[질문](../questions/'+ref+'.md)\n'+'\n'.join(h.values())+
           (f'\n[출발 가설]({parent}.md)' if parent else ''))
     return h
-
-def ranking(importance,novelty):
-    p=Path('research/ranking.md')
-    s=p.read_text()
-    for axis,ids in [('importance',importance),('novelty',novelty)]:
-        s=re.sub('x-rf-'+axis+': .*','x-rf-'+axis+': '+json.dumps(ids),s)
-    p.write_text(s)

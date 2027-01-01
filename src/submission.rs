@@ -6,7 +6,7 @@ use crate::{
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, path::Path};
+use std::path::Path;
 
 fn require(v: &Value, keys: &str) -> Result<()> {
     for k in keys.split_whitespace() {
@@ -16,16 +16,6 @@ fn require(v: &Value, keys: &str) -> Result<()> {
         );
     }
     Ok(())
-}
-
-pub fn latest(task: &Task) -> Option<&Value> {
-    task.history
-        .iter()
-        .rev()
-        .find(|e| {
-            e["event"] == "report" && e["role"] == "researcher" && e["detail"]["commit"].is_string()
-        })
-        .map(|e| &e["detail"]["study"])
 }
 
 pub fn check_scope(path: &str) -> Result<()> {
@@ -83,7 +73,6 @@ pub fn check_records(
     before: &Records,
     docs: &Records,
     paths: &[String],
-    study: &Value,
 ) -> Result<()> {
     if task.citation().is_some() {
         let id = task.target.as_deref().context("확인할 결론 없음")?;
@@ -91,9 +80,6 @@ pub fn check_records(
             paths.contains(&store::path_for(id)?),
             "{id}에 제보 확인 결과와 판단 근거를 남기세요"
         );
-    }
-    if let Some(reason) = &docs.ranking_error {
-        bail!("{reason}")
     }
     // 판본은 작업 사본의 커밋 횟수와 무관하다. 검토 전과 병합 직전에 같은 main 기준을 쓴다.
     for (id, r) in docs.iter().filter(|(_, r)| paths.contains(&r.path)) {
@@ -122,125 +108,6 @@ pub fn check_records(
         let id = store::key_from_path(path);
         if store::path_for(id).as_ref().ok() == Some(path) {
             ensure!(docs.contains_key(id), "기존 기록 삭제 금지 · {path}");
-        }
-    }
-    // 신규 삽입으로 기존 등수만 밀리는 경우와 기존 순서가 달라지는 경우를 구분한다.
-    for (old, new) in before.order.iter().zip(&docs.order) {
-        let prior: BTreeSet<_> = old.iter().collect();
-        let current: BTreeSet<_> = new.iter().collect();
-        let previous = old.iter().filter(|k| current.contains(*k));
-        let proposed = new.iter().filter(|k| prior.contains(*k));
-        if !previous.clone().eq(proposed.clone()) {
-            require(study, "rank_reason")?;
-            // 재평가한 가설을 빼면 나머지끼리의 순서는 보존되어야 한다.
-            let untouched = |id: &&String| study["pairs"][*id].is_null();
-            ensure!(
-                previous.filter(untouched).eq(proposed.filter(untouched)),
-                "순서를 바꾼 기존 가설의 pairs에 Importance와 Novelty 비교 근거가 필요합니다"
-            );
-        }
-    }
-    Ok(())
-}
-
-fn no_peers() -> Value {
-    json!({"importance":"비교 상대 없음","novelty":"비교 상대 없음"})
-}
-
-// 과제가 직접 연구한 가설은 문헌·실험만 제출해도 다시 비교한다.
-// 발굴 중 갱신한 기존 가설과 새 가설에도 같은 비교 형식을 쓴다.
-pub fn check_ranks(
-    task: &Task,
-    settings: &Settings,
-    before: &Records,
-    docs: &Records,
-    files: &[String],
-    study: &Value,
-) -> Result<Option<String>> {
-    let mut ids: BTreeSet<_> = task.focus.iter().collect();
-    ids.extend(
-        docs.iter().filter_map(|(id, r)| {
-            (r.kind() == "Hypothesis" && files.contains(&r.path)).then_some(id)
-        }),
-    );
-    if let Some(pairs) = study["pairs"].as_object() {
-        ids.extend(pairs.keys());
-    }
-    if ids.is_empty() {
-        return Ok(None);
-    }
-    let blocked = crate::selection::restricted(docs, settings);
-    let available = |id: &String| {
-        docs.get(id).is_some_and(|r| r.kind() == "Hypothesis") && !blocked.contains_key(id)
-    };
-    let has_peers = docs.keys().filter(|id| available(id)).take(2).count() == 2;
-    for id in &ids {
-        ensure!(available(id), "비교 대상 제한 · {id}");
-    }
-    for id in ids {
-        let log = &study["pairs"][id];
-        if !has_peers {
-            ensure!(
-                log.is_null() || *log == no_peers(),
-                "비교할 상대가 없습니다 · 해당 가설의 pairs를 생략하세요"
-            );
-            let r = &docs[id];
-            ensure!(
-                before
-                    .get(id)
-                    .map_or((1, 1), |old| (old.importance, old.novelty))
-                    == (r.importance, r.novelty),
-                "비교 상대가 없으면 기존 순위 유지, 새 가설은 두 목록 맨 앞에 삽입"
-            );
-            return Ok(Some(id.clone()));
-        }
-        compare(&blocked, docs, id, log)?;
-    }
-    Ok(None)
-}
-
-pub fn needs_rank_check(task: &Task) -> bool {
-    latest(task)
-        .and_then(|s| s["pairs"].as_object())
-        .is_some_and(|p| p.values().any(|v| *v != no_peers()))
-}
-
-fn compare(
-    blocked: &std::collections::BTreeMap<String, String>,
-    docs: &Records,
-    id: &str,
-    log: &Value,
-) -> Result<()> {
-    for axis in ["importance", "novelty"] {
-        let rank = |h: &str| -> Result<usize> {
-            let r = docs.get(h).context("비교할 가설 없음")?;
-            ensure!(
-                r.kind() == "Hypothesis" && !blocked.contains_key(h),
-                "비교 대상 제한"
-            );
-            Ok(if axis == "importance" {
-                r.importance
-            } else {
-                r.novelty
-            })
-        };
-        let pairs = log[axis]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or_else(|| std::slice::from_ref(&log[axis]));
-        ensure!(!pairs.is_empty(), "pairs[{id}].{axis} 비교 필요");
-        for entry in pairs {
-            let (pair, why) = entry
-                .as_str()
-                .and_then(|s| s.split_once('|'))
-                .with_context(|| format!("pairs[{id}].{axis}에 `상위ID > 하위ID | 이유` 필요"))?;
-            let (a, b) = pair.split_once('>').context("상위 > 하위 필요")?;
-            ensure!(
-                !why.trim().is_empty()
-                    && [a.trim(), b.trim()].contains(&id)
-                    && rank(a.trim())? < rank(b.trim())?,
-                "쌍대비교와 순위 순서 불일치"
-            );
         }
     }
     Ok(())
@@ -388,7 +255,7 @@ pub fn inspect(
     let before = store::load(root, &base)?;
     let docs = store::submission(root, &base, work, &tree)?;
     check_paths(work, &tree, &docs, &files, settings)?;
-    check_records(t, &before, &docs, &files, study)?;
+    check_records(t, &before, &docs, &files)?;
     check_attempts(t, work, sha, &files, &docs, study)?;
     for (id, r) in docs
         .iter()
@@ -402,13 +269,6 @@ pub fn inspect(
                 require(study, "resume")?;
             }
         }
-    }
-    if let Some(id) = check_ranks(t, settings, &before, &docs, &files, study)? {
-        ensure!(
-            study["pairs"].is_null() || study["pairs"].is_object(),
-            "가설 ID별 비교 기록 필요"
-        );
-        study["pairs"][id] = no_peers();
     }
     Ok(record_ids(&files))
 }

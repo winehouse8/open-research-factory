@@ -40,9 +40,10 @@ a,button,summary{touch-action:manipulation;scroll-margin-top:52px}
 .strategy{margin-top:12px;padding:0 16px;background:#e7f3ee;border-radius:12px;font-size:15px;word-break:keep-all;overflow-wrap:anywhere}
 .strategy summary{display:grid;grid-template-columns:1fr auto;align-items:center;margin:0;padding:11px 0;font-size:14px}
 .strategy summary::-webkit-details-marker{display:none}
-.strategy summary::after{content:"펼치기";font-size:13px}
+.strategy summary::after{content:"펼치기";font-size:13px;grid-area:1/2;align-self:start}
+.strategy summary small{grid-area:2/1/3/3;color:var(--muted);font-weight:400;font-size:12px}
 .strategy[open] summary::after{content:"접기"}
-.strategy summary span{grid-area:2/1/3/3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:#172c2a;font-size:15px;margin-top:3px}
+.strategy summary span{grid-area:3/1/4/3;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;color:#172c2a;font-size:15px;margin-top:3px}
 .strategy[open] summary span{display:none}
 .strategy p{padding-bottom:14px}
 .tabs{position:sticky;top:0;z-index:1;gap:24px;background:#f5f7f6;border-bottom:1px solid #cedbd6;margin:14px 0 18px}
@@ -51,10 +52,15 @@ a,button,summary{touch-action:manipulation;scroll-margin-top:52px}
 .summary{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:16px}
 .summary>div{order:-1}
 .summary small{display:block;word-break:keep-all}
-.sort{width:fit-content;background:#e7eeeb;border-radius:10px;padding:3px;margin:0 0 6px;gap:0}
-.sort a{padding:7px 16px;color:#475f59;border-radius:8px}
-.sort [aria-current]{background:white;box-shadow:0 1px 4px #23473526;color:var(--green);font-weight:700}
-.metrics{font-size:13px;color:var(--muted)}
+.filters{clear:both;display:flex;gap:12px;flex-wrap:wrap}
+.filters label{flex:1;min-width:0;font-size:13px;color:var(--muted);font-weight:500}
+.filters select{width:100%;font-size:16px;padding:8px 4px;margin-top:4px}
+.summary>div{min-width:0;width:min(100%,370px)}
+.pages{margin:20px 0;justify-content:center;align-items:center}
+.assessment{margin:14px 0 10px;padding:12px 14px;background:#f0f6f3;border-radius:9px;color:#18574b;font-size:14px}
+.assessment a{font-weight:500}
+.assessment p{line-height:1.65;margin:4px 0 0;color:var(--ink)}
+.cycles{color:var(--muted);font-size:13px}
 .research,.record,.connected a{word-break:keep-all;overflow-wrap:anywhere}
 article,.connected{border-radius:13px;background:white;border:1px solid #cfdfda}
 article{padding:16px 20px;scroll-margin-top:60px}
@@ -70,8 +76,6 @@ h4{font-size:17px}
 .hypothesis .kind,[data-kind=Hypothesis] .kind{color:#5543a2}
 .hypothesis .kind code,[data-kind=Hypothesis] .kind code,[data-kind=Question] .connected code{color:#5543a2;background:#efedfb}
 .research p{font-size:15px;line-height:1.65;color:#394f4c;margin-top:6px;max-width:86ch}
-.hypothesis{display:grid;grid-template-columns:minmax(2em,auto) minmax(0,1fr);gap:14px}
-.rank{font-size:22px;line-height:1.3;font-weight:700;color:#5543a2;text-align:center;font-variant-numeric:tabular-nums}
 .tags{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
 .tags a{display:block;min-width:0;font-size:13px;text-decoration:none;line-height:1.5;background:#e9f5ef;color:#145845;padding:5px 10px;border-radius:8px}
 .tags code{font-size:12px;font-weight:600;margin-right:4px}
@@ -80,9 +84,6 @@ h4{font-size:17px}
 .evidence[data-state="조건부 지지"]{color:#11614a;background:#e0f5ec}
 .evidence[data-state="근거 상충"]{color:#814610;background:#fff2d6}
 .evidence[data-state="반증"]{color:#9b3035;background:#fdebed}
-.metrics{display:flex;flex-wrap:wrap;gap:4px 0;margin-top:12px;line-height:1.2;font-variant-numeric:tabular-nums}
-.metrics b{color:#1d3734}
-.metrics span+span{border-left:1px solid var(--rule);padding-left:12px;margin-left:12px}
 .origins{width:42%;margin:0;background:white;border:1px solid var(--rule);border-radius:12px;border-spacing:0;font-size:14px;font-variant-numeric:tabular-nums}
 .origins th,.origins td{padding:4px 14px;text-align:right}
 .origins th:first-child{text-align:left}
@@ -132,21 +133,13 @@ h4{font-size:17px}
   .origins{width:100%;margin-bottom:14px;font-size:13px}
   .origins :is(th,td){padding:3px 12px}
   .origins td{font-size:14px}
-  .sort{margin-left:auto;font-size:13px}
-  .sort a{padding:6px 8px}
   article,.connected{padding:13px 14px}
   h3{font-size:16px}
-  .hypothesis{display:block}
-  .rank{float:left;font-size:18px;line-height:24px;margin-right:10px}
   .claim-link .title{display:block;clear:both}
-  .metrics{margin-top:9px}
-  .metrics span+span{padding-left:7px;margin-left:7px}
   .research summary{margin-top:4px}
 }
 @media(max-width:350px){
   .summary h2{float:none;margin-bottom:4px}
-  .sort{width:100%}
-  .sort a{flex:1;text-align:center}
 }
 form[data-cmd]{margin:14px 0;max-width:640px;padding:20px}section form[data-cmd]{padding:0;border:none}
 form[data-cmd] button{width:auto;margin:4px 6px 0 0}button[value]{color:var(--green);background:white}
@@ -225,6 +218,17 @@ document.addEventListener('click',e=>{
   e.preventDefault();
   history.replaceState({y:scrollY,strategyOpen:!!main.querySelector('details.strategy[open]')},'');
   load(a.href,true).then(ok=>{if(ok)scrollTo(0,0)});
+});
+main.addEventListener('change',e=>{
+  if(!e.target.matches('.filters select'))return;
+  const url=new URL(location.href);
+  for(const select of main.querySelectorAll('.filters select')){
+    if(select.value)url.searchParams.set(select.name,select.value);
+    else url.searchParams.delete(select.name);
+  }
+  url.searchParams.delete('cursor');
+  history.replaceState({y:scrollY,strategyOpen:!!main.querySelector('details.strategy[open]')},'');
+  load(url.href,true);
 });
 main.addEventListener('submit',async e=>{
   const f=e.target;

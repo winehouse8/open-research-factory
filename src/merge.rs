@@ -88,12 +88,7 @@ impl Task {
         Ok(ids)
     }
 
-    pub fn prepare(
-        &mut self,
-        root: &Path,
-        base: &str,
-        records: &store::Records,
-    ) -> Result<(String, bool)> {
+    pub fn prepare(&mut self, root: &Path, base: &str) -> Result<String> {
         let sub = self.submitted.as_deref().context("제출본 없음")?;
         let tree = indexes::merge_tree(root, base, sub)?;
         let merge = git(
@@ -111,9 +106,8 @@ impl Task {
         )?;
         let merge = merge.trim();
         let change = diff(root, base, merge)?;
-        let order = store::ranking(&store::at(root, merge, "research/ranking.md")?)?;
         self.candidate = Some(merge.to_owned());
-        Ok((change, order != records.order))
+        Ok(change)
     }
     fn check(&self, root: &Path, candidate: &str, settings: &Settings) -> Result<()> {
         let sub = self.submitted.as_deref().context("제출본 누락")?;
@@ -128,9 +122,8 @@ impl Task {
         let old = store::load(root, base)?;
         let docs = store::load(root, candidate)?;
         crate::submission::check_paths(root, candidate, &docs, &paths, settings)?;
-        let study = crate::submission::latest(self).context("연구 보고 필요")?;
-        crate::submission::check_records(self, &old, &docs, &paths, study)?;
-        crate::submission::check_ranks(self, settings, &old, &docs, &paths, study)?;
+        ensure!(self.report_for(sub).is_some(), "연구 보고 필요");
+        crate::submission::check_records(self, &old, &docs, &paths)?;
         let denied = restricted(&docs, settings);
         if self.action == "verify" {
             for id in self.history[0]["detail"]["records"]

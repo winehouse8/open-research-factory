@@ -53,7 +53,7 @@ description: "연구 질문에서 가설과 검토된 근거까지 찾아간다.
 # 연구실
 
 - [연구실의 최종 목적](intent.md) — 운영자가 직접 쓴 원문
-- [연구 색인](research/index.md) — 질문, 가설, 근거와 순위를 찾는다.
+- [연구 색인](research/index.md) — 질문, 가설과 근거를 찾는다.
 ROOT
 cat > research/index.md <<'RESEARCH'
 # 연구
@@ -62,33 +62,19 @@ cat > research/index.md <<'RESEARCH'
 - [가설](hypotheses/index.md) — 조건과 예측이 있는 명제
 - [문헌](literature/index.md) — 원문에서 확인한 결과
 - [실험](experiments/index.md) — 직접 수행한 비교와 실행 기록
-- [상대 순서](ranking.md) — 가설의 Importance와 Novelty
 RESEARCH
 printf '# 연구 질문\n' > research/questions/index.md
 printf '# 가설\n' > research/hypotheses/index.md
 printf '# 문헌\n' > research/literature/index.md
 printf '# 실험\n' > research/experiments/index.md
-cat > research/ranking.md <<'RANK'
----
-type: "Ranking"
-title: "가설의 상대 순서"
-description: "Importance와 Novelty에서 각각 앞서는 가설부터 읽는다."
-x-rf-importance: []
-x-rf-novelty: []
----
-
-# 가설의 상대 순서
-
-머리말의 두 목록은 각각 1위부터 시작한다. [가설 색인](hypotheses/index.md)에서 원문을 찾는다.
-RANK
-git add -- intent.md index.md research/index.md research/ranking.md research/*/index.md
+git add -- intent.md index.md research/index.md research/*/index.md
 git diff --cached --check
 git diff --cached --stat
 ```
 
 ## 3. 첫 커밋
 
-스테이징한 여덟 파일과 작성자 정보를 확인한다. `intent.md`의 본문이 원문과 일치하는지 살핀다. 비밀값이나 가상 연구 결과가 보이면 멈춘다.
+스테이징한 일곱 파일과 작성자 정보를 확인한다. `intent.md`의 본문이 원문과 일치하는지 살핀다. 비밀값이나 가상 연구 결과가 보이면 멈춘다.
 
 ```sh
 set -eu
@@ -97,7 +83,7 @@ cd "${LAB_DIR:?}"
 test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
 test "$(git symbolic-ref HEAD)" = refs/heads/main
 if git rev-parse --verify HEAD >/dev/null 2>&1; then exit 1; fi
-test "$(git diff --cached --name-only | wc -l)" -eq 8
+test "$(git diff --cached --name-only | wc -l)" -eq 7
 git commit -m '연구실의 최종 목적과 지식 색인 준비'
 ```
 
@@ -115,7 +101,7 @@ printf '기준 커밋 · %s\n' "$revision"
 git ls-tree -r --name-only "$revision"
 ```
 
-출력한 절대 경로가 [HAI에 표시할 저장소 루트](../spec/hai.md#sys-hai-024)다. `main`은 브랜치 이름이다. 파일 목록과 색인 링크를 확인한다. 처음에는 아래 여덟 파일만 있어야 한다. 기존 연구실은 추가 기록을 보존한다.
+출력한 절대 경로가 [HAI에 표시할 저장소 루트](../spec/hai.md#sys-hai-024)다. `main`은 브랜치 이름이다. 파일 목록과 색인 링크를 확인한다. 처음에는 아래 일곱 파일만 있어야 한다. 기존 연구실은 추가 기록을 보존한다.
 
 
 <!-- orf:records -->
@@ -127,7 +113,6 @@ git ls-tree -r --name-only "$revision"
 ├── index.md
 └── research/
     ├── index.md
-    ├── ranking.md
     ├── questions/index.md
     ├── hypotheses/index.md
     ├── literature/index.md
@@ -150,11 +135,10 @@ git ls-tree -r --name-only "$revision"
 | `research/hypotheses/H-001.md` | 질문 링크, 고정 명제, 대안, 반증 조건, 현재 판정과 판단 이력 |
 | `research/literature/LIT-001.md` | 원문·판본·위치, 직접 확인한 범위, 결과와 한계 또는 조사 범위와 한정된 결론 |
 | `research/experiments/EXP-001/experiment.md` | 고정 계획, 시도별 ID, 입력·코드 판본, 실제 관측과 해석, 로그 위치 |
-| `research/ranking.md` | 머리말의 두 목록에 모든 가설 ID를 각 순위대로 한 번씩 배치 |
 
-실험 전용 코드는 해당 실험의 `code/`에 둔다. 결과 CSV는 `experiment.md` 옆에 UTF-8 일반 파일로 두고 본문에서 연결한다. 예를 들어 `[관측값](results.csv)`로 연결하고 시도 로그에도 실제 위치를 적는다. 기존 실험의 `code/` 아래에 남아 있는 CSV도 판본 검사에 포함한다. CSV를 추가하거나 바꿀 때는 같은 실험의 `experiment.md`도 함께 제출한다. 이미 반영된 실험은 판본을 올린다. 대용량 자료는 접근 가능한 보관 위치와 판본만 기록한다. 인증이 담긴 주소는 쓰지 않는다. 가설에 완료 횟수나 순위 사본을 두지 않는다.
+실험 전용 코드는 해당 실험의 `code/`에 둔다. 결과 CSV는 `experiment.md` 옆에 UTF-8 일반 파일로 두고 본문에서 연결한다. 예를 들어 `[관측값](results.csv)`로 연결하고 시도 로그에도 실제 위치를 적는다. 기존 실험의 `code/` 아래에 남아 있는 CSV도 판본 검사에 포함한다. CSV를 추가하거나 바꿀 때는 같은 실험의 `experiment.md`도 함께 제출한다. 이미 반영된 실험은 판본을 올린다. 대용량 자료는 접근 가능한 보관 위치와 판본만 기록한다. 인증이 담긴 주소는 쓰지 않는다. 가설에 완료 횟수 사본을 두지 않는다.
 
-새 문서는 해당 종류의 `index.md` 끝에 `- [LIT-1-1](LIT-1-1.md) — 한 줄 설명`처럼 한 줄씩 추가한다. 실험은 `- [EXP-1-1](EXP-1-1/experiment.md) — 한 줄 설명`으로 연결한다. 병렬 작업의 독립적인 추가분은 검토 전에 자동으로 합친다. 제출할 때 순위나 설명이 충돌하면 안내받은 최신 `main` 판본과 대조해 같은 실행에서 해결하고 다시 제출한다.
+새 문서는 해당 종류의 `index.md` 끝에 `- [LIT-1-1](LIT-1-1.md) — 한 줄 설명`처럼 한 줄씩 추가한다. 실험은 `- [EXP-1-1](EXP-1-1/experiment.md) — 한 줄 설명`으로 연결한다. 병렬 작업의 독립적인 추가분은 검토 전에 자동으로 합친다. 제출할 때 설명이 충돌하면 안내받은 최신 `main` 판본과 대조해 같은 실행에서 해결하고 다시 제출한다.
 
 ## 6. 실행기가 읽는 YAML 머리말
 
@@ -164,7 +148,7 @@ git ls-tree -r --name-only "$revision"
 
 HAI는 검토된 `title`과 `description`을 그대로 보여 준다. [작성과 검토 기준](../spec/hai.md#sys-hai-028)에 따라 무엇을 알아내려는지 먼저 쓰고, 전문적인 논증은 본문에서 이어 간다.
 
-연구 기록에는 `type`, `title`, `description`, 연구실 내 고유한 `x-rf-id`와 1부터 시작하는 정수 `x-rf-rev`를 둔다. 판본은 검토를 거쳐 `main`에 반영된 기록을 기준으로 센다. 처음 제출하는 문서는 보완을 거듭해도 1판이다. 이 문서를 인용할 때도 1판을 쓰고 초안 간 차이는 정정으로 기록하지 않는다. 기존 문서를 수정하면 `main`에 있는 판본보다 높인다. 색인과 순위표는 위 설치 예시를 따른다.
+연구 기록에는 `type`, `title`, `description`, 연구실 내 고유한 `x-rf-id`와 1부터 시작하는 정수 `x-rf-rev`를 둔다. 판본은 검토를 거쳐 `main`에 반영된 기록을 기준으로 센다. 처음 제출하는 문서는 보완을 거듭해도 1판이다. 이 문서를 인용할 때도 1판을 쓰고 초안 간 차이는 정정으로 기록하지 않는다. 기존 문서를 수정하면 `main`에 있는 판본보다 높인다. 색인은 위 설치 예시를 따른다.
 
 | `type` | 기계가 읽을 추가 값 |
 |---|---|
@@ -172,7 +156,6 @@ HAI는 검토된 `title`과 `description`을 그대로 보여 준다. [작성과
 | `Hypothesis` | `x-rf-assessment`에는 근거로 판단할 수 있는 범위와 남은 한계를 한 문단으로 쓴다. `x-rf-questions`는 관련 질문 ID 한 개 이상의 목록이다. `x-rf-evidence`는 미판별·조건부 지지·근거 상충·반증 중 하나다. `x-rf-hold`는 추가 연구를 보류했을 때만 `true`, 그 외에는 `false`다. |
 | `Literature` | `x-rf-results`에 개별 결과 ID를 중복 없이 나열한다. 검색 범위만 남길 때는 빈 목록을 쓴다. |
 | `Experiment` | 실험 전체는 실험 ID로 참조한다. 개별 결과를 인용할 때는 `x-rf-results`에 결과 ID를 둔다. |
-| `Ranking` | `x-rf-importance`와 `x-rf-novelty`는 각 1위부터 시작하는 가설 ID 목록이다. 반증·보류된 가설도 순위를 유지한다. |
 
 ### 질문·가설과 근거 연결
 
@@ -211,7 +194,7 @@ x-rf-changes:
   - {ref: "LIT-001@2#R1", kind: 철회}
 ```
 
-필수 값 누락, 중복 ID, 없는 판본·결과, 잘못된 순위표는 [문서와 항목을 알려 고친다](../spec/records.md#sys-store-013). 본문에서 순위를 추측하지 않는다.
+필수 값 누락, 중복 ID, 없는 판본·결과는 [문서와 항목을 알려 고친다](../spec/records.md#sys-store-013).
 
 ## 7. 과제 이력과 연구 문서
 
@@ -220,14 +203,3 @@ x-rf-changes:
 가설별 횟수는 [완료한 과제](../spec/cycle.md#sys-cycle-012)에서 계산한다. Git만 복원하면 실행 이력과 횟수를 복구할 수 없다. 백업하거나 옮길 때는 쓰기가 멈춘 같은 시점의 Git 저장소 전체, 운영 DB와 진행 중인 작업 사본을 함께 보존한다. 외부 사본은 자동 동기화되지 않는다.
 
 운영 시 두 연구 역할은 [과제별 사본](../spec/cycle.md#arc-cycle-032)에서 일한다. [기준 저장소와 DB에 직접 쓰지 못하도록](../spec/framework.md#arc-frame-020) 실행 환경을 분리한다. 위 명령은 저장소만 초기화한다.
-
-### 새 가설의 순위 근거
-
-`research/ranking.md`에는 현재 순서만 둔다. Researcher는 비교 내역을 해당 과제에 보고한다. 아래는 가상의 예다. 실제 비교에는 가설 원문과 근거 판본으로 가는 링크를 쓴다.
-
-```text
-Importance | H-003 > H-001 | H-003이 맞으면 적용할 수 있는 조건이 더 넓어진다.
-Novelty | H-001 > H-003 | LIT-001@1#R1은 익숙한 입력만 다뤘다. H-001은 새 입력까지 예측한다. H-003의 예측은 LIT-002@1#R1이 같은 조건에서 이미 확인했다.
-```
-
-축마다 실제 비교한 쌍과 이유를 모두 남긴다. [삽입 방법](prompts/researcher.md#가설의-상대-순위를-정할-때)에 따라 비교하되 상대가 없으면 실행기가 그 사실을 남긴다. 기존 가설을 [재평가](../spec/selection.md#arc-pick-002)할 때도 같은 형식으로 두 축의 비교 이유를 과제에 남긴다. 순서가 달라지면 순위표를 고치고 변경 이유를 보고한다.

@@ -93,15 +93,10 @@ pub fn plan(records: &Records, settings: &Settings, commit: &str, tasks: &[Task]
         };
         if r.kind() == "Question" {
             add("discover-hypothesis");
-        } else if let Some(e) = &records.ranking_error {
-            result.excluded.insert(format!("exploit/{id}"), e.clone());
         } else {
             add("exploit");
         }
         add("revisit");
-    }
-    if let Some(e) = &records.ranking_error {
-        result.excluded.insert("ranking".into(), e.clone());
     }
     result
 }

@@ -207,7 +207,7 @@ else:
         while call('show','settings')['scope']!='판정':time.sleep(.06)
     else:
         assert '수정 T-2' in ctx['diff'] and '반영 T-2' not in ctx['diff']
-    call('agent','approve',*pair,'--checked','--rank-checked','--text','최종판 대조')
+    call('agent','approve',*pair,'--checked','--text','최종판 대조')
 """)
         self.study()
         self.pulse('author1')

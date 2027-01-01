@@ -64,20 +64,21 @@ impl Runtime {
         self.worker.is_some() && !(cfg!(debug_assertions) && env::var_os("ORF_DRIVER").is_some())
     }
     pub fn access(
-        &self,
+        &mut self,
         name: &str,
         token: &str,
         lab: &mut Lab,
         root: &Path,
         args: &[String],
     ) -> Result<Value> {
+        let work = self.workspace(name);
         let session = self
             .sessions
-            .iter()
+            .iter_mut()
             .find(|s| s.token == token && s.name == name)
             .context("인증 실패")?;
         let Some(idx) = session.idx else {
-            return lab.direct(root, &self.state, name, &session.context, args);
+            return lab.direct(root, &self.state, name, &mut session.context, args);
         };
         lab.agent(
             (idx, session.run),
@@ -85,7 +86,7 @@ impl Runtime {
             args,
             root,
             name,
-            &self.workspace(name),
+            &work,
         )
     }
     pub fn reap(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<()> {
@@ -384,16 +385,16 @@ impl Runtime {
             t.stage = Stage::Review;
             return Ok(true);
         }
-        let (diff, rank_changed) = if !author {
-            match t.prepare(root, &rev, &records) {
-                Ok((diff, changed)) => (Some(diff), changed),
+        let diff = if !author {
+            match t.prepare(root, &rev) {
+                Ok(diff) => Some(diff),
                 Err(e) => {
                     t.handoff(RESEARCHER, &e.to_string());
                     return Ok(true);
                 }
             }
         } else {
-            (None, false)
+            None
         };
         let candidate = if author { None } else { t.candidate.as_deref() };
         if Self::prepare_copy(root, &work, &rev, candidate).is_err() {
@@ -434,14 +435,12 @@ impl Runtime {
         } else {
             t.review_checks(root)?
         };
-        let rank_check_required =
-            !author && (rank_changed || crate::submission::needs_rank_check(t));
         let files = if let Some(candidate) = &t.candidate {
             crate::merge::changed(root, &rev, candidate)?
         } else {
             vec![]
         };
-        let context = json!({"files":files,"review_checks":checks,"rank_changed":rank_changed,"rank_check_required":rank_check_required,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let context = json!({"files":files,"review_checks":checks,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         self.spawn(

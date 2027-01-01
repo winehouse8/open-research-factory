@@ -31,3 +31,5 @@ D-0284	ARC-STORE-011,ARC-STORE-016	Codex	→ selection_meta.tsv
 D-0288	ARC-STORE-012	PI	→ evidence_meta.tsv
 D-0291	ARC-STORE-027,ARC-STORE-028,ARC-STORE-029	PI	제정 · 세션 사이에는 큰 방향과 필요할 때 확인할 이력을 구분한다. "스트레티지 파일에 큰 연구흐름을 1000자 이내로 한정하여 수정해나가고, 히스토리 자체는 task마다히스토리가 다남으니 보게 라자"
 D-0304	ARC-STORE-027,ARC-STORE-029	PI	→ selection_meta.tsv
+D-0306	ARC-STORE-001,SYS-STORE-013,ARC-STORE-021	PI	→ selection_meta.tsv
+D-0307	ARC-STORE-027,ARC-STORE-029	PI	→ selection_meta.tsv

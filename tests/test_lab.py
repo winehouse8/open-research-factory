@@ -78,11 +78,11 @@ class Opening(Lab):
         self.seed(2)
         self.assertIsNone(self.cli('status')['problem'])
         p=self.root/'research/ranking.md'
-        p.write_text(p.read_text()+'\n본문 x-rf-importance: [H-002, H-001]')
+        self.assertFalse(p.exists())
+        p.write_text('이전 비교 기록\n---\nx-rf-importance: [H-999]\n[옛 자료](missing.md)')
         base=self.commit()
-        self.assertEqual(self.cli('show','H-001')['importance'],1)
+        self.assertNotIn('importance',self.cli('show','H-001'))
         for old,new,filename,detail in [
-                ('H-002','H-001','ranking.md','importance'),
                 ('H-002','H-001','hypotheses/H-002.md','x-rf-id'),
                 ('../questions/Q-001.md','missing.md','hypotheses/H-002.md','missing.md'),
                 ('x-rf-hold: false','x-rf-hold: 8','hypotheses/H-001.md','x-rf-hold'),
@@ -104,7 +104,7 @@ class Opening(Lab):
             self.assertIn('H-002.md',self.cli('status')['problem'])
             self.assertIn('H-002.md',self.cli('show','H-002',fail=True))
             self.assertEqual(self.cli('show','Q-001')['id'],'Q-001')
-            self.assertEqual(self.cli('show','H-001')['importance'],1)
+            self.assertNotIn('importance',self.cli('show','H-001'))
             self.assertNotIn(('revisit','H-002'),self.choices())
             self.assertIn(('discover-question',None),self.choices())
         self.prefer='discover-question'

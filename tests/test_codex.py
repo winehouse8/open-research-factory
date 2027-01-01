@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 SYS-PICK-035 SYS-CYCLE-041")
+    @case("3.10b", "ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         exe=self.base/'codex-mock'
@@ -25,7 +25,7 @@ assert 'agent guide' in sys.argv[-1]
 assert ('agent submit HEAD' in sys.argv[-1]) == author
 assert ('agent approve --current' in sys.argv[-1]) != author
 if author:
-    assert all(k in sys.argv[-1] for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','양쪽의 선행 결과','발굴 과제에서만','같은 제출본'))
+    assert all(k in sys.argv[-1] for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','발굴 과제에서만','같은 제출본'))
 else:
     assert all(k in sys.argv[-1] for k in ('refs/orf/candidate','agent revise --current'))
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']

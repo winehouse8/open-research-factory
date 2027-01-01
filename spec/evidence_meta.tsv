@@ -20,3 +20,4 @@ D-0289	SYS-EVID-017	PI	제정 · 가설의 현재 판단은 머리말에 한 문
 D-0290	SYS-EVID-010,SYS-EVID-020,ARC-EVID-021,ARC-EVID-022,ARC-EVID-013	PI	변경 · 원자료 변경에 따른 D-0205·D-0215의 확인 과제와 전제 가설의 반증을 구분한다. "A에 영향만 표시하고 언제 다시 볼지는 Director가 정한다"
 D-0295	ARC-EVID-003,SYS-EVID-020	Codex	변경 · D-0275·D-0274의 직접 검증과 D-0290의 간접 영향을 구분해 전제 반증만으로 후속 가설의 판정이나 순위 재평가를 강제하지 않는다.
 D-0298	SYS-EVID-001,ARC-EVID-013	PI	→ selection_meta.tsv
+D-0306	ARC-EVID-003,ARC-EVID-012,ARC-EVID-023	PI	→ selection_meta.tsv

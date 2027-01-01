@@ -122,7 +122,7 @@ if author:
         call('agent','proposal',uid,'--use','yes','--reason','원문 확인')
     submit(task['id'])
 else:
-    call('agent','approve',*pair,'--checked','--rank-checked','--text','검토 완료')
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
 """)
         for n in range(3):
             self.cli('propose','literature','--source',f'https://example.org/{n}')

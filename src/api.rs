@@ -331,6 +331,20 @@ pub struct PageData<'a> {
     commit: String,
 }
 impl PageData<'_> {
+    // 발굴 통계는 화면 필터와 무관하다. 문서와 인용 목록을 모두 펼치지 않는다.
+    pub fn origins(&self) -> Result<[Vec<Value>; 2]> {
+        let records = store::load(&self.root, &self.commit)?;
+        let mut rows = [vec![], vec![]];
+        for r in records.values() {
+            let col = match r.kind() {
+                "Question" => 0,
+                "Hypothesis" => 1,
+                _ => continue,
+            };
+            rows[col].push(self.lab.origin(&records, &r.path));
+        }
+        Ok(rows)
+    }
     pub fn info(&self) -> Value {
         json!({"lab":self.name,"root":self.root,"account":if self.owner{"operator"}else{"reader"}})
     }
@@ -414,7 +428,18 @@ impl Lab {
  "problem":problem}),
                 )
             }
-            ["show", "strategy"] => Ok(json!({"text":self.strategy})),
+            ["show", "strategy"] => {
+                let assigned = self
+                    .tasks
+                    .iter()
+                    .rev()
+                    .find(|t| t.action != "verify")
+                    .filter(|t| {
+                        self.strategy.is_some()
+                            && t.choice["strategy"].as_str() == self.strategy.as_deref()
+                    });
+                Ok(json!({"text":self.strategy,"task":assigned.map(|t|&t.id)}))
+            }
             ["show", "assignments"] => Ok(self.recent()),
             ["show", "selection"] => Ok(json!(
                 self.plan(store::load(root, &commit)?.as_ref(), &commit)

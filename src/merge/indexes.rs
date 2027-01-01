@@ -80,7 +80,7 @@ fn entry(line: &str) -> Option<(&str, &str)> {
 
 fn combine(path: &str, original: &str, main: &str, incoming: &str) -> Option<String> {
     let dir = path.strip_prefix("research/")?.strip_suffix("/index.md")?;
-    // 색인은 순위표와 달리 순서에 의미가 없다. 최신 설명과 순서는 그대로 둔다.
+    // 색인의 최신 설명과 순서는 그대로 둔다.
     let mut original_rows = original.lines().filter(|s| !s.trim().is_empty()).peekable();
     let mut combined = main.to_string();
     let mut seen = BTreeSet::new();

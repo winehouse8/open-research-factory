@@ -60,6 +60,9 @@ else:
     assign('exploit','Q-001',fail=True)
     time.sleep(.4)
     assign('revisit','Q-001','평균이 같은가?','다른 질문보다 표본 의존성이 결론을 바꾼다')
+    assert 'agent strategy' in assign('discover-hypothesis','Q-001',fail=True)
+    assert call('show','strategy')['task']=='T-1'
+    call('agent','strategy','--text','가'*1000)
     assign('discover-hypothesis','Q-001','편향이 생기는가?','평균과 독립적으로 분포 변화의 영향을 확인')
     assign(fail=True)
 """)
@@ -70,7 +73,8 @@ else:
         self.assertIn('표본',rows[0]['choice']['observation'])
         self.assertEqual(self.cli('show','strategy')['text'],'가'*1000)
         self.until(lambda:self.cli('list','inbox'),lambda x:'모두 사용함' in str(x))
-        self.assertEqual(self.cli('list','rejected')['total'],3)
+        self.assertEqual(self.cli('list','rejected')['total'],4)
+        self.assertEqual(self.cli('show','strategy')['task'],'T-2')
         for r in rows:
             self.assertNotIn('strategy',r['choice'])
             self.assertEqual(self.cli('show',r['id'])['choice']['strategy'],'가'*1000)
@@ -93,7 +97,9 @@ elif n==1 and ctx['recent']['goal']!=19:
     while call('show','settings')['exploration']!=19: time.sleep(.05)
     assign('exploit','H-002',fail=True)
 elif n==1:
-    assign('revisit','H-001',fail=True)
+    assert 'agent strategy' in assign('exploit','H-002',fail=True)
+    assert [h['id'] for h in call('list','hypotheses','--availability','ready','--evidence','unknown')['items']]==['H-002']
+    call('agent','strategy','--text','새 설정에 따라 두 번째 가설을 검토한다')
     assign('exploit','H-002')
 else: defer()
 """,worker="""
@@ -110,7 +116,7 @@ wait_for_input('입력 대기')
         self.assertEqual(len(rejected),3)
         self.assertEqual(rejected[-1]['accepted'],1)
         self.assertIn('변경',rejected[1]['reason'])
-        self.assertEqual(rejected[0]['target'],'H-001')
+        self.assertEqual(rejected[0]['target'],'H-002')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
 
@@ -197,7 +203,8 @@ if not ctx['recent']['total']:
     p=call(*proposal,'H-001')
     assert p==call(*proposal,'H-001')
     guide=ctx['instructions']['common']
-    assert '전략이 없거나' in guide and '어느 단계' in guide and '무엇을 알게 되면' in guide
+    for cue in ('`intent.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면'):
+        assert cue in guide,cue
     call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')
     assign('exploit','H-001')
     call('agent','strategy','--text','반복 측정 때문에 결과가 달라졌을까?\\n\\n집단을 바꿔서 대조한다. <표본 A & B>')
@@ -251,6 +258,7 @@ n=ctx['recent']['total']
 if n==0:
     call('agent','strategy','--text','먼저 두 집단이 독립적인지 확인한다')
     assign('revisit','Q-001','집단별 평균이 달라지는가?','독립성 가정이 아직 검토되지 않음')
+    call('agent','strategy','--text','두 집단을 비교하면서 중복도 확인한다')
     assign('revisit','Q-002','중복을 어떻게 찾는가?','ID를 대조해 중복 원인을 구분')
 elif n==2 and any(row['reviewed'] and row['task']=='T-1' for row in ctx['updates']['items']):
     result=next(row for row in ctx['updates']['items'] if row['reviewed'] and row['task']=='T-1')

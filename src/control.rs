@@ -10,6 +10,12 @@ use std::{
     path::Path,
 };
 
+pub const EVIDENCE: [(&str, &str); 4] = [
+    ("unknown", "미판별"),
+    ("supported", "조건부 지지"),
+    ("mixed", "근거 상충"),
+    ("refuted", "반증"),
+];
 pub type Options<'a> = BTreeMap<&'a str, &'a str>;
 pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
     let mut result = Options::new();
@@ -21,10 +27,7 @@ pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
             "알 수 없거나 중복된 옵션"
         );
         i += 1;
-        let v = if matches!(
-            k,
-            "preview" | "clear" | "decline" | "history" | "checked" | "rank-checked"
-        ) {
+        let v = if matches!(k, "preview" | "clear" | "decline" | "history" | "checked") {
             "true"
         } else {
             let value = *args.get(i).context("입력값 필요")?;
@@ -302,6 +305,40 @@ impl Lab {
             .filter(|t| t.done() && t.focus.as_deref() == Some(id))
             .count()
     }
+    pub fn origin(&self, records: &Records, path: &str) -> Value {
+        records
+            .first_added
+            .get(path)
+            .and_then(|commit| {
+                self.tasks
+                    .iter()
+                    .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
+            })
+            .map_or(
+                Value::Null,
+                |t| json!({"task":t.id,"action":t.action,"target":t.target}),
+            )
+    }
+    // 가설이 바뀌지 않은 채 실험·문헌만 병합될 수 있다. 해당 판본에 실제 반영된
+    // 직접 연구의 최종 보고만 사용한다. 가설도 함께 갱신됐다면 해당 문서가 기준이다.
+    fn assessment(&self, id: &str, records: &Records, value: &mut Value) {
+        let Some(&edit) = records.last_edit.get(&records[id].path) else {
+            return;
+        };
+        let latest = self
+            .tasks
+            .iter()
+            .filter(|t| t.done() && t.focus.as_deref() == Some(id))
+            .filter_map(|t| Some((*records.commits.get(t.candidate.as_ref()?)?, t)))
+            .min_by_key(|(pos, _)| *pos);
+        if let Some((pos, t)) = latest
+            && pos < edit
+            && let Some(report) = t.submitted.as_deref().and_then(|sha| t.report_for(sha))
+        {
+            value["assessment"] = report["text"].clone();
+            value["assessment_task"] = json!(t.id);
+        }
+    }
     pub fn document(
         &self,
         id: &str,
@@ -315,18 +352,7 @@ impl Lab {
         // related에는 단순 인용도 섞인다. 소속은 가설이 명시한 질문으로만 정한다.
         if matches!(r.kind(), "Question" | "Hypothesis") {
             // ID 모양이나 최근 수정 과제로 등록 경로를 추측하지 않는다.
-            value["origin"] = records
-                .first_added
-                .get(&r.path)
-                .and_then(|commit| {
-                    self.tasks
-                        .iter()
-                        .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
-                })
-                .map_or(
-                    Value::Null,
-                    |t| json!({"task":t.id,"action":t.action,"target":t.target}),
-                );
+            value["origin"] = self.origin(records, &r.path);
             let question = r.kind() == "Question";
             let links: Vec<_> = r
                 .related
@@ -354,11 +380,6 @@ impl Lab {
             value[if question { "hypotheses" } else { "questions" }] = json!(links);
         }
         let settings = &self.settings;
-        if let Some(e) = &records.ranking_error {
-            value["importance"] = Value::Null;
-            value["novelty"] = Value::Null;
-            value["ranking_problem"] = json!(e);
-        }
         value["restricted_by"] = json!(crate::selection::restricted(records, settings).get(id));
         if let Some(cause) = value["restricted_by"].as_str() {
             value["restriction"] = json!(format!("사용 제한 · 비활성 또는 기록 오류 · {cause}"));
@@ -384,6 +405,7 @@ impl Lab {
         };
         if r.kind() == "Hypothesis" {
             value["cycles"] = json!(self.completed_cycles(id));
+            self.assessment(id, records, &mut value);
         }
         if owner && matches!(r.kind(), "Question" | "Hypothesis") {
             value["allowed"]
@@ -429,7 +451,21 @@ impl Lab {
         commit: &str,
         owner: bool,
     ) -> Result<Value> {
-        let opts = options(args, &["related", "query", "cursor", "limit"])?;
+        let opts = options(
+            args,
+            if group == "hypotheses" {
+                &[
+                    "related",
+                    "query",
+                    "cursor",
+                    "limit",
+                    "evidence",
+                    "availability",
+                ]
+            } else {
+                &["related", "query", "cursor", "limit"]
+            },
+        )?;
         let mut rows = vec![];
         let mut bodies = BTreeMap::new();
         match group {
@@ -465,6 +501,54 @@ impl Lab {
                     _ => bail!("목록 종류 확인"),
                 };
                 let records = store::load(root, commit)?;
+                if group == "hypotheses" {
+                    let state = opts
+                        .get("evidence")
+                        .map(|key| {
+                            EVIDENCE
+                                .iter()
+                                .find(|(k, _)| k == key)
+                                .map(|(_, v)| *v)
+                                .context("--evidence unknown|supported|mixed|refuted")
+                        })
+                        .transpose()?;
+                    let availability = opts.get("availability").copied();
+                    ensure!(
+                        matches!(availability, None | Some("ready" | "held")),
+                        "--availability ready|held"
+                    );
+                    let ready = (availability == Some("ready")).then(|| {
+                        crate::selection::plan(&records, &self.settings, commit, &self.tasks)
+                            .choices
+                            .into_iter()
+                            .filter(|c| c.action == "exploit")
+                            .filter_map(|c| c.target)
+                            .collect::<BTreeSet<_>>()
+                    });
+                    let query = opts.get("query").map(|s| s.to_lowercase());
+                    let ids = records
+                        .iter()
+                        .filter(|(_, r)| r.kind() == kind)
+                        .filter(|(id, r)| {
+                            state.is_none_or(|s| r.meta["x-rf-evidence"] == s)
+                                && (availability != Some("held") || r.meta["x-rf-hold"] == true)
+                                && ready.as_ref().is_none_or(|ids| ids.contains(*id))
+                                && opts.get("related").is_none_or(|i| r.related.contains(*i))
+                                && query.as_ref().is_none_or(|q| {
+                                    id.to_lowercase().contains(q)
+                                        || r.text.to_lowercase().contains(q)
+                                })
+                        })
+                        .map(|(id, _)| json!(id))
+                        .collect();
+                    // 먼저 거르고 페이지에 담을 가설의 본문 정보만 구성한다.
+                    let mut selected = page(ids, &opts)?;
+                    for item in selected["items"].as_array_mut().unwrap() {
+                        *item =
+                            self.document(item.as_str().unwrap(), &records, commit, name, owner)?;
+                    }
+                    return Ok(selected);
+                }
                 for (id, r) in records.iter() {
                     if r.kind() == kind {
                         rows.push(self.document(id, &records, commit, name, owner)?);

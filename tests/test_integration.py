@@ -146,23 +146,25 @@ else:
         self.run_agent('merge','done')
         self.assertEqual(path.read_text(),before+'- [LIT-1-2](LIT-1-2.md) — 추가 결과\n')
 
-    @case('2.19','ARC-MERGE-008 ARC-REVIEW-010 ARC-MERGE-002')
-    def test_conflicting_ranks_return_to_researcher(self):
+    @case('2.19','ARC-MERGE-008 ARC-MERGE-002')
+    def test_conflicting_assessments_return_to_researcher(self):
         self.seed(3)
         self.worker(STUDY + r"""
 assert author
 add_doc('LIT-1-1','뒤늦은 결과','x-rf-results: [R1]\n','새 결과')
-ranking(['H-003','H-001','H-002'],['H-001','H-002','H-003'])
-comparison=dict(importance='H-003 > H-001 | 적용 범위 비교',novelty='H-001 > H-003 | 선행 관측 범위 비교')
-offer(draft(rank_reason='H-003의 새 적용 범위 확인',pairs={'H-001':comparison,'H-003':comparison}))
+p=Path('research/hypotheses/H-001.md')
+p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('표본을 바꿔도','시기를 바꿔도'))
+offer(draft())
 """)
         self.study()
         self.run_agent('write','assigned')
         self.doc('LIT-002','x-rf-results: [R1]\n')
-        first = self.seed(3,order=[2,1,3])
-        self.pulse('conflicting-ranks')
+        p=self.root/'research/hypotheses/H-001.md'
+        p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('표본을 바꿔도','환경을 바꿔도'))
+        first=self.commit()
+        self.pulse('conflicting-assessments')
         t = self.await_task(lambda t:t['role']=='researcher')
-        self.assertIn('research/ranking.md',t['history'][-1]['detail']['reason'])
+        self.assertIn('research/hypotheses/H-001.md',t['history'][-1]['detail']['reason'])
         self.assertIsNone(t['candidate'])
         self.assertEqual(first,self.git('rev-parse','main'))
         self.assertFalse((self.root/'research/literature/LIT-1-1.md').exists())
@@ -206,40 +208,39 @@ def concurrent_commit(study):
         self.assertNotIn('LIT-2-1',done['related'])
         return registered[0]
 
-    @case('2.19b','ARC-REVIEW-017 ARC-REVIEW-024 ARC-REVIEW-021 ARC-REVIEW-020 ARC-FRAME-023 ARC-REVIEW-010')
+    @case('2.19b','ARC-REVIEW-017 ARC-REVIEW-024 ARC-REVIEW-021 ARC-REVIEW-020 ARC-FRAME-023')
     def test_submit_conflict_same_run(self):
         self.seed(3)
         def concurrent():
             self.doc('LIT-2-1','x-rf-results: [R1]\n','다른 과제의 새 문헌')
-            return self.seed(3,order=[2,1,3])
+            p=self.root/'research/hypotheses/H-001.md'
+            p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('표본을 바꿔도','환경을 바꿔도'))
+            return self.commit()
         self.submit_after_main_moves(r"""
 if author:
-    order=['H-001','H-002','H-003']
-    ranking(order,['H-003','H-002','H-001'])
-    comparison=dict(importance='H-001 > H-003 | 적용 범위 비교',novelty='H-003 > H-001 | 선행 관측 범위 비교')
-    args,main=concurrent_commit(draft(rank_reason='새 대조군 반영',pairs={'H-001':comparison,'H-003':comparison}))
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('rev: 1','rev: 2').replace('표본을 바꿔도','시기를 바꿔도'))
+    args,main=concurrent_commit(draft())
     before=git('show-ref')
     for option in (['--preview'],[]):
         error=call(*args,*option,fail=True)
-        assert 'research/ranking.md' in error and 'git merge --no-edit '+main in error,error
+        assert 'research/hypotheses/H-001.md' in error and 'git merge --no-edit '+main in error,error
         assert before==git('show-ref') and git('diff','HEAD')==''
         current=call('agent','context')['task']
         assert current['run']==task['run'] and not current['submitted']
         assert not any(e['event']=='report' for e in current['history'])
     assert '같은 실행' in ctx['instructions']['common'] and '통합 충돌' in ctx['instructions']['common']
     assert sp.run(['git','merge','--no-edit',main]).returncode==1
-    assert git('diff','--name-only','--diff-filter=U')=='research/ranking.md'
-    p=Path('research/ranking.md')
-    p.write_text(git('show',main+':'+str(p))+'\n')
-    ranking(order,['H-002','H-003','H-001'])
-    offer(draft(rank_reason='기존 선두를 유지하고 새 대조군에 따라 나머지 순서 수정',pairs={'H-001':comparison,'H-003':comparison}))
+    assert git('diff','--name-only','--diff-filter=U')=='research/hypotheses/H-001.md'
+    p.write_text(git('show',main+':'+str(p)).replace('rev: 2','rev: 3').replace('환경을 바꿔도','환경과 시기를 바꿔도')+'\n')
+    offer(draft())
 else:
     assert '다른 과제의 새 문헌' not in ctx['diff']
-    assert 'research/ranking.md' in ctx['diff']
-    approve('최신 비교와 순서 확인','--rank-checked')
+    assert 'research/hypotheses/H-001.md' in ctx['diff']
+    approve('환경과 시기를 모두 확인했다')
 """,concurrent,restart=True)
         self.assertIn('다른 과제의 새 문헌',self.cli('show','LIT-2-1')['text'])
-        self.assertIn('["H-002", "H-003", "H-001"]',self.git('show','main:research/ranking.md'))
+        self.assertIn('환경과 시기',self.cli('show','H-001')['assessment'])
 
     @case('2.19c','ARC-REVIEW-024 ARC-MERGE-014 ARC-FRAME-023')
     def test_submit_with_independent_index_entry(self):
@@ -769,7 +770,7 @@ else:
         self.worker("""if author:
     submit(path='research/index.md' if task['id']=='T-1' else 'research/questions/index.md')
 else:
-    call('agent','approve','--current','--text','대조','--checked','--rank-checked')
+    call('agent','approve','--current','--text','대조','--checked')
 """)
         self.run_agent('prepare','assigned')
         copy=self.base/'state/copies/demo/T-1'

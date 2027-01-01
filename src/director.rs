@@ -64,13 +64,9 @@ impl Lab {
                 }
                 let reviewed = kind == "merged";
                 let report = if reviewed {
-                    t.history
-                        .iter()
-                        .rev()
-                        .find(|item| {
-                            item["event"] == "report" && item["detail"]["commit"] == d["submitted"]
-                        })
-                        .map(|item| &item["detail"])
+                    d["submitted"]
+                        .as_str()
+                        .and_then(|sha| t.report_for(sha))
                         .unwrap_or(d)
                 } else {
                     d
@@ -153,7 +149,7 @@ impl Lab {
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
-       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses, list experiments, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
+       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
         if let Some(text) = &self.strategy {
             summary["strategy"] = json!(text);
         }
@@ -199,7 +195,7 @@ impl Lab {
         );
         ensure!(
             decision["strategy"].as_str().is_some_and(valid_strategy),
-            "배정 전에 orf agent strategy --text 로 연구실의 현재 전략을 1~1,000자로 저장한 뒤 다시 제안하세요"
+            "과제마다 먼저 orf agent strategy --text 로 최신 상황을 반영한 전략을 1~1,000자로 저장한 뒤 이번 과제를 다시 제안하세요"
         );
         decision["commit"] = json!(commit);
         decision["version"] = basis["version"].clone();
@@ -215,7 +211,7 @@ impl Lab {
         root: &Path,
         state: &Path,
         name: &str,
-        ctx: &Value,
+        ctx: &mut Value,
         args: &[String],
     ) -> Result<Value> {
         let words: Vec<_> = args.iter().map(String::as_str).collect();
@@ -242,6 +238,8 @@ impl Lab {
                 let tmp = path.with_extension("tmp");
                 fs::write(&tmp, text)?;
                 fs::rename(tmp, path)?;
+                // 이번 실행에서 명시적으로 갱신한 전략만 다음 한 건에 쓰인다.
+                ctx["pending_strategy"] = json!(text);
                 Ok(json!({"saved":true}))
             }
             ["agent", "assign", action, rest @ ..] => {
@@ -253,11 +251,15 @@ impl Lab {
                 };
                 let decision = json!({
                     "question":read("question")?, "reason":read("reason")?,
-                    "observation":read("observation")?, "strategy":self.strategy
+                    "observation":read("observation")?,
+                    "strategy":self.strategy.as_deref().filter(|s|ctx["pending_strategy"]==*s)
                 });
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
-                    Ok(id) => Ok(json!({"accepted":true,"task":id})),
+                    Ok(id) => {
+                        ctx["pending_strategy"].take();
+                        Ok(json!({"accepted":true,"task":id}))
+                    }
                     Err(e) => {
                         self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));
                         Err(e)

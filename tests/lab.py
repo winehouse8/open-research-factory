@@ -106,7 +106,7 @@ class Lab(unittest.TestCase):
                         f'x-rf-id: {uid}\nx-rf-rev: {rev}\n{extra}---\n{text}\n')
         return path
 
-    def seed(self, count=1, questions=1, order=None, evidence=None, hold=(), multi=False):
+    def seed(self, count=1, questions=1, evidence=None, hold=(), multi=False):
         for i in range(1,questions+1):
             self.doc(f'Q-{i:03}')
         hs = [f'H-{i:03}' for i in range(1,count+1)]
@@ -115,11 +115,6 @@ class Lab(unittest.TestCase):
             state = (evidence or {}).get(i+1,'미판별')
             self.doc(uid,f'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: {qs}\nx-rf-evidence: {state}\n'
                          f'x-rf-hold: {str(i+1 in hold).lower()}\n', '[질문](../questions/Q-001.md)')
-        path = self.root/'research/ranking.md'
-        text = path.read_text()
-        for key, ids in [('importance',hs),('novelty',hs if not order else [hs[j-1] for j in order])]:
-            text = re.sub('x-rf-'+key+': .*','x-rf-'+key+': '+json.dumps(ids),text)
-        path.write_text(text)
         return self.commit()
 
     # 수동 신호 시험에서만 Director의 제안을 외부에서 제공한다.

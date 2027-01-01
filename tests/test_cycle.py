@@ -6,8 +6,7 @@ if author:
     submit()
 else:
     assert task['submitted'] and '분석 결과' in ctx['diff']
-    checks=['--rank-checked'] if ctx['rank_check_required'] else []
-    call('agent','approve',*pair,'--checked','--text','검토 완료',*checks)
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
 """
 
 CORRECT="""
@@ -134,7 +133,7 @@ else:
         self.assertEqual(len(reports),2)
         review=reports[1]
         self.assertEqual(review['role'],'research-reviewer')
-        self.assertEqual(review['detail'],dict(base=changed,submitted=submitted,decision='approve',rank_checked=False,
+        self.assertEqual(review['detail'],dict(base=changed,submitted=submitted,decision='approve',
                                               text='내용과 구조 확인',checked=True,reason=None))
         self.assertIn('이미 반영',(self.root/'intent.md').read_text())
 
@@ -245,21 +244,15 @@ reports=[e for e in task['history'] if e['event']=='report']
 if author:
     uid=call('agent','record-id','H',1)['id']
     h=create_hyp(uid,direction='예측 '+uid)
-    ids=['H-001']+[f'H-{j}-1' for j in range(1,int(task['id'][2:])+1)]
-    ranking(ids,ids)
     if reports:
         assert reports[-1]['detail']['decision']=='revise'
         with open('research/index.md','a') as f:f.write('\n독립 대조군 추가\n')
-    pairs={k:f'H-001 > {uid} | 선행 관측' for k in ['importance','novelty']}
-    comparisons={uid:pairs}
-    if task['focus']:
-        comparisons[task['focus']]=pairs
-    offer(draft(hypotheses={uid:h},pairs=comparisons))
+    offer(draft(hypotheses={uid:h}))
 elif len(reports)==1:
     revise()
 else:
     assert '독립 대조군 추가' in ctx['diff']
-    approve('수정 확인','--rank-checked')
+    approve('수정 확인')
 """)
         self.study()
         for i in (1,2):
@@ -270,11 +263,11 @@ else:
             for k in range(4):
                 out=self.run_agent(f'{i}-{k}','done' if k==3 else 'assigned', task)
             self.assertEqual(out['focus'],'H-001' if i==1 else None)
-            records=[e['detail']['study']['pairs'] for e in out['history']
+            records=[e['detail']['study'] for e in out['history']
                      if e['event']=='report' and e['role']=='researcher']
             self.assertEqual(len(records),2)
-            for comparisons in records:
-                self.assertEqual(set(comparisons),{'H-001','H-1-1'} if i==1 else {'H-2-1'})
+            for study in records:
+                self.assertEqual(set(study['hypotheses']),{f'H-{i}-1'})
             self.assertEqual(self.cli('show','H-001')['cycles'],1)
             for j in range(1,i+1):
                 h=self.cli('show',f'H-{j}-1')

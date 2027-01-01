@@ -99,7 +99,6 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
         if let Ok(mut page) = state.page_data(token, lab) {
             let route = get("id").map(|x| x.replace("%23", "#"));
             let s = page.info();
-            let mut read = |words: &[&str]| page.get(words);
             let name = text(&s, "lab");
             let nav = format!(
                 r#"<nav data-lab="{name}"><a href="/?lab={name}" aria-label="{name} 연구실">{name}<span> 연구실</span></a>
@@ -112,8 +111,8 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
                 route.as_deref(),
                 get("at"),
                 get("diff"),
-                get("sort"),
-                &mut read,
+                [get("evidence"),get("availability"),get("cursor")],
+                &mut page,
             )
             .unwrap_or_else(|e| {
                 format!(
@@ -136,9 +135,10 @@ fn view(
     id: Option<&str>,
     at: Option<&str>,
     diff: Option<&str>,
-    sort: Option<&str>,
-    read: &mut impl FnMut(&[&str]) -> Result<Value>,
+    filters: [Option<&str>; 3],
+    page: &mut crate::api::PageData<'_>,
 ) -> Result<String> {
+    let mut read = |words: &[&str]| page.get(words);
     let name = text(s, "lab");
     let owner = s["account"] == "operator";
     let mut html = String::new();
@@ -556,16 +556,11 @@ fn view(
                     )?;
                 }
                 html.push_str("</section>");
-            } else {
+            } else if id == Some("questions") {
                 let qs = read(&["list", "questions", "--limit", "1000000"])?;
-                let questions = qs["items"].as_array().context("질문 목록 없음")?;
-                if id == Some("questions") {
-                    question_list(&mut html, questions)?;
-                } else {
-                    let hs = read(&["list", "hypotheses", "--limit", "1000000"])?;
-                    let hypotheses = hs["items"].as_array().context("가설 목록 없음")?;
-                    hypothesis_list(&mut html, &name, sort, questions, hypotheses)?;
-                }
+                question_list(&mut html, qs["items"].as_array().context("질문 목록 없음")?)?;
+            } else {
+                hypothesis_list(&mut html, &name, filters, page)?;
             }
         }
         Some(doc) => {
@@ -671,10 +666,10 @@ fn idea_origins(html: &mut String, questions: &[Value], hypotheses: &[Value]) ->
     let mut unknown = [0, 0];
     for (column, docs) in [questions, hypotheses].into_iter().enumerate() {
         for doc in docs {
-            let row = match doc["origin"]["action"].as_str() {
+            let row = match doc["action"].as_str() {
                 Some("discover-question" | "discover-hypothesis") => &mut discovery,
                 Some("revisit")
-                    if doc["origin"]["target"]
+                    if doc["target"]
                         .as_str()
                         .is_some_and(|id| id.starts_with("Q-")) =>
                 {
@@ -746,64 +741,123 @@ fn question_list(html: &mut String, questions: &[Value]) -> Result<()> {
     Ok(())
 }
 
-// 화면에서는 연구 대상에서 빠진 가설도 같은 순위표로 비교한다.
+fn assessment(html: &mut String, name: &str, h: &Value) -> Result<()> {
+    html.push_str(r#"<div class="assessment"><strong>현재 판단</strong>"#);
+    if let Some(id) = h["assessment_task"].as_str() {
+        write!(
+            html,
+            r#" · <a href="/?lab={name}&amp;id={0}">{0} 검토 기록</a>"#,
+            esc(id)
+        )?;
+    }
+    write!(html, "<p>{}</p></div>", text(h, "assessment"))?;
+    Ok(())
+}
+
 fn hypothesis_list(
     html: &mut String,
     name: &str,
-    sort: Option<&str>,
-    questions: &[Value],
-    items: &[Value],
+    [evidence, availability, cursor]: [Option<&str>; 3],
+    page: &mut crate::api::PageData<'_>,
 ) -> Result<()> {
-    if items.is_empty() {
+    let [questions, hypotheses] = page.origins()?;
+    if hypotheses.is_empty() {
         if !questions.is_empty() {
-            idea_origins(html, questions, items)?;
+            idea_origins(html, &questions, &hypotheses)?;
         }
         html.push_str(
             "<section>아직 등록된 가설이 없습니다. 연구 질문 탭에서 질문을 확인하세요.</section>",
         );
         return Ok(());
     }
+    const SIZE: usize = 20;
+    let size = SIZE.to_string();
+    let mut words = vec!["list", "hypotheses", "--limit", &size];
+    let mut base = format!("/?lab={name}");
+    let mut controls = String::new();
+    for (key, label, choices, active) in [
+        (
+            "evidence",
+            "근거 상태",
+            crate::control::EVIDENCE.as_slice(),
+            evidence,
+        ),
+        (
+            "availability",
+            "연구 가능 여부",
+            &[("ready", "지금 연구 가능"), ("held", "추가 연구 보류")][..],
+            availability,
+        ),
+    ] {
+        write!(
+            controls,
+            r#"<label>{label}<select name="{key}"><option value="">전체</option>"#
+        )?;
+        for &(value, title) in choices {
+            let selected = if Some(value) == active {
+                words.extend([
+                    if key == "evidence" {
+                        "--evidence"
+                    } else {
+                        "--availability"
+                    },
+                    value,
+                ]);
+                write!(base, "&amp;{key}={value}")?;
+                " selected"
+            } else {
+                ""
+            };
+            write!(
+                controls,
+                r#"<option value="{value}"{selected}>{title}</option>"#
+            )?;
+        }
+        controls.push_str("</select></label>");
+    }
+    let start = cursor.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+    let offset = start.to_string();
+    words.extend(["--cursor", &offset]);
+    let data = page.get(&words)?;
+    let items = data["items"].as_array().context("가설 목록 없음")?;
+    let total = data["total"].as_u64().context("가설 수 없음")?;
     html.push_str(r#"<div class="summary">"#);
-    idea_origins(html, questions, items)?;
-    let order = match sort {
-        Some("novelty") => "novelty",
-        _ => "importance",
-    };
+    idea_origins(html, &questions, &hypotheses)?;
     write!(
         html,
-        r#"<div><h2>가설 {}개</h2><nav class="sort" aria-label="가설 정렬">"#,
-        items.len()
+        r#"<div><h2>가설 {}개</h2><div class="filters">{controls}</div></div></div>"#,
+        hypotheses.len()
     )?;
-    for (key, title) in [("importance", "Importance"), ("novelty", "Novelty")] {
+    if evidence.is_some() || availability.is_some() {
         write!(
             html,
-            r#"<a href="/?lab={name}&amp;sort={key}"{}>{title}</a>"#,
-            current(order == key)
+            r#"<p class="meta">조건에 맞는 가설 {total}개 · <a href="/?lab={name}">필터 해제</a></p>"#
         )?;
     }
-    html.push_str("</nav>");
-    html.push_str(r#"</div></div><div class="research">"#);
-    let rank = |h: &Value, key: &str| h[key].as_u64().filter(|n| *n > 0);
-    let mut sorted: Vec<_> = items.iter().collect();
-    sorted.sort_by_key(|h| rank(h, order).unwrap_or(u64::MAX));
-    for h in sorted {
-        let place = rank(h, order).map_or_else(|| "–".to_owned(), |n| n.to_string());
+    html.push_str(r#"<div class="research">"#);
+    for h in items {
         let hold = if h["hold"] == true { " · 보류" } else { "" };
         let hid = text(h, "id");
         write!(
             html,
             r#"<article data-hypothesis="{hid}" class="hypothesis">
-        <span class="rank">{place}</span><div>
         <span class="evidence" data-state="{}">{}{hold}</span>
         <a class="claim-link" href="{}" aria-labelledby="title-{hid}">
         <h3><span class="kind">가설 <code>{hid}</code></span>
         <span id="title-{hid}" class="title">{}</span></h3>
-        <p>{}</p></a><div class="tags">"#,
+        <p>{}</p></a>"#,
             text(h, "evidence"),
             text(h, "evidence"),
             text(h, "url"),
             text(h, "title"),
             text(h, "description")
+        )?;
+        html.push_str(&record_notice(h));
+        assessment(html, name, h)?;
+        write!(
+            html,
+            r#"<small class="cycles">완료 {}회</small><div class="tags">"#,
+            h["cycles"]
         )?;
         for q in h["questions"]
             .as_array()
@@ -817,24 +871,33 @@ fn hypothesis_list(
                 text(q, "title")
             )?;
         }
-        let fmt =
-            |key: &str| rank(h, key).map_or_else(|| "확인 필요".to_owned(), |n| format!("{n}위"));
-        write!(
-            html,
-            r#"</div>
-        <div class="metrics"><span>Importance <b>{}</b></span><span>Novelty <b>{}</b></span><span>완료 <b>{}회</b></span></div>
-        {}</div></article>"#,
-            fmt("importance"),
-            fmt("novelty"),
-            h["cycles"],
-            record_notice(h)
-        )?;
+        html.push_str("</div></article>");
     }
     html.push_str("</div>");
+    if start > 0 || data["next"].is_number() {
+        html.push_str(r#"<nav class="pages" aria-label="가설 목록 이동">"#);
+        if start > 0 {
+            write!(
+                html,
+                r#"<a href="{base}&amp;cursor={}">이전</a>"#,
+                start.saturating_sub(SIZE)
+            )?;
+        }
+        write!(
+            html,
+            "<span>{}–{} / {total}</span>",
+            start + 1,
+            start + items.len()
+        )?;
+        if let Some(n) = data["next"].as_u64() {
+            write!(html, r#"<a href="{base}&amp;cursor={n}">다음</a>"#)?;
+        }
+        html.push_str("</nav>");
+    }
     Ok(())
 }
 
-// 원문에 들어 있는 HTML은 글자로만 읽는다. 링크는 검증한 판본과 인용 목록으로 만든다.
+// 원문에 들어// 원문에 들어 있는 HTML은 글자로만 읽는다. 링크는 검증한 판본과 인용 목록으로 만든다.
 fn prose(body: &str, title: &str) -> String {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
     let body = body.trim();
@@ -955,7 +1018,7 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         )?;
     }
     if d["type"] == "Hypothesis" {
-        write!(html, "<h2>현재 판단</h2><p>{}</p>", text(d, "assessment"))?;
+        assessment(html, name, d)?;
     }
     relationships(html, name, d)?;
     let raw = d["text"].as_str().context("원문 없음")?;
@@ -1070,9 +1133,12 @@ fn answer_summary(q: &Value) -> String {
 fn strategy(html: &mut String, value: &Value) -> Result<()> {
     let body = value["text"].as_str().unwrap_or_default().trim();
     if let Some(lead) = body.lines().next() {
+        let task = value["task"].as_str().map_or_else(String::new, |id| {
+            format!("<small>{} 배정 기준</small>", esc(id))
+        });
         write!(
             html,
-            r#"<details class="strategy"><summary><strong>Director의 현재 전략</strong><span aria-hidden="true">{}</span></summary><p>{}</p></details>"#,
+            r#"<details class="strategy"><summary><strong>Director의 현재 전략</strong>{task}<span aria-hidden="true">{}</span></summary><p>{}</p></details>"#,
             esc(lead),
             esc(body)
         )?;

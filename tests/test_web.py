@@ -14,12 +14,12 @@ def browser(lab, scenario, **expect):
 class Web(Lab):
     stage='웹'
 
-    @case("6.01", "SYS-HAI-044 SYS-HAI-001 SYS-HAI-002 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
+    @case("6.01", "SYS-HAI-044 SYS-HAI-001 SYS-HAI-051 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
     def test_dashboard(self):
-        self.seed(2,questions=2,multi=True,order=[2,1],hold=(1,),evidence={1:'근거 상충',2:'조건부 지지'})
+        self.seed(2,questions=2,multi=True,hold=(1,),evidence={1:'근거 상충',2:'조건부 지지'})
         self.worker("""
 if author:submit()
-else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 유지')
+else:call('agent','approve',*pair,'--checked','--text','판정 유지')
 """)
         self.study()
         self.run_agent('write','assigned')
@@ -95,20 +95,16 @@ if author:
         add_doc(h,'노출 순서를 바꾸면 잊는 양이 달라진다',
                 'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001, Q-2-1]\nx-rf-hold: false\nx-rf-evidence: 미판별\n',
                 '[기존 질문](../questions/Q-001.md) [새 질문](../questions/Q-2-1.md) [기존 가설](H-001.md)')
-        ranking(['H-001',h],['H-001',h])
-        comparison=dict(importance=f'H-001 > {h} | 적용 범위',novelty=f'H-001 > {h} | 기존 설명 범위')
-        offer(draft(observation='노출 수가 같아도 결과가 달랐다',next=f'{q}와 {h}에서 노출 순서의 영향을 구별한다',
-                    pairs={'H-001':comparison,h:comparison}))
+        offer(draft(observation='노출 수가 같아도 결과가 달랐다',next=f'{q}와 {h}에서 노출 순서의 영향을 구별한다'))
     elif task['action']=='revisit':
         # 다른 과제에서 문서를 수정해도 첫 등록 과제는 바뀌지 않는다.
         f=Path('research/questions/Q-1-1.md')
         f.write_text(f.read_text().replace('rev: 1','rev: 2')+'추가 관측')
-        comparison={k:'H-001 > H-2-1 | 앞선 연구와 같은 이유' for k in ('importance','novelty')}
-        offer(draft(next=q+'를 별도로 조사한다',pairs={task['focus']:comparison}))
+        offer(draft(next=q+'를 별도로 조사한다'))
     else:
         offer(draft(next=q+'를 별도로 조사한다'))
 else:
-    approve('질문과 예측을 확인했다',*(['--rank-checked'] if ctx['rank_check_required'] else []))
+    approve('질문과 예측을 확인했다')
 """)
         for i,w in enumerate(('discover-question','exploit','revisit'),1):
             self.prefer=w
@@ -127,14 +123,14 @@ else:
         self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1',target=None))
         browser(self,'origins',pending=False)
 
-    @case("6.01f", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-014 SYS-HAI-035 SYS-HAI-040 SYS-HAI-050")
-    def test_ranked_tabs(self):
-        self.seed(4,order=[4,2,3,1])
+    @case("6.01f", "SYS-HAI-001 SYS-HAI-014 SYS-HAI-035 SYS-HAI-050 SYS-HAI-051 SYS-HAI-052 SYS-PICK-073")
+    def test_filtered_tabs(self):
+        self.seed(25,evidence={1:'반증',2:'조건부 지지',3:'조건부 지지',4:'근거 상충'},hold=[2])
         strategy=self.base/'state/strategies/demo/strategy.md'
         strategy.parent.mkdir(parents=True,exist_ok=True)
         strategy.write_text('질문을 구분할 예측을 먼저 찾는다.\n\n'+'집단별 차이를 비교한다. '*40)
         before=self.cli('show','settings')['exploration']
-        browser(self,'ranked')
+        browser(self,'filtered')
         self.assertEqual(before,self.cli('show','settings')['exploration'])
 
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008 SYS-HAI-041 SYS-HAI-042")
@@ -221,14 +217,13 @@ call('agent','report','--text','대기')
         self.seed(2)
         self.worker((ROOT/'tests/study.py').read_text()+"""
 with open('research/index.md','a') as f:f.write('보고')
-pairs={'H-001':dict(importance=['H-001 > H-002 | 적용 범위 <동일>'],novelty='H-001 > H-002 | 선행 결과가 일부 조건만 설명')}
-offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요',pairs=pairs))
+offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요',counter='적용 범위 <동일>'))
 """)
         self.study()
         self.run_agent('report','assigned')
         req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
         html=urlopen(req).read().decode()
-        for phrase in ['표본 대조','단일 연도','새 측정 필요','H-001 · Importance','H-001 · Novelty','적용 범위 &lt;동일&gt;','선행 결과가 일부 조건만 설명']:
+        for phrase in ['표본 대조','단일 연도','새 측정 필요','적용 범위 &lt;동일&gt;']:
             self.assertIn(phrase,html)
 
     @case("6.03b","SYS-CLI-009 ARC-FRAME-009 SYS-HAI-013")

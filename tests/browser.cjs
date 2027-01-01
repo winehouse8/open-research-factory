@@ -115,37 +115,60 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
           assert.equal(await h.locator('.tags a').count(),2);
           assert(await h.getByText('관측 '+id,{exact:true}).isVisible());
           const info=await h.innerText();
-          for(const s of id==='H-001'?['근거 상충','보류','완료 0회','Novelty 2위','Importance 1위']:
-                 ['관측 H-002','조건부 지지','완료 1회','Importance 2위','Novelty 1위','제한',x.cause])assert(info.includes(s),s);
+          for(const s of id==='H-001'?['근거 상충','보류','완료 0회','현재 판단']:
+                 ['관측 H-002','조건부 지지','완료 1회','현재 판단','제한',x.cause])assert(info.includes(s),s);
        }
        await fit(v);
     }
- }else if(x.scenario==='ranked'){
+ }else if(x.scenario==='filtered'){
     for(const v of [p,await open(1280,x.read)]){
        const items=v.locator('[data-hypothesis]');
-       async function order(name,ids,positions){
-          await v.locator('a[aria-current=page]').filter({hasText:name}).waitFor();
-          assert.deepEqual(await items.evaluateAll(es=>es.map(e=>e.dataset.hypothesis)),ids.map(i=>'H-00'+i));
-          assert.deepEqual(await items.locator('.rank').allTextContents(),positions);
-          assert.equal(await v.locator('[data-question],.entry').count(),0);
+       async function expectIds(ids){
+          await v.locator('main:not([aria-busy])').waitFor();
+          assert.deepEqual(await items.evaluateAll(es=>es.map(e=>e.dataset.hypothesis)),ids.map(i=>'H-'+String(i).padStart(3,'0')));
+          assert.equal(await v.locator('[data-question],.entry,.rank').count(),0);
           await fit(v);
        }
-       assert.equal(await v.locator('.sort a').count(),2);
-       await order('Importance',[1,2,3,4],['1','2','3','4']);
-       await link(v,'Novelty');
-       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       async function filter(key,val){
+          const newURL=new URL(v.url());
+          newURL.searchParams.set(key,val);
+          newURL.searchParams.delete('cursor');
+          await v.locator('select[name='+key+']').selectOption(val);
+          await v.waitForURL(newURL.href);
+       }
+       const range=start=>Array.from({length:20},(_,i)=>start+i);
+       await expectIds(range(1));
+       await link(v,'다음');
+       await expectIds([21,22,23,24,25]);
+       await filter('evidence','supported');
+       await expectIds([2,3]);
+       await filter('availability','ready');
+       await expectIds([3]);
+       await filter('availability','held');
+       await expectIds([2]);
+       await filter('evidence','refuted');
+       await expectIds([]);
+       await text(v,'조건에 맞는 가설 0개');
+       await link(v,'필터 해제');
+       await expectIds(range(1));
+       await filter('evidence','unknown');
+       await expectIds(range(5));
+       await link(v,'다음');
+       await expectIds([25]);
+       await link(v,'이전');
        await v.getByRole('button',{name:'새로고침'}).click();
-       await v.locator('main:not([aria-busy])').waitFor();
-       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       await expectIds(range(5));
        await v.getByText('Director의 현재 전략').click();
        const y=await v.evaluate(()=>{scrollTo(0,document.documentElement.scrollHeight);return scrollY});
        assert(y>0);
        const position=async()=>(await items.last().boundingBox()).y;
        const top=await position();
-       await link(v,'H-001');
+       await link(v,'H-024');
        await text(v,'이 가설이 답하는 질문');
        await v.goBack();
-       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       await text(v,'조건에 맞는 가설 21개');
+       await expectIds(range(5));
+       assert.equal(await v.locator('select[name=evidence]').inputValue(),'unknown');
        assert(await v.locator('details.strategy[open]').isVisible());
        assert(Math.abs(await position()-top)<=1);
        assert(Math.abs(await v.evaluate(()=>scrollY)-y)<=1);

@@ -56,11 +56,10 @@ use std::{
     sync::LazyLock,
 };
 
-pub const REQUIRED: [&str; 8] = [
+pub const REQUIRED: [&str; 7] = [
     "intent.md",
     "index.md",
     "research/index.md",
-    "research/ranking.md",
     "research/questions/index.md",
     "research/hypotheses/index.md",
     "research/literature/index.md",
@@ -220,7 +219,7 @@ pub struct History<'a> {
     batch: Option<Blobs>,
 }
 impl<'a> History<'a> {
-    fn new(root: &'a Path, rev: &str, added: &mut BTreeMap<String, String>) -> Result<Self> {
+    fn new(root: &'a Path, rev: &str, records: &mut Records) -> Result<Self> {
         // main의 이력을 한 번 읽어 문서 판본과 최초 추가 커밋을 함께 찾는다.
         let log = git(
             root,
@@ -244,15 +243,22 @@ impl<'a> History<'a> {
         while let Some(row) = rows.next() {
             if oid(row) {
                 commit = row;
+                records
+                    .commits
+                    .insert(row.to_owned(), records.commits.len());
                 continue;
             }
             let name = rows.next().context("Git 이력 경로 누락")?;
             let mut info = row.split_whitespace();
             let blob = info.nth(3).context("Git 이력 형식")?;
+            records
+                .last_edit
+                .entry(name.into())
+                .or_insert(records.commits[commit]);
             paths.entry(name.into()).or_default().push(blob.into());
             if info.next() == Some("A") {
                 // 최신순이므로 맨 마지막 추가가 최초 등록이다.
-                added.insert(name.into(), commit.into());
+                records.first_added.insert(name.into(), commit.into());
             }
         }
         Ok(Self {
@@ -302,8 +308,6 @@ pub struct Record {
     pub meta: Value,
     pub text: String,
     pub related: BTreeSet<String>,
-    pub importance: usize,
-    pub novelty: usize,
 }
 impl Record {
     pub fn kind(&self) -> &str {
@@ -318,7 +322,7 @@ impl Record {
     }
     pub fn describe(&self, id: &str, commit: &str, lab: &str) -> Value {
         json!({"id":id,"type":self.kind(),"path":self.path,"title":self.meta["title"],"description":self.meta["description"],
-   "version":self.meta["x-rf-rev"],"importance":self.importance,"novelty":self.novelty,
+   "version":self.meta["x-rf-rev"],
    "assessment":self.meta["x-rf-assessment"],"answer":self.meta["x-rf-answer"],"open":self.meta["x-rf-open"],
    "uses":self.meta.get("x-rf-uses").cloned().unwrap_or(json!([])),"evidence":self.meta["x-rf-evidence"],"hold":self.meta["x-rf-hold"],"related":self.related,
    "commit":commit,"url":format!("/?lab={lab}&id={id}&at={commit}")})
@@ -329,8 +333,9 @@ pub struct Records {
     pub first_added: BTreeMap<String, String>,
     pub rows: BTreeMap<String, Record>,
     pub problems: BTreeMap<String, String>,
-    pub ranking_error: Option<String>,
-    pub order: [Vec<String>; 2],
+    // 조회한 main 판본에서 0이 가장 최근이다. 시각과 과제 번호는 병합 순서를 보장하지 않는다.
+    pub commits: BTreeMap<String, usize>,
+    pub last_edit: BTreeMap<String, usize>,
     pub provenance: BTreeMap<String, crate::evidence::Trace>,
 }
 impl std::ops::Deref for Records {
@@ -341,11 +346,7 @@ impl std::ops::Deref for Records {
 }
 impl Records {
     pub fn problem(&self) -> Option<String> {
-        self.problems
-            .values()
-            .next()
-            .or(self.ranking_error.as_ref())
-            .cloned()
+        self.problems.values().next().cloned()
     }
 }
 pub fn key_from_path(path: &str) -> &str {
@@ -427,8 +428,6 @@ fn parse_record(path: &str, text: &str) -> Result<(String, Record)> {
             meta,
             text: text.to_string(),
             related,
-            importance: 0,
-            novelty: 0,
         },
     ))
 }
@@ -469,14 +468,6 @@ pub fn historical(root: &Path, base: &str, s: &str) -> Result<(String, String)> 
         }
     }
     bail!("{s} 판본 없음")
-}
-pub fn ranking(text: &str) -> Result<[Vec<String>; 2]> {
-    let rank = header(text).context("순위표 머리말 형식")?.0;
-    ensure!(rank["type"] == "Ranking", "type 필요");
-    Ok([
-        strings(&rank, "x-rf-importance")?,
-        strings(&rank, "x-rf-novelty")?,
-    ])
 }
 // 같은 커밋의 문서와 인용 관계만 재사용한다. 과제 상태와 권한은 매번 따로 읽는다.
 use std::{cell::RefCell, path::PathBuf, rc::Rc};
@@ -525,6 +516,10 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
     let mut links: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut records = Records::default();
     for (path, text) in &docs {
+        // 이전 연구실의 비교 기록은 보존하되 연구 문서나 운영 조건으로 읽지 않는다.
+        if path == "research/ranking.md" {
+            continue;
+        }
         for link in LINK.captures_iter(text) {
             if let Some(dest) = resolve(path, &link[1]) {
                 if !docs.contains_key(&dest) {
@@ -574,36 +569,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
             "{idx} · {p} 링크 필요"
         )
     }
-    // 머리말 오류가 있는 기록도 원래 순위의 자리를 차지한다.
-    let ranking = (|| -> Result<()> {
-        records.order = ranking(&docs["research/ranking.md"])?;
-        let expected: BTreeSet<_> = docs
-            .keys()
-            .filter(|k| k.starts_with("research/hypotheses/H-"))
-            .map(|s| key_from_path(s))
-            .collect();
-        for (axis, key) in ["x-rf-importance", "x-rf-novelty"].into_iter().enumerate() {
-            let ids = &records.order[axis];
-            ensure!(
-                ids.iter().map(String::as_str).collect::<BTreeSet<_>>() == expected,
-                "{key} 누락 또는 없는 가설"
-            );
-            for (i, id) in ids.iter().enumerate() {
-                if let Some(r) = records.rows.get_mut(id) {
-                    if key == "x-rf-importance" {
-                        r.importance = i + 1
-                    } else {
-                        r.novelty = i + 1
-                    }
-                }
-            }
-        }
-        Ok(())
-    })();
-    if let Err(e) = ranking {
-        records.ranking_error = Some(format!("research/ranking.md · {e}"));
-    }
-    let mut history = History::new(root, rev, &mut records.first_added)?;
+    let mut history = History::new(root, rev, &mut records)?;
     let mut edges = vec![];
     for (id, r) in &records.rows {
         let check = (|| -> Result<()> {

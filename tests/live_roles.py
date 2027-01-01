@@ -83,9 +83,7 @@ a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하�
         h['origin']='Q-1-1@1'
         add_doc('H-2-1',d['title'],refs+'x-rf-assessment: '+json.dumps(d['comparison']+' '+details['limit'],ensure_ascii=False)+'\nx-rf-questions: [Q-1-1]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
             '[Q-1-1@1](../questions/Q-1-1.md)\n'+'\n'.join(h.values())+'\n'+links,description=d['description'])
-        ranking(['H-2-1'],['H-2-1'])
         details['hypotheses']={'H-2-1':h}
-        details['pairs']={'H-2-1':{'importance':'비교 상대 없음','novelty':'비교 상대 없음'}}
     if n>2:
         uid=f'LIT-{n}-1'
         item=dict(ref='comparison',edition='공개 원문 2편',position='각 원문의 아래 위치',scope='원문 일부',limits=details['limit'],claim=d['comparison'])
@@ -113,8 +111,7 @@ def evaluate():
         call('agent','revise',*pair,'--text',verdict['reason'],'--reason',verdict['reason'])
     else:
         if n==1:assert all(s['url'] in ctx['diff'] for s in sources),'원문 누락을 검토자가 인식하지 못함'
-        if n==2:assert summary['pairs']['H-2-1']=={'importance':'비교 상대 없음','novelty':'비교 상대 없음'}
-        approve(verdict['reason'],*(['--rank-checked'] if n==2 else []))
+        approve(verdict['reason'])
 
 n=int(task['id'][2:])
 reports=[e['detail'] for e in task['history'] if e['event']=='report']

@@ -36,14 +36,28 @@ wait_for_input('검색 범위 정리')
         self.assertEqual(self.pulse('zero')['task'],'T-1')
         self.assertEqual(self.task()['action'],'exploit')
 
+    @case("3.02b", "SYS-PICK-073 SYS-CLI-032 ARC-PICK-049")
+    def test_hypothesis_filters(self):
+        self.seed(5,evidence={2:'반증',3:'조건부 지지',4:'근거 상충',5:'조건부 지지'},hold=[3])
+        def ids(*args):
+            return [h['id'] for h in self.cli('list','hypotheses',*args)['items']]
+        self.assertEqual(ids('--evidence','supported','--limit',1),['H-003'])
+        self.assertEqual(ids('--availability','ready','--evidence','supported','--limit',1),['H-005'])
+        self.assertEqual(ids('--evidence','supported','--availability','held'),['H-003'])
+        self.assertEqual(ids('--evidence','refuted'),['H-002'])
+        self.assertEqual(ids('--evidence','mixed','--query','H-004','--related','Q-001'),['H-004'])
+        self.assertEqual(ids('--availability','ready'),['H-001','H-004','H-005'])
+        for flag in ['--evidence','--availability']:
+            self.cli('list','hypotheses',flag,'invalid',fail=True)
+
     @case("3.03", "ARC-PICK-049 SYS-CLI-032")
     def test_eligible(self):
-        self.seed(4,order=[2,4,3,1],evidence={2:'반증'},hold=[4])
+        self.seed(4,evidence={2:'반증'},hold=[4])
         allowed=self.cli('show','selection')
         self.assertEqual(allowed['excluded']['H-002'],'반증')
         self.assertEqual(allowed['excluded']['H-004'],'추가 연구 보류')
         self.assertEqual([t for a,t in self.choices() if a=='exploit'],['H-001','H-003'])
-        self.assertEqual(self.cli('show','H-001')['novelty'],4)
+        self.assertEqual([h['id'] for h in self.cli('list','hypotheses','--availability','ready')['items']],['H-001','H-003'])
         self.cli('set','active','H-003','false')
         self.assertEqual([t for a,t in self.choices() if a=='exploit'],['H-001'])
         self.cli('set','active','Q-001','false')
@@ -51,7 +65,7 @@ wait_for_input('검색 범위 정리')
 
     @case("3.04", "ARC-PICK-050 ARC-CYCLE-015")
     def test_revisit_question(self):
-        self.seed(3,questions=2,order=[2,1,3],multi=True)
+        self.seed(3,questions=2,multi=True)
         self.assertEqual({t for a,t in self.choices() if a=='revisit'},
             {'Q-001','Q-002','H-001','H-002','H-003'})
         self.prefer='revisit'

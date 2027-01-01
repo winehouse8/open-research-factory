@@ -103,7 +103,7 @@ orf list proposals
 |---|---|
 | `orf show intent` | 최신 연구 목적 전문과 기준 커밋 |
 | `orf show Q-001` | 질문, 현재 답과 남은 문제, 관련 가설 |
-| `orf show H-003` | 명제, Importance·Novelty 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 현재 판단과 연결된 논증 |
+| `orf show H-003` | 명제, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 현재 판단과 연결된 논증 |
 | `orf show LIT-001` / `orf show EXP-001` | 조사나 실험의 원문, 출처와 한계, 근거를 사용한 기록 |
 | `orf show T-17` | 선택 당시 이유, 배정과 실제 착수, 현재 단계와 재개 조건, 검토·병합 여부 |
 | `orf show T-17 --history` | 관측·중단·보완·최종 판정·반영 결과까지 시간순으로 읽는 과제 이력과 연구 문서 링크 |
@@ -277,3 +277,14 @@ orf set active H-003 true
 ```
 
 `false`는 해당 기록의 사용을 막는다. `true`는 그 ID에 건 제한만 푼다. 가설이 [반증되었거나 추가 연구 보류 중](../spec/selection.md#arc-pick-049)이면 다시 켜도 활용·재검토에 뽑히지 않는다.
+
+### 가설 찾기
+
+```sh
+orf list hypotheses --availability ready --evidence supported --json
+orf list hypotheses --availability held --json
+```
+
+첫 명령은 지금 연구할 수 있고 조건부 지지를 받은 가설만, 두 번째는 추가 연구를 보류한 가설만 보여 준다. `--availability`를 빼면 연구 가능 여부를 가리지 않는다. `--evidence`로 `unknown`(미판별), `supported`(조건부 지지), `mixed`(근거 상충), `refuted`(반증)를 고른다. 둘 다 빼면 전체다. `--related`, `--query`, `--limit`, `--cursor`와 함께 쓸 수 있다.
+
+`assessment`는 최근 검토에서 확인한 내용과 남은 의문이다. `assessment_task`가 있으면 해당 과제의 보고에서, 없으면 해당 판본의 가설 문서 머리말에서 온 판단이다. 필터는 연구실 설정이나 배정을 바꾸지 않는다.

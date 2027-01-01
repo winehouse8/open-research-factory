@@ -48,6 +48,17 @@ pub struct Task {
 pub const WORKSPACE_BLOCKED: &str =
     "작업 사본을 열 수 없습니다 · 해당 과제의 Git 작업 폴더를 복원하면 자동으로 재개합니다";
 impl Task {
+    pub fn report_for(&self, submitted: &str) -> Option<&Value> {
+        self.history
+            .iter()
+            .rev()
+            .find(|e| {
+                e["event"] == "report"
+                    && e["role"] == crate::api::RESEARCHER
+                    && e["detail"]["commit"] == submitted
+            })
+            .map(|e| &e["detail"])
+    }
     pub fn done(&self) -> bool {
         self.stage == Stage::Done
     }
@@ -652,29 +663,13 @@ impl Lab {
                     [base, sha, rest @ ..] => (*base, *sha, rest),
                     _ => anyhow::bail!("검토한 판본 지정 필요 · --current 또는 기준ID 제출ID"),
                 };
-                let o = options(
-                    rest,
-                    &[
-                        "text",
-                        "reason",
-                        "checked",
-                        "rank-checked",
-                        "advice",
-                        "preview",
-                    ],
-                )?;
+                let o = options(rest, &["text", "reason", "checked", "advice", "preview"])?;
                 ensure!(
                     base == task.base && Some(sha) == task.submitted.as_deref(),
                     "현재 판본 쌍 필요 · agent context에서 검토할 변경을 확인하고 --current를 사용하세요"
                 );
                 let approved = *op == "approve";
                 if approved {
-                    if ctx["rank_check_required"] == true {
-                        ensure!(
-                            o.contains_key("rank-checked"),
-                            "두 순위표와 쌍대비교 확인 후 --rank-checked 필요"
-                        );
-                    }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
                     if let Some(id) = task.pending_checks(ctx)?.first() {
                         bail!(
@@ -687,7 +682,7 @@ impl Lab {
                 if let Some(note) = o.get("advice") {
                     task.event("advice", json!({"text":note,"commit":sha}));
                 }
-                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"rank_checked":o.contains_key("rank-checked"),"text":need(&o,"text")?});
+                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
                 finish = Some((
                     if approved {
                         Stage::Approved
