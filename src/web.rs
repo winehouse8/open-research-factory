@@ -815,10 +815,24 @@ fn hypothesis_list(
         }
         controls.push_str("</select></label>");
     }
-    let start = cursor.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
+    let mut start = cursor.and_then(|n| n.parse::<usize>().ok()).unwrap_or(0);
     let offset = start.to_string();
+    // 조회 사이에 다른 과제가 배정되면 마지막 페이지가 사라질 수 있다.
+    let filters = words.len();
     words.extend(["--cursor", &offset]);
-    let data = page.get(&words)?;
+    let data = match page.get(&words) {
+        Ok(data) if start == 0 || !data["items"][0].is_null() => data,
+        Err(e) if start == 0 => return Err(e),
+        requested => {
+            let first = page.get(&words[..filters])?;
+            if first["total"].as_u64().context("가설 수 없음")? <= start as u64 {
+                start = 0;
+                first
+            } else {
+                requested?
+            }
+        }
+    };
     let items = data["items"].as_array().context("가설 목록 없음")?;
     let total = data["total"].as_u64().context("가설 수 없음")?;
     html.push_str(r#"<div class="summary">"#);

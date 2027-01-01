@@ -203,7 +203,7 @@ else:
         self.run_agent('review','done')
         self.assertEqual(self.cli('show','H-001')['cycles'],0)
 
-    @case("2.08b", "ARC-MERGE-005 ARC-MERGE-009 ARC-REVIEW-020 SYS-STORE-013 ARC-EXP-006")
+    @case("2.08b", "ARC-EVID-023 ARC-MERGE-005 ARC-MERGE-009 ARC-REVIEW-020 SYS-STORE-013 ARC-EXP-006")
     def test_experiment_code_scope(self):
         self.seed()
         self.doc('EXP-001')
@@ -233,6 +233,8 @@ else:
         self.assertEqual(self.git('rev-parse','main'),original)
         self.assertEqual(self.cli('show','H-001')['cycles'],0)
         self.run_agent('review','done')
+        self.assertEqual(self.cli('show','H-001')['assessment_task'],'T-1')
+        self.assertEqual(self.cli('show','H-001')['assessment'],'# 표본 수 집계')
         self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
         self.assertEqual(self.cli('show','H-001')['cycles'],1)
 

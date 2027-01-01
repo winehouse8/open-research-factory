@@ -119,6 +119,10 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
                  ['관측 H-002','조건부 지지','완료 1회','현재 판단','제한',x.cause])assert(info.includes(s),s);
        }
        await fit(v);
+       const judgement=v.locator('[data-hypothesis="H-002"] .assessment');
+       await judgement.getByText('분석 결과',{exact:true}).waitFor();
+       await link(v,'T-1 검토 기록');
+       await v.getByRole('heading',{name:/^T-1 ·/}).waitFor();
     }
  }else if(x.scenario==='filtered'){
     for(const v of [p,await open(1280,x.read)]){

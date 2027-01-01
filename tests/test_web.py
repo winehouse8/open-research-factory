@@ -133,6 +133,26 @@ else:
         browser(self,'filtered')
         self.assertEqual(before,self.cli('show','settings')['exploration'])
 
+    @case("6.01g","SYS-HAI-050 SYS-HAI-052 SYS-PICK-073")
+    def test_fewer_available_on_return(self):
+        from urllib.request import Request,urlopen
+        self.seed(21)
+        self.cli('set','limits','--researchers',2)
+        self.cli('set','mode','running')
+        def listing():
+            query='/?lab=demo&availability=ready&cursor=20'
+            with urlopen(Request(self.url+query,headers={'Authorization':'Bearer '+READ})) as r:
+                return r.read().decode()
+        self.assertIn('21–21 / 21',listing())
+        for n in (20,19):
+            self.pulse(f'start-{n}')
+            html=listing()
+            self.assertIn(f'조건에 맞는 가설 {n}개',html)
+            self.assertEqual(html.count('data-hypothesis='),n)
+            self.assertIn('value="ready" selected',html)
+            self.assertNotIn('21–',html)
+        self.cli('list','hypotheses','--availability','ready','--cursor',20,fail=True)
+
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008 SYS-HAI-041 SYS-HAI-042")
     def test_sources(self):
         self.seed()

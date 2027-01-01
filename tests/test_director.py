@@ -187,7 +187,7 @@ while call('show','strategy')['text']!='실험 결과 도착': time.sleep(.05)
         self.assertEqual((v['total'],v['explored'],v['percent'],v['goal']),(10,3,30,100))
         self.assertTrue(all(i['reason'] for i in v['items']))
 
-    @case('7.04','SYS-PICK-064 SYS-HAI-007 ARC-PICK-071 ARC-GOAL-025 SYS-GOAL-016 ARC-FRAME-024 ARC-PICK-060 SYS-HAI-043 SYS-HAI-044 SYS-HAI-045 SYS-HAI-046 SYS-HAI-047')
+    @case('7.04','ARC-PICK-070 ARC-PICK-062 SYS-PICK-064 SYS-HAI-007 ARC-PICK-071 ARC-GOAL-025 SYS-GOAL-016 ARC-FRAME-024 ARC-PICK-060 SYS-HAI-043 SYS-HAI-044 SYS-HAI-045 SYS-HAI-046 SYS-HAI-047')
     def test_paper(self):
         from test_web import browser
         self.seed(1,2)
@@ -203,7 +203,8 @@ if not ctx['recent']['total']:
     p=call(*proposal,'H-001')
     assert p==call(*proposal,'H-001')
     guide=ctx['instructions']['common']
-    for cue in ('`intent.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면'):
+    for cue in ('`intent.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면',
+                '옳은 질문','선행연구와 우리 결과','다른 설명, 반례','전제부터 확인','다음 결정','실제 선택에 영향을 준 이유만'):
         assert cue in guide,cue
     call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')
     assign('exploit','H-001')

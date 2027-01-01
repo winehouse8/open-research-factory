@@ -220,7 +220,7 @@ pub struct History<'a> {
 }
 impl<'a> History<'a> {
     fn new(root: &'a Path, rev: &str, records: &mut Records) -> Result<Self> {
-        // main의 이력을 한 번 읽어 문서 판본과 최초 추가 커밋을 함께 찾는다.
+        // 코드만 반영한 과제도 최신 판단에 포함한다. 문서 판본은 Markdown만 추적한다.
         let log = git(
             root,
             &[
@@ -231,10 +231,7 @@ impl<'a> History<'a> {
                 "--no-abbrev",
                 "-z",
                 "--format=%H",
-                "--diff-filter=AMT",
                 rev,
-                "--",
-                ":(glob)research/**/*.md",
             ],
         )?;
         let mut paths = BTreeMap::<String, Vec<String>>::new();
@@ -249,14 +246,21 @@ impl<'a> History<'a> {
                 continue;
             }
             let name = rows.next().context("Git 이력 경로 누락")?;
+            if !name.starts_with("research/") || !name.ends_with(".md") {
+                continue;
+            }
             let mut info = row.split_whitespace();
             let blob = info.nth(3).context("Git 이력 형식")?;
+            let change = info.next().context("Git 변경 종류")?;
+            if change == "D" {
+                continue;
+            }
             records
                 .last_edit
                 .entry(name.into())
-                .or_insert(records.commits[commit]);
+                .or_insert(*records.commits.get(commit).context("Git 이력 판본 누락")?);
             paths.entry(name.into()).or_default().push(blob.into());
-            if info.next() == Some("A") {
+            if change == "A" {
                 // 최신순이므로 맨 마지막 추가가 최초 등록이다.
                 records.first_added.insert(name.into(), commit.into());
             }
