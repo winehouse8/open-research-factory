@@ -164,7 +164,7 @@ offer(draft(rank_reason='H-003의 새 적용 범위 확인'))
         self.assertEqual(first,self.git('rev-parse','main'))
         self.assertFalse((self.root/'research/literature/LIT-1-1.md').exists())
 
-    def submit_after_main_moves(self, script, change):
+    def submit_after_main_moves(self, script, change, restart=False):
         # 미리 보기와 실제 제출 사이에 다른 연구 결과를 main에 반영한다.
         self.worker(STUDY + r"""
 def concurrent_commit(study):
@@ -178,7 +178,7 @@ def concurrent_commit(study):
     while not marker.exists() and time.monotonic()<until:
         time.sleep(.02)
     return args,marker.read_text()
-""" + script)
+""" + script, **({'ORF_FAULT':'before_register'} if restart else {}))
         self.study()
         self.pulse('author')
         t=self.await_task(lambda t:t['history'][-1]['event']=='observation')
@@ -187,6 +187,9 @@ def concurrent_commit(study):
         marker=work/'new-main'
         marker.with_suffix('.tmp').write_text(head)
         marker.with_suffix('.tmp').rename(marker)
+        if restart:
+            self.assertEqual(self.server.wait(timeout=8),86)
+            self.start(ORF_WORKER=str(self.base/'actor'))
         submitted=self.await_task(lambda t:t['run'] is None)
         self.assertEqual(submitted['role'],'research-reviewer',(self.base/'server.log').read_text()[-650:])
         self.assertEqual(self.git('rev-parse','main'),head)
@@ -194,9 +197,13 @@ def concurrent_commit(study):
         starts=[e for e in done['history'] if e['event']=='started']
         self.assertEqual([e['role'] for e in starts],['researcher','research-reviewer'])
         self.assertEqual(starts[0]['run'],t['run'])
-        self.assertEqual(sum(e['event']=='registered' for e in done['history']),1)
+        registered=[e['detail']['records'] for e in done['history'] if e['event']=='registered']
+        self.assertEqual(len(registered),1)
+        self.assertNotIn('LIT-2-1',registered[0])
+        self.assertNotIn('LIT-2-1',done['related'])
+        return registered[0]
 
-    @case('2.19b','ARC-REVIEW-024 ARC-REVIEW-021 ARC-REVIEW-020 ARC-FRAME-023 ARC-REVIEW-010')
+    @case('2.19b','ARC-REVIEW-017 ARC-REVIEW-024 ARC-REVIEW-021 ARC-REVIEW-020 ARC-FRAME-023 ARC-REVIEW-010')
     def test_submit_conflict_same_run(self):
         self.seed(3)
         def concurrent():
@@ -226,7 +233,7 @@ else:
     assert '다른 과제의 새 문헌' not in ctx['diff']
     assert 'research/ranking.md' in ctx['diff']
     approve('최신 비교와 순서 확인','--rank-checked')
-""",concurrent)
+""",concurrent,restart=True)
         self.assertIn('다른 과제의 새 문헌',self.cli('show','LIT-2-1')['text'])
         self.assertIn('["H-002", "H-003", "H-001"]',self.git('show','main:research/ranking.md'))
 
@@ -236,7 +243,7 @@ else:
         def concurrent():
             self.doc('LIT-2-1','x-rf-results: [R1]\n','먼저 병합')
             return self.commit()
-        self.submit_after_main_moves(r"""
+        docs=self.submit_after_main_moves(r"""
 if author:
     add_doc('LIT-1-1','다른 항목','x-rf-results: [R1]\n','새 문헌')
     args,main=concurrent_commit(draft())
@@ -246,6 +253,7 @@ else:
     assert '먼저 병합' not in ctx['diff'] and '새 문헌' in ctx['diff']
     approve()
 """,concurrent)
+        self.assertEqual(docs,['LIT-1-1'])
         index=self.git('show','main:research/literature/index.md')
         for uid in ('LIT-1-1','LIT-2-1'):
             self.assertEqual(index.count(f'({uid}.md)'),1)

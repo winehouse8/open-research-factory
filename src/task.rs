@@ -38,6 +38,9 @@ pub struct Task {
     pub problem: Option<String>,
     pub submitted: Option<String>,
     pub staged: Option<String>,
+    // 등록 전 재시작해도 제출 검사 때 확정한 문서만 연결한다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub staged_records: Option<Vec<String>>,
     #[serde(default)]
     pub candidate: Option<String>,
     pub base: String,
@@ -157,6 +160,7 @@ impl Lab {
             problem: None,
             submitted: None,
             staged: None,
+            staged_records: None,
             candidate: None,
             base: commit,
         };
@@ -263,30 +267,17 @@ impl Task {
             self.resolve(root).as_ref() == Some(&sha),
             "등록본 불일치 · 지정 커밋 확인 필요"
         );
+        let docs = match self.staged_records.take() {
+            Some(ids) => ids,
+            // 이전 버전에서 이미 제출했지만 아직 등록되지 않은 과제.
+            None => crate::submission::record_ids(&crate::merge::changed(root, &self.base, &sha)?),
+        };
         self.submitted = Some(sha.clone());
         self.candidate = None;
         self.staged = None;
-        let paths = store::git(
-            root,
-            &[
-                "diff",
-                "--name-only",
-                "--no-renames",
-                "-z",
-                &self.base,
-                &sha,
-            ],
-        )?;
-        let docs: Vec<_> = paths
-            .split_terminator('\0')
-            .filter_map(|p| {
-                let key = store::key_from_path(p);
-                store::path_for(key).is_ok_and(|x| x == p).then_some(key)
-            })
-            .collect();
         for id in &docs {
-            if !self.related.iter().any(|s| s == id) {
-                self.related.push(id.to_string());
+            if !self.related.contains(id) {
+                self.related.push(id.clone());
             }
         }
         self.event("registered", json!({"commit":sha,"records":docs}));
@@ -570,7 +561,14 @@ impl Lab {
                     );
                     sha.to_ascii_lowercase()
                 };
-                crate::submission::inspect(task, &self.settings, root, &work, &sha, &mut study)?;
+                task.staged_records = Some(crate::submission::inspect(
+                    task,
+                    &self.settings,
+                    root,
+                    &work,
+                    &sha,
+                    &mut study,
+                )?);
                 task.staged = Some(sha.clone());
                 finish = Some((
                     Stage::Register,

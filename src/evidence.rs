@@ -137,6 +137,7 @@ impl Lab {
             submitted: None,
             candidate: None,
             staged: None,
+            staged_records: None,
             sample: None,
         }
     }

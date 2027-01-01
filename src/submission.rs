@@ -221,7 +221,7 @@ pub fn inspect(
     work: &Path,
     sha: &str,
     study: &mut Value,
-) -> Result<()> {
+) -> Result<Vec<String>> {
     require(study, "method reason observation limit next")?;
     if t.action.starts_with("discover-") {
         discovery(&mut study["discovery"])?;
@@ -269,5 +269,17 @@ pub fn inspect(
             study["pairs"][id] = no_peers();
         }
     }
-    Ok(())
+    Ok(record_ids(&files))
+}
+
+pub fn record_ids(files: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .filter_map(|path| {
+            let id = store::key_from_path(path);
+            store::path_for(id)
+                .is_ok_and(|p| p == *path)
+                .then(|| id.to_owned())
+        })
+        .collect()
 }
