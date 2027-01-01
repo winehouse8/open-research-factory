@@ -399,7 +399,7 @@ impl Lab {
                     "현재 과제의 실험 ID 필요"
                 );
             }
-            return self.experiment(idx, op, id, &tail);
+            return self.experiment(idx, op, id, &tail, &workspace.join(&self.tasks[idx].id));
         }
         if args.get(1).is_some_and(|a| a == "submit") {
             ensure!(

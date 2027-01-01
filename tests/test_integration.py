@@ -303,6 +303,69 @@ else:
     def test_clean_merge_different_description(self):
         self.concurrent_links(True)
 
+    @case('2.17d','ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-EXP-002')
+    def test_changed_output_requires_distinct_attempt(self):
+        self.seed()
+        self.worker(STUDY + r"""
+import sys
+guide=ctx['instructions']['common']
+for cue in ('기억과 재학습','새 시도 ID','재분석'):
+    assert cue in guide,cue
+if author:
+    assert '다른 실행 환경' in guide
+    d=Path('research/experiments/EXP-1-1')
+    code=d/'code/run.py'
+    table=d/'results.csv'
+    doc=d/'experiment.md'
+    first=not task['submitted']
+    n=1 if first else 2
+    if sum(e['event']=='registered' for e in task['history'])==2:
+        table.write_text('value\n2.0\n')
+        assert '재분석' in offer(draft(reanalysis={'EXP-1-1':' '}),fail=True)
+        offer(draft(reanalysis={'EXP-1-1':'A-2의 정수를 소수로 표시'}))
+        sys.exit(0)
+    if first:
+        code.parent.mkdir(parents=True)
+        with (d.parent/'index.md').open('a') as f:
+            f.write('- [실험](EXP-1-1/experiment.md)\n')
+    code.write_text('print(%d)\n'%n)
+    args=['agent','start','EXP-1-1','--code','run.py','--input','고정 입력']
+    if first:
+        args+=['--gap','원인','--compare','반복','--control','기본','--criterion','증가']
+    assert 'commit' in call(*args,fail=True)
+    git('add',str(code))
+    git('commit','-qm','실행 코드')
+    if not first:
+        table.write_text('value\n2\n')
+        assert 'agent start' in offer(draft(),fail=True)
+    a=call(*args)
+    assert a['code_commit']==git('rev-parse','HEAD')
+    table.write_text('value\n%d\n'%n)
+    call('agent','finish',a['id'],'--outcome','관측','--log',str(table),'--result',str(n))
+    if first:
+        doc.write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 관측\ndescription: 비교\nx-rf-results: [A-1]\n---\n[관측](results.csv)\n')
+    else:
+        assert a['id']=='A-2' and 'A-2' in offer(draft(),fail=True)
+        doc.write_text(doc.read_text().replace('A-1','A-2'))
+    offer(draft())
+elif sum(e['event']=='registered' for e in task['history'])<3:
+    revise()
+else:
+    call('agent','observe','--source','EXP-1-1','--test','코드와 표 대조','--text','출력 2')
+    approve()
+""")
+        self.study()
+        for sig in ('draft','revise','amend','second-review','reformat'):
+            self.run_agent(sig,'assigned')
+        self.run_agent('review','done')
+        self.start()
+        rows=self.cli('list','attempts')['items']
+        self.assertEqual([r['id'] for r in rows],['A-1','A-2'])
+        for i,a in enumerate(rows,1):
+            folder=':research/experiments/EXP-1-1/'
+            self.assertEqual(self.git('show',a['code_commit']+folder+'code/run.py'),f'print({i})')
+            self.assertEqual(self.git('show',a['submission']+folder+'results.csv'),'value\n'+str(i))
+
     @case('2.17b','ARC-EXP-006 ARC-REVIEW-020 SYS-EVID-005 ARC-EVID-006')
     def test_csv_revision(self):
         self.seed()

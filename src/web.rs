@@ -562,7 +562,7 @@ fn question_map(html: &mut String, qs: &Value, hs: &Value) -> Result<()> {
               <h4><span class="kind">가설 <code>{hid}</code></span>
                 <a href="{}">{}</a></h4>
               <p>{}</p>
-              <div class="metrics"><span>중요도 <b>{}</b></span><span>신규성 <b>{}</b></span><span>완료 <b>{}회</b></span></div>{}
+              <div class="metrics"><span>Importance <b>{}</b></span><span>Novelty <b>{}</b></span><span>완료 <b>{}회</b></span></div>{}
             </div>"#,
                 text(h, "evidence"),
                 text(h, "evidence"),

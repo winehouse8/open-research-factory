@@ -81,7 +81,7 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 ### SYS-HAI-002
 
-시스템은 첫 화면에 [ARC-PICK-001](selection.md#arc-pick-001)에 따른 가설별 중요도와 신규성 순위를 함께 표시해야 한다.
+시스템은 첫 화면에 [ARC-PICK-001](selection.md#arc-pick-001)에 따른 가설별 Importance와 Novelty 순위를 함께 표시해야 한다.
 
 ### SYS-HAI-003
 

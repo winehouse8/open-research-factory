@@ -7,27 +7,37 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
-impl Lab {
+impl crate::task::Task {
     pub fn attempts(&self) -> Vec<Value> {
         let mut attempts = Vec::<Value>::new();
-        for t in &self.tasks {
-            for event in &t.history {
-                let detail = &event["detail"];
-                if event["event"] == "experiment" {
-                    let mut row = detail.clone();
-                    row["unknown"] = json!(event["run"] != json!(t.run));
-                    attempts.push(row);
-                } else if event["event"] == "finished"
-                    && let Some(a) = attempts.iter_mut().find(|a| a["id"] == detail["id"])
-                {
-                    a["unknown"] = json!(false);
-                    a.as_object_mut()
-                        .unwrap()
-                        .extend(detail.as_object().unwrap().clone());
+        let mut pending = 0;
+        for event in &self.history {
+            let detail = &event["detail"];
+            if event["event"] == "registered" {
+                // 보완 제출로 이전 시도의 결과 판본을 덮어쓰지 않는다.
+                for row in &mut attempts[pending..] {
+                    row["submission"] = detail["commit"].clone();
                 }
+                pending = attempts.len();
+            } else if event["event"] == "experiment" {
+                let mut row = detail.clone();
+                row["unknown"] = json!(event["run"] != json!(self.run));
+                attempts.push(row);
+            } else if event["event"] == "finished"
+                && let Some(a) = attempts.iter_mut().find(|a| a["id"] == detail["id"])
+            {
+                a["unknown"] = json!(false);
+                a.as_object_mut()
+                    .unwrap()
+                    .extend(detail.as_object().unwrap().clone());
             }
         }
         attempts
+    }
+}
+impl Lab {
+    pub fn attempts(&self) -> Vec<Value> {
+        self.tasks.iter().flat_map(|t| t.attempts()).collect()
     }
     pub fn active_experiments(&self) -> Vec<Value> {
         self.attempts()
@@ -35,7 +45,14 @@ impl Lab {
             .filter(|a| a["outcome"].is_null())
             .collect()
     }
-    pub fn experiment(&mut self, idx: usize, op: &str, id: &str, rest: &[&str]) -> Result<Value> {
+    pub fn experiment(
+        &mut self,
+        idx: usize,
+        op: &str,
+        id: &str,
+        rest: &[&str],
+        work: &std::path::Path,
+    ) -> Result<Value> {
         let attempts = self.attempts();
         let t = &mut self.tasks[idx];
         ensure!(t.role == RESEARCHER, "연구자 전용");
@@ -113,8 +130,24 @@ impl Lab {
                 "전용 자원 사용 중"
             );
         }
+        let path = format!("research/experiments/{id}/code/");
+        ensure!(
+            store::git(
+                work,
+                &[
+                    "status",
+                    "--porcelain",
+                    "--untracked-files=all",
+                    "--",
+                    &path
+                ]
+            )?
+            .is_empty(),
+            "{id} · 실행할 코드를 먼저 git add 및 git commit한 뒤 agent start를 호출하세요"
+        );
+        let commit = store::git(work, &["rev-parse", "HEAD"])?;
         let attempt = json!({"id":format!("A-{}",attempts.len()+1),"experiment":id,"task":t.id,
-            "related":[id,t.id],"plan":plan,"previous":previous,"code":opts["code"],
+            "related":[id,t.id],"plan":plan,"previous":previous,"code":opts["code"],"code_commit":commit.trim(),
             "input":opts["input"],"resource":resource});
         t.event("experiment", attempt.clone());
         Ok(attempt)

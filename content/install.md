@@ -62,7 +62,7 @@ cat > research/index.md <<'RESEARCH'
 - [가설](hypotheses/index.md) — 조건과 예측이 있는 명제
 - [문헌](literature/index.md) — 원문에서 확인한 결과
 - [실험](experiments/index.md) — 직접 수행한 비교와 실행 기록
-- [상대 순서](ranking.md) — 가설의 중요도와 신규성
+- [상대 순서](ranking.md) — 가설의 Importance와 Novelty
 RESEARCH
 printf '# 연구 질문\n' > research/questions/index.md
 printf '# 가설\n' > research/hypotheses/index.md
@@ -72,7 +72,7 @@ cat > research/ranking.md <<'RANK'
 ---
 type: "Ranking"
 title: "가설의 상대 순서"
-description: "중요도와 신규성에서 각각 앞서는 가설부터 읽는다."
+description: "Importance와 Novelty에서 각각 앞서는 가설부터 읽는다."
 x-rf-importance: []
 x-rf-novelty: []
 ---
@@ -194,6 +194,9 @@ x-rf-uses:
 
 - 현재 판단에 사용한 원본만 `x-rf-uses`에 적는다. `ref`는 `ID@판본`이며 개별 결과에는 `#결과ID`를 붙인다. 문헌 결과는 반드시 결과까지 지정한다. `role`은 전제·반례·원자료·발상 중 하나다. 원자료가 같으면 최초 관측으로 연결한다. 인용이 없으면 이 목록은 생략할 수 있다.
 - 본문에서는 `[LIT-001@2#R1](../literature/LIT-001.md)`처럼 원본에 상대 링크를 걸고 해당 결과를 왜 사용했는지 쓴다. 예전 인용과 판정 이유는 이력에 남긴다. 역방향 목록은 따로 쓰지 않는다.
+- 실험별로 이번 제출 전 마지막으로 측정한 시도 ID(예: `A-2`)를 `x-rf-results`에 포함한다. `orf list attempts`의 `code_commit`은 시작 당시 작업 사본, `submission`은 해당 시도 이후 처음 등록한 제출본이다. 외부 코드와 입력은 `--code`, `--input`에 재현 가능한 판본을 적는다.
+- 보완 시 다시 실행하지 않고 결과표만 바꾸면 `study.reanalysis`에 실험 ID별 원자료와 이유를 남긴다.
+
 - 실행 시도와 문서 판본을 구분한다. 초안에서 여러 번 실행해도 첫 제출은 1판이다. `#결과ID`는 해당 판본의 `x-rf-results`에 있어야 한다. 실패 기록은 보존하되 그 시도에서 얻지 못한 측정값을 인용하지 않는다.
 - 문헌이나 실험을 정정·철회·무효 처리한 판본에만 `x-rf-changes`를 둔다. `ref`에 영향을 받는 이전 판본과 결과를, `kind`에 정정·철회·무효 중 하나를 쓴다. 여러 판본이 영향을 받으면 각각 적는다. 전체 판본이 영향을 받으면 결과 ID를 생략한다.
 
@@ -221,8 +224,8 @@ x-rf-changes:
 `research/ranking.md`에는 현재 순서만 둔다. Researcher는 비교 내역을 해당 과제에 보고한다. 아래는 가상의 예다. 실제 비교에는 가설 원문과 근거 판본으로 가는 링크를 쓴다.
 
 ```text
-중요도 | H-003 > H-001 | H-003이 맞으면 적용할 수 있는 조건이 더 넓어진다.
-신규성 | H-001 > H-003 | H-003의 예측 일부는 이미 LIT-002@1에 있다.
+Importance | H-003 > H-001 | H-003이 맞으면 적용할 수 있는 조건이 더 넓어진다.
+Novelty | H-001 > H-003 | H-003의 예측 일부는 이미 LIT-002@1에 있다.
 ```
 
 축마다 실제 비교한 쌍과 이유를 모두 남긴다. [삽입 방법](prompts/researcher.md#가설의-상대-순위를-정할-때)에 따라 비교하되 상대가 없으면 실행기가 그 사실을 남긴다. 기존 가설끼리 순서를 바꿀 때는 새 판단 근거를 과제에 남긴다.

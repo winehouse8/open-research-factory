@@ -214,6 +214,49 @@ fn discovery(d: &mut Value) -> Result<()> {
     Ok(())
 }
 
+// 새 실행과 기존 데이터의 재분석을 구별한다. 이전 시도의 표를 새 결과로 덮지 않는다.
+fn check_attempts(t: &Task, work: &Path, sha: &str, docs: &Records, study: &Value) -> Result<()> {
+    let attempts = t.attempts();
+    let mut latest = std::collections::BTreeMap::new();
+    for a in &attempts {
+        if a["submission"].is_null()
+            && let Some(commit) = a["code_commit"].as_str()
+        {
+            ensure!(
+                store::git(work, &["merge-base", "--is-ancestor", commit, sha]).is_ok(),
+                "시도 {}의 코드 판본 {commit}을 제출 이력에 보존하세요",
+                a["id"]
+            );
+        }
+        if matches!(a["outcome"].as_str(), Some("관측" | "판별력 부족")) {
+            latest.insert(a["experiment"].as_str().context("실험 ID 없음")?, a);
+        }
+    }
+    for (id, a) in latest {
+        if a["submission"].is_null() {
+            ensure!(
+                docs[id].meta["x-rf-results"]
+                    .as_array()
+                    .is_some_and(|ids| ids.contains(&a["id"])),
+                "{id} · 실행 결과 {}를 experiment.md의 x-rf-results에 연결하세요",
+                a["id"]
+            );
+        } else if let Some(prev) = &t.submitted {
+            let changed = crate::merge::changed(work, prev, sha)?;
+            ensure!(
+                !changed
+                    .iter()
+                    .any(|p| store::artifact_owner(p) == Some(id) && !p.contains("/code/"))
+                    || study["reanalysis"][id]
+                        .as_str()
+                        .is_some_and(|s| !s.trim().is_empty()),
+                "{id} · 결과표가 바뀌었습니다. 다시 실행할 때는 agent start와 finish로 새 시도를 기록하세요. 실행 없는 정정·재분석이면 study.reanalysis[{id}]에 원자료와 이유를 남기세요"
+            );
+        }
+    }
+    Ok(())
+}
+
 pub fn inspect(
     t: &Task,
     settings: &Settings,
@@ -249,6 +292,7 @@ pub fn inspect(
     let docs = store::submission(root, &base, work, &tree)?;
     check_paths(work, &tree, &docs, &files, settings)?;
     check_records(t, &before, &docs, &files, study)?;
+    check_attempts(t, work, sha, &docs, study)?;
     for (id, r) in docs
         .iter()
         .filter(|(_, r)| r.kind() == "Hypothesis" && files.contains(&r.path))

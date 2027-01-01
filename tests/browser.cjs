@@ -80,8 +80,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
           const card=v.locator('[data-question="'+q+'"]');
           const a=await card.locator('[data-hypothesis="H-001"]').innerText();
           const h=await card.locator('[data-hypothesis="H-002"]').innerText();
-          for(const s of ['근거 상충','보류','완료 0회','신규성 2위','중요도 1위'])assert(a.includes(s),s);
-          for(const s of ['관측 H-002','조건부 지지','완료 1회','중요도 2위','신규성 1위','제한',x.cause])assert(h.includes(s),s);
+          for(const s of ['근거 상충','보류','완료 0회','Novelty 2위','Importance 1위'])assert(a.includes(s),s);
+          for(const s of ['관측 H-002','조건부 지지','완료 1회','Importance 2위','Novelty 1위','제한',x.cause])assert(h.includes(s),s);
        }
        await fit(v);
     }
