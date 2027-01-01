@@ -3,7 +3,7 @@ type: "Specification"
 title: "가설의 근거 판정"
 description: "누가 언제 가설을 다시 판단하며 그 결과가 무엇을 뜻하는지 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:13:20Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:45:35Z"}
 sources:
   - id: decisions
     resource: "evidence_meta.tsv"
@@ -27,10 +27,10 @@ sources:
 
 시스템은 가설의 현재 근거 판정을 위 네 상태 중 하나로 표시해야 한다.
 
-[추가 연구 보류](#arc-evid-011)는 네 상태와 별도로 기록한다. [활용과 Revisit](selection.md#arc-pick-049)에 들어가는 기준은 같다.
+[추가 연구 보류](#arc-evid-011)는 네 상태와 별도로 기록한다. 기존 가설을 직접 고르는 [활용과 가설 Revisit](selection.md#arc-pick-049)의 조건은 같다. [질문 Revisit](selection.md#arc-pick-050)에는 가설의 판정을 적용하지 않는다.
 
 ```text
-현재 근거                       추가 연구 보류    활용·Revisit 후보 여부
+현재 근거                       추가 연구 보류    기존 가설을 직접 연구할 수 있나
 미판별·조건부 지지·근거 상충     아니요            다른 실행 조건을 만족하면 후보
 반증                            무관              제외
 어느 상태든                      예                제외
@@ -167,7 +167,7 @@ EXP-104가 무효가 됨 → 두 논증 모두 확인. 같은 가설에는 확�
 
 ## 근거가 바뀌었을 때의 과제
 
-**가설이 없는 질문의 답도 확인한다.** 실행기는 [바뀐 근거에 의존한 결론](#sys-evid-010)을 찾는다. 이 확인은 [Director가 선택한 Revisit](selection.md#arc-pick-050)와 별개다.
+**가설이 없는 질문의 답도 확인한다.** 실행기는 [바뀐 근거에 의존한 결론](#sys-evid-010)을 찾는다. 이 확인은 [Director가 고른 Revisit](selection.md#arc-pick-050)과 별개다. 질문에 대한 확인도 [탐험 집계](selection.md#sys-pick-067)에서 뺀다.
 
 ```mermaid
 flowchart TD

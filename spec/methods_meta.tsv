@@ -20,3 +20,5 @@ D-0275	SYS-EXP-008,SYS-EXP-009	PI	제정·변경 · D-0273과 D-0267에 본 측�
 D-0276	SYS-METHOD-007	PI	→ cycle_meta.tsv
 D-0282	SYS-METHOD-008	PI	→ selection_meta.tsv
 D-0286	ARC-METHOD-010	PI	제정 · D-0270·D-0276의 질문 재검토를 연구 도중에도 할 수 있게 한다. "이것만으로는 안 되지 않아?"
+D-0298	SYS-METHOD-012,ARC-METHOD-005	PI	→ selection_meta.tsv
+D-0299	SYS-METHOD-011	PI	→ selection_meta.tsv

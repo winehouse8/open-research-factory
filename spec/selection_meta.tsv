@@ -60,3 +60,6 @@ D-0291	ARC-PICK-060	PI	→ records_meta.tsv
 D-0293	SYS-PICK-059,ARC-PICK-060	PI	제정 · D-0281의 목표는 참고로 보이고 실제 배정은 과제 이력에서 확인한다. "비율을 계산하지 말고 최근 어떤 연구를 골랐는지만 보여준다"
 D-0294	SYS-PICK-059,SYS-PICK-067,ARC-PICK-060	PI	변경 · D-0293의 최근 과제와 선택 이유에 실제 탐험 건수와 비율을 함께 표시한다. "최근 10건의 비율을 보여주는게 좋을듯"
 D-0295	ARC-PICK-002	Codex	→ evidence_meta.tsv
+D-0297	ARC-PICK-054,ARC-PICK-068,ARC-PICK-008,ARC-PICK-017,ARC-PICK-023,SYS-PICK-043,ARC-PICK-051,ARC-PICK-065,ARC-PICK-066	PI	폐기·변경 · D-0231의 ARC-PICK-054를 폐기하고 ARC-PICK-068로 대체한다. D-0223·D-0284·D-0296의 점유는 직접 연구할 가설에 한정한다. "동일 Task랑 동일 가설 직접 연구만 실행기에서 막고 나머지 중복 판단은 디렉터에게 맡기자."
+D-0298	ARC-PICK-049,ARC-PICK-050,SYS-PICK-067	PI	변경 · D-0282의 Revisit에 질문을 추가한다. D-0294의 탐험으로 세고 D-0029·D-0039의 가설별 집계와 D-0276의 등록 경로를 구분한다. "Revisit에 연구질문 포함하는 것도 좋아."
+D-0299	ARC-PICK-060,ARC-PICK-062,ARC-PICK-069	PI	변경·제정 · D-0282·D-0292의 배정과 관측 공유에 반례, 질문의 유래, 비용이 큰 작업과 제출 전 확인을 더한다. D-0203의 이력으로 검토 대기를 확인한다. "나머지 권고사항들도 다 스펙에 반영해줘"

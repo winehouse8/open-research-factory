@@ -9,3 +9,5 @@ D-0123	SYS-HYP-007,ARC-HYP-002	PI	변경 · D-0046의 SYS-HYP-007을 폐기하�
 D-0239	ARC-HYP-003	Codex	변경 · D-0122의 후속 연구와 D-0070의 쌍대비교에도 D-0235를 적용한다. 중복 확인만으로 비활성 명제에 근거가 추가되지 않게 한다.
 D-0251	ARC-HYP-003,ARC-HYP-004	Codex	변경 · D-0047의 명제 보존 여부를 검토자가 판본 간 의미로 판단한다.
 D-0287	SYS-HYP-010	PI	제정 · 논증은 그 예측과 함께 보존한다. "A로 가자. 가설 md 파일 안에 Argument를 두는 거로 하고"
+D-0297	ARC-HYP-002	PI	→ selection_meta.tsv
+D-0299	SYS-QUESTION-008	PI	→ selection_meta.tsv

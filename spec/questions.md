@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 질문과 가설"
 description: "여러 사이클에 걸쳐 같은 질문을 탐구하면서 가설의 명제와 판단 이력을 보존한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:05:52Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:45:35Z"}
 sources:
   - id: decisions
     resource: "questions_meta.tsv"
@@ -49,6 +49,12 @@ sources:
 과제 · 기존 비교를 표본 512개로 반복해도 차이가 유지되는지 확인
 ```
 
+### SYS-QUESTION-008
+
+기존 질문을 다시 살피다가 다른 [독립 질문](#arc-question-004)을 등록하면 시스템은 새 질문에서 이전 질문과 전환을 이끈 관측을 [원문 링크](records.md#arc-store-007)로 추적할 수 있게 해야 한다.
+
+기존 질문으로는 왜 설명을 구분하기 어려웠는지 적는다. 같은 문제의 답이나 적용 범위만 달라지면 [같은 질문의 이력](#sys-question-003)을 잇는다. 연결은 질문 사이에 상하 관계를 만들지 않는다.
+
 ## 가설 · Hypothesis
 
 ### SYS-HYP-001
@@ -84,7 +90,9 @@ sources:
 
 ### ARC-HYP-002
 
-새 가설을 등록하기 전에 시스템은 전체 가설 기록과 검토 중인 변경에서 같은 명제를 검색해야 한다.
+새 가설을 등록하기 전에 시스템은 Researcher가 전체 가설 기록과 검토 중인 제출본에서 같은 명제를 검색하도록 해야 한다.
+
+서로 다른 과제에서 같은 예측을 발견할 수 있다. Researcher는 두 기록의 조건·대조·예측·반증 기준을 대조한다. [검토 시점](review.md#arc-review-023)에는 그동안 반영된 명제도 확인한다.
 
 ### ARC-HYP-003
 

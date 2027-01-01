@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:11:08Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:44:18Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -64,7 +64,9 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 
 ### SYS-CLI-032
 
-다음 배정 조건을 조회하면 시스템은 현재 가능한 일과 지금 선택할 수 없는 일의 사유를 보여 줘야 한다.
+다음 배정 조건을 조회하면 시스템은 현재 가능한 일과 [실행 조건](selection.md#arc-pick-008) 때문에 선택할 수 없는 일의 사유를 보여 줘야 한다.
+
+같은 질문에 대해 진행 중인 과제가 있으면 그 과제를 참고할 수 있다. 내용이 얼마나 겹치는지는 [Director의 배정 사유](selection.md#arc-pick-068)에서 확인한다.
 
 ### SYS-CLI-033
 
