@@ -458,9 +458,14 @@ impl Runtime {
         } else {
             vec![]
         };
-        let context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let mut context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
+        if let Some(target) = &t.target
+            && let Some(summary) = lab.origin_discovery(&records, target)
+        {
+            context["origin_discovery"] = summary;
+        }
         self.spawn(
             name,
             root,

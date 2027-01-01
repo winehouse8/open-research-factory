@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T20:09:44Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T22:50:57Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -117,6 +117,8 @@ Director가 확인한 판본은 [배정 기록](selection.md#sys-pick-064)에서
 ### SYS-STORE-008
 
 연구자가 바뀌어도 시스템은 이전 담당자의 대화 세션 없이 질문에서 관련 가설과 연구 근거를 찾을 수 있게 해야 한다.
+
+질문·가설의 상세 정보와 그 대상을 이어받은 담당자의 첫 요약에는 [처음 등록한 과제](hai.md#sys-hai-033)의 [선행연구 대조](methods.md#sys-method-007) 범위와 한계를 함께 보여 준다. 검토를 마치고 반영한 제출본의 보고만 쓴다. 기록이 없으면 추정하지 않는다. 당시 조사는 현재 근거 판정과 구분한다.
 
 ### ARC-STORE-019
 

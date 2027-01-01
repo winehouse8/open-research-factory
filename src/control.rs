@@ -342,19 +342,28 @@ impl Lab {
             .filter(|t| t.done() && t.focus.as_deref() == Some(id))
             .count()
     }
+    fn origin_task(&self, records: &Records, path: &str) -> Option<&crate::task::Task> {
+        records.first_added.get(path).and_then(|commit| {
+            self.tasks
+                .iter()
+                .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
+        })
+    }
+    pub fn origin_discovery(&self, records: &Records, id: &str) -> Option<Value> {
+        let record = records.get(id)?;
+        if !matches!(record.kind(), "Question" | "Hypothesis") {
+            return None;
+        }
+        let origin = self.origin_task(records, &record.path)?;
+        let mut summary = origin.discovery_summary()?;
+        summary["task"] = json!(&origin.id);
+        Some(summary)
+    }
     pub fn origin(&self, records: &Records, path: &str) -> Value {
-        records
-            .first_added
-            .get(path)
-            .and_then(|commit| {
-                self.tasks
-                    .iter()
-                    .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
-            })
-            .map_or(
-                Value::Null,
-                |t| json!({"task":t.id,"action":t.action,"target":t.target}),
-            )
+        self.origin_task(records, path).map_or(
+            Value::Null,
+            |t| json!({"task":t.id,"action":t.action,"target":t.target}),
+        )
     }
     // 가설이 바뀌지 않은 채 실험·문헌만 병합될 수 있다. 해당 판본에 실제 반영된
     // 직접 연구의 최종 보고만 사용한다. 가설도 함께 갱신됐다면 해당 문서가 기준이다.

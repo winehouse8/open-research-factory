@@ -43,6 +43,7 @@ if author:
 else:
     assert all(k in boot for k in ('refs/orf/candidate','agent revise --current','task.discovery'))
 guide=ctx['instructions']['common']
+assert 'origin_discovery' in boot
 assert '코드와 설정' in guide and '가장 가까운' in guide
 assert ('--gap' if author else '실험 중 추가한') in guide
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']

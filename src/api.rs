@@ -560,6 +560,9 @@ impl Lab {
                 }
                 let mut v = self.document(id, &records, &commit, name, owner)?;
                 v["text"] = json!(records[id].text);
+                if let Some(summary) = self.origin_discovery(&records, id) {
+                    v["origin_discovery"] = summary;
+                }
                 Ok(v)
             }
             _ => bail!("잘못된 명령"),

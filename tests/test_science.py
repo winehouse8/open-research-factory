@@ -99,7 +99,7 @@ else:
         self.assertIn('세부 미확인',a['text'])
         self.assertIn('2026-12-01',self.cli('show','LIT-1-2')['text'])
 
-    @case("3.15a", "SYS-METHOD-007 ARC-METHOD-006 ARC-REVIEW-023 SYS-LIT-003")
+    @case("3.15a", "SYS-METHOD-007 ARC-METHOD-006 ARC-REVIEW-023 SYS-LIT-003 SYS-STORE-008 SYS-METHOD-003")
     def test_prior_work_for_new_idea_during_research(self):
         for action in ('exploit','revisit'):
             with self.subTest(action=action):
@@ -137,6 +137,27 @@ else:
                 self.run_agent('review-'+action,'done',tid)
         self.assertEqual(self.cli('show','H-1-1')['origin']['task'],'T-1')
         self.assertEqual(self.cli('show','Q-2-1')['origin']['task'],'T-2')
+
+        # 이전 과제의 조사 한계가 후속 실험에서 새로 검토할 부분일 수 있다.
+        self.assertNotIn('origin_discovery',self.cli('show','H-001'))
+        for target,origin in (('H-1-1','T-1'),('Q-2-1','T-2')):
+            row=self.cli('show',target)['origin_discovery']
+            self.assertEqual(row['task'],origin)
+            self.assertIn('두 번',row['implementation'])
+            self.assertNotIn('sources',row)
+        self.worker(STUDY+r"""
+summary=call('agent','context','--summary')
+before=summary['origin_discovery']
+assert before==call('show',task['target'],'--at',ctx['commit'])['origin_discovery']
+assert before['task']=='T-1' and '두 번' in before['implementation']
+assert 'discovery' not in summary['task']
+if author: submit('추출 방법이 달라 같은 표본을 한 번만 센다.')
+else: approve()
+""")
+        self.prefer,self.prefer_target='exploit','H-1-1'
+        tid=self.pulse('followup')['task']
+        self.run_agent('continue','assigned',tid)
+        self.run_agent('continue-review','done',tid)
 
     @case("3.15", "SYS-QUESTION-001 ARC-QUESTION-004 ARC-QUESTION-005")
     def test_question(self):

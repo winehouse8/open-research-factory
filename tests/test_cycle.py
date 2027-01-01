@@ -247,7 +247,7 @@ else:
         self.assertIn('표본 수 집계', self.git('show','main:research/experiments/EXP-001/code/train.py'))
         self.assertEqual(self.cli('show','H-001')['cycles'],1)
 
-    @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023 SYS-CYCLE-041 SYS-HAI-033")
+    @case("3.09b", "ARC-CYCLE-011 SYS-CYCLE-012 ARC-CYCLE-015 ARC-CYCLE-023 SYS-CYCLE-041 SYS-HAI-033 SYS-STORE-008")
     def test_only_original_target_gets_credit(self):
         self.seed()
         self.worker((ROOT/'tests/study.py').read_text()+r"""
@@ -258,8 +258,11 @@ if author:
     if reports:
         assert reports[-1]['detail']['decision']=='revise'
         with open('research/index.md','a') as f:f.write('\n독립 대조군 추가\n')
-    offer(draft(discovery=prior_work(),hypotheses={uid:h}))
+    d=prior_work() if reports else dict(scope='초기 조사', prior='기존 기록', date='2026-01-10', no_hits='찾지 못함')
+    offer(draft(discovery=d,hypotheses={uid:h}))
 elif len(reports)==1:
+    summary=call('agent','context','--summary')['task']['discovery']
+    assert summary['date']=='2026-01-10' and summary['no_hits']=='찾지 못함'
     revise()
 else:
     assert '독립 대조군 추가' in ctx['diff']
@@ -283,5 +286,7 @@ else:
             for j in range(1,i+1):
                 h=self.cli('show',f'H-{j}-1')
                 self.assertEqual(h['cycles'],0)
+                self.assertEqual(h['origin_discovery']['implementation'],'합성 입력만 비교한다')
+                self.assertNotIn('no_hits',h['origin_discovery'])
                 self.assertEqual(h['origin'],dict(task=f'T-{j}',action='exploit' if j==1 else 'discover-hypothesis',target='H-001' if j==1 else 'Q-001'))
         self.assertEqual(self.cli('status')['runs'],8)

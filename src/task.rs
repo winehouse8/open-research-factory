@@ -59,6 +59,17 @@ impl Task {
             })
             .map(|e| &e["detail"])
     }
+    pub fn discovery_summary(&self) -> Option<Value> {
+        let report = self.report_for(self.submitted.as_deref()?)?;
+        let discovery = report["study"].get("discovery")?;
+        let mut summary = json!({});
+        for key in ["scope", "prior", "implementation", "date", "no_hits"] {
+            if let Some(value) = discovery.get(key).filter(|v| v.is_string()) {
+                summary[key] = crate::director::brief(value);
+            }
+        }
+        Some(summary)
+    }
     pub fn done(&self) -> bool {
         self.stage == Stage::Done
     }
@@ -512,18 +523,8 @@ impl Lab {
                                 && v["detail"]["decision"] == "revise"
                                 && v["detail"]["submitted"].as_str() == task.submitted.as_deref())
                     );
-                    if !author
-                        && let Some(d) = task
-                            .submitted
-                            .as_deref()
-                            .and_then(|sha| task.report_for(sha))
-                            .and_then(|report| report["study"].get("discovery"))
-                    {
-                        view["discovery"] = json!({
-                            "scope":crate::director::brief(&d["scope"]),
-                            "prior":crate::director::brief(&d["prior"]),
-                            "implementation":crate::director::brief(&d["implementation"])
-                        });
+                    if !author && let Some(summary) = task.discovery_summary() {
+                        view["discovery"] = summary;
                     }
                     if task.action == "verify" {
                         view["verification"] = task.history[0].clone();

@@ -14,6 +14,7 @@
 
 - 필요한 단서만 `orf show P-번호`로 펼친다. 목록의 next가 숫자면 같은 명령에 `--cursor 숫자`를 붙인다. 연구 파일을 쓰거나 검토하기 전 `orf agent guide`로 저장 형식을 확인한다.
 - `task.replies`에서 현재 단계와 직전 단계의 요청별 답변과 거절을 확인한다. 사람이 지적한 문제는 근거를 대조하고 판단에 미친 영향을 보고한다. 더 오래된 답변은 같은 과제 이력에서 찾는다.
+- `origin_discovery`가 있으면 이 질문이나 가설을 처음 등록한 과제의 조사 범위다. 당시 확인하지 않은 부분이 이번 판단에 중요한지 살핀다. 출처와 원문 확인 범위는 `orf show T-번호 --history`에서 그 과제의 최종 제출본에 해당하는 마지막 연구자 보고를 본다.
 - 보완할 때는 `task.review_request`의 판본과 요청 전문을 먼저 확인한다. 다른 과제의 변경은 `orf agent updates`에서 찾는다.
 
 근거 확인 과제(`task.action=verify`)는 기존 판정을 다시 살핀다. `task.condition`과 `task.verification`의 `detail.citation`·`reason` 또는 `source`를 먼저 읽는다. 사용자 제보도 사실로 가정하지 않는다. 원본을 직접 확인하고 지적된 조건에 답한다.
