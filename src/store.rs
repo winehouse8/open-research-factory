@@ -319,6 +319,7 @@ impl Record {
     pub fn describe(&self, id: &str, commit: &str, lab: &str) -> Value {
         json!({"id":id,"type":self.kind(),"path":self.path,"title":self.meta["title"],"description":self.meta["description"],
    "version":self.meta["x-rf-rev"],"importance":self.importance,"novelty":self.novelty,
+   "assessment":self.meta["x-rf-assessment"],"answer":self.meta["x-rf-answer"],"open":self.meta["x-rf-open"],
    "uses":self.meta.get("x-rf-uses").cloned().unwrap_or(json!([])),"evidence":self.meta["x-rf-evidence"],"hold":self.meta["x-rf-hold"],"related":self.related,
    "commit":commit,"url":format!("/?lab={lab}&id={id}&at={commit}")})
     }
@@ -403,6 +404,7 @@ fn parse_record(path: &str, text: &str) -> Result<(String, Record)> {
                 ),
                 "x-rf-evidence 오류"
             );
+            string(&meta, "x-rf-assessment")?;
             ensure!(meta["x-rf-hold"].is_boolean(), "x-rf-hold 참거짓 필요");
             "Hypothesis"
         }
@@ -619,6 +621,13 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                 );
                 edges.push((id.clone(), q.to_owned()));
             }
+            if r.kind() == "Question" {
+                for key in ["x-rf-answer", "x-rf-open"] {
+                    if r.meta.get(key).is_some() {
+                        string(&r.meta, key)?;
+                    }
+                }
+            }
             for k in ["x-rf-uses", "x-rf-changes"] {
                 let Some(v) = r.meta.get(k) else { continue };
                 for item in v
@@ -643,6 +652,13 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                             "{} 상대 링크 필요",
                             msg()
                         );
+                        if r.kind() == "Hypothesis" && item["role"] != "발상" {
+                            ensure!(
+                                item["argument"].as_u64().is_some_and(|n| n > 0),
+                                "{} · 논증 번호 argument 필요",
+                                msg()
+                            );
+                        }
                         edges.push((id.clone(), other.to_owned()))
                     } else {
                         ensure!(

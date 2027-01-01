@@ -1,7 +1,6 @@
 //! 현재 문서가 실제로 인용한 판본만 따라간다. 과거 인용도 조회한 Git 커밋을 기준으로 확인한다.
 use crate::{
     api::{Lab, RESEARCHER},
-    selection::Plan,
     store::{self, Records, reference},
     task::{Stage, Task},
 };
@@ -17,6 +16,8 @@ pub struct Trace {
     pub dependencies: BTreeSet<String>,
     pub observations: BTreeSet<String>,
     pub changes: BTreeSet<String>,
+    pub arguments: BTreeMap<u64, Vec<Value>>,
+    pub used_by: Vec<Value>,
 }
 
 fn inputs(meta: &Value) -> impl Iterator<Item = &str> {
@@ -102,6 +103,49 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
         }
         docs.provenance.insert(id.clone(), trace);
     }
+    // 직접 인용만 양방향으로 연결한다. 전제의 반증은 원자료 철회로 전파하지 않는다.
+    for (id, record) in docs
+        .rows
+        .iter()
+        .filter(|(id, r)| r.kind() == "Hypothesis" && !docs.problems.contains_key(*id))
+    {
+        for link in record.meta["x-rf-uses"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|l| l["role"] != "발상")
+        {
+            let Some(argument) = link["argument"].as_u64() else {
+                continue;
+            };
+            let cited = link["ref"].as_str().context("인용 ID 필요")?;
+            let (source, rev, _) = reference(cited)?;
+            let Some(target) = docs.rows.get(source) else {
+                continue;
+            };
+            let mut item = link.clone();
+            item["title"] = target.meta["title"].clone();
+            if target.kind() == "Hypothesis" && link["role"] == "전제" {
+                let prior = if target.meta["x-rf-rev"] == rev {
+                    &target.meta
+                } else {
+                    history.find(cited)?
+                };
+                item["cited_evidence"] = prior["x-rf-evidence"].clone();
+                item["current_evidence"] = target.meta["x-rf-evidence"].clone();
+                item["current_version"] = target.meta["x-rf-rev"].clone();
+                item["refuted"] = json!(target.meta["x-rf-evidence"] == "반증");
+            }
+            docs.provenance
+                .get_mut(id)
+                .unwrap()
+                .arguments
+                .entry(argument)
+                .or_default()
+                .push(item);
+            docs.provenance.get_mut(source).unwrap().used_by.push(json!({"id":id,"version":record.meta["x-rf-rev"],"argument":argument,"ref":cited,"role":link["role"]}));
+        }
+    }
     Ok(())
 }
 
@@ -122,13 +166,7 @@ impl Lab {
             focus: id.starts_with("H-").then_some(id.clone()),
             condition,
             base: head.to_string(),
-            choice: Plan {
-                commit: head.to_string(),
-                version: self.settings.version,
-                base: Default::default(),
-                choices: vec![],
-                excluded: Default::default(),
-            },
+            choice: json!({"commit":head,"version":self.settings.version}),
             history: vec![],
             related,
             stage: Stage::Assigned,
@@ -138,7 +176,6 @@ impl Lab {
             candidate: None,
             staged: None,
             staged_records: None,
-            sample: None,
         }
     }
 

@@ -9,10 +9,12 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub const DIRECTOR: &str = "director";
 pub const RESEARCHER: &str = "researcher";
 pub const REVIEWER: &str = "research-reviewer";
 pub fn prompt(role: &str) -> Result<&'static str> {
     match role {
+        DIRECTOR => Ok(include_str!("../content/prompts/director.md")),
         RESEARCHER => Ok(include_str!("../content/prompts/researcher.md")),
         REVIEWER => Ok(include_str!("../content/prompts/research-reviewer.md")),
         _ => bail!("알 수 없는 역할"),
@@ -30,6 +32,11 @@ use crate::control::{Proposal, Settings};
 pub struct Lab {
     pub settings: Settings,
     pub runs: u64,
+    pub rounds: u64,
+    pub rejected: Vec<Value>,
+    pub seen: Vec<usize>,
+    #[serde(skip)]
+    pub strategy: Option<String>,
     pub requests: BTreeMap<String, crate::task::Request>,
     pub tasks: Vec<crate::task::Task>,
     pub receipts: BTreeMap<String, Value>,
@@ -201,9 +208,19 @@ impl ServerState {
             }
             lab.apply(&name, root, &input.args, owner)?
         } else {
+            let before = lab.rejected.len();
             let result = self
                 .runtime
-                .access(&name, token, &mut lab, root, &input.args)?;
+                .access(&name, token, &mut lab, root, &input.args);
+            if result.is_err() && lab.rejected.len() > before {
+                // 거부 사유만 저장한다. 실패한 과제는 만들지 않는다.
+                let mut original = read(&tx, &name)?;
+                original.rejected = lab.rejected;
+                save(&tx, &name, &mut original)?;
+                tx.commit()?;
+                return result;
+            }
+            let result = result?;
             // 같은 권한과 입력 검사를 마쳤다. 미리보기는 DB 저장과 인계 전에 끝낸다.
             if let [agent, action, rest @ ..] = input.args.as_slice()
                 && agent == "agent"
@@ -229,7 +246,7 @@ impl ServerState {
                 .db
                 .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             let mut lab = read(&tx, name)?;
-            self.runtime.reap(name, &mut lab)?;
+            self.runtime.reap(name, &mut lab, root)?;
             let hand = lab.reconcile(root, &self.runtime.workspace(name));
             lab.check_changes(root)?;
             if hand {
@@ -257,7 +274,17 @@ fn read(db: &Connection, name: &str) -> Result<Lab> {
     let raw = db.query_row("SELECT data FROM lab WHERE name=?", [name], |r| {
         r.get::<_, String>(0)
     })?;
-    Ok(serde_json::from_str(&raw)?)
+    let mut lab: Lab = serde_json::from_str(&raw)?;
+    let path = crate::director::strategy_path(
+        Path::new(db.path().context("DB 경로 없음")?)
+            .parent()
+            .context("상태 경로 없음")?,
+        name,
+    );
+    if path.try_exists()? {
+        lab.strategy = Some(fs::read_to_string(path)?)
+    }
+    Ok(lab)
 }
 // 원문과 이력의 연결은 같은 트랜잭션에 저장한다. 기존 이력도 첫 저장 때 분리된다.
 fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
@@ -382,11 +409,13 @@ impl Lab {
                     problem = Some(e.to_string());
                 }
                 Ok(
-                    json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"commit":commit,"root":root,
+                    json!({"lab":name,"mode":self.settings.mode,"tasks":self.tasks.len(),"runs":self.runs,"director_runs":self.rounds,"commit":commit,"root":root,
  "account":if owner{"operator"}else{"reader"},"allowed":allowed,"active":self.tasks.iter().filter(|t|t.run.is_some()).count(),"waiting":self.tasks.iter().filter(|t|t.problem.is_some()).count(),"inbox":self.inbox(root,&commit),
  "problem":problem}),
                 )
             }
+            ["show", "strategy"] => Ok(json!({"text":self.strategy})),
+            ["show", "assignments"] => Ok(self.recent()),
             ["show", "selection"] => Ok(json!(
                 self.plan(store::load(root, &commit)?.as_ref(), &commit)
             )),

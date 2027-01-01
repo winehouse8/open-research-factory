@@ -8,7 +8,7 @@
 |---|---|
 | `status` | 무엇이 진행 중이고 어디서 막혔나? |
 | `list` | 이름이나 연결 관계로 기록을 찾고 싶다. |
-| `show` | 기록 하나를 읽거나 설정과 선택 확률을 확인하고 싶다. |
+| `show` | 기록 하나를 읽거나 설정과 선택 이유을 확인하고 싶다. |
 | `propose` | 질문, 가설이나 문헌을 후속 연구에 제안한다. |
 | `edit` | 과제에 넘기기 전 잘못 적은 단서를 고친다. |
 | `delete` | 과제에 넘기기 전 접수를 취소한다. |
@@ -51,7 +51,7 @@ orf set mode running
 orf status --json
 ```
 
-질문이 없고 새 질문 발굴을 켜 두었다면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 아직 판단하지 않은 단서는 다음 과제에도 전달된다. 접수 ID를 열면 처음 검토한 과제와 사용 여부를 알 수 있다. 같은 시점에 검토한 다른 과제의 판단은 해당 과제의 이력에 남는다. 제출한 질문·가설은 검토와 병합 전까지 추첨에 들어가지 않는다.
+질문이 없으면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 아직 판단하지 않은 단서는 다음 과제에도 전달된다. 접수 ID를 열면 처음 검토한 과제와 사용 여부를 알 수 있다. 같은 시점에 검토한 다른 과제의 판단은 해당 과제의 이력에 남는다. 제출한 질문·가설은 검토와 병합을 마친 뒤에야 기존 질문이나 가설로 배정할 수 있다.
 
 ## 이미 검토한 결론에서 오류를 발견했을 때
 
@@ -103,14 +103,19 @@ orf list proposals
 |---|---|
 | `orf show intent` | 최신 연구 목적 전문과 기준 커밋 |
 | `orf show Q-001` | 질문, 현재 답과 남은 문제, 관련 가설 |
-| `orf show H-003` | 명제, Importance·Novelty 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 활용 우선순위 |
+| `orf show H-003` | 명제, Importance·Novelty 순위, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 현재 판단과 연결된 논증 |
 | `orf show LIT-001` / `orf show EXP-001` | 조사나 실험의 원문, 출처와 한계, 근거를 사용한 기록 |
 | `orf show T-17` | 선택 당시 이유, 배정과 실제 착수, 현재 단계와 재개 조건, 검토·병합 여부 |
 | `orf show T-17 --history` | 관측·중단·보완·최종 판정·반영 결과까지 시간순으로 읽는 과제 이력과 연구 문서 링크 |
 | `orf show R-17` | 사람이 결정할 일, 답변 상태와 실제 과제 상태 |
 | `orf show P-12` | 사람이 제출한 단서와 후속 연구가 있으면 그 링크 |
-| `orf show settings` | 연구 범위, 가동 상태, 기본 확률, 연구자 수와 사용 현황, 연결 상태 |
-| `orf show selection` | 지금 추첨한다면 각 질문·가설이 선택될 확률과 제외 이유 |
+| `orf show settings` | 연구 범위, 가동 상태, PI의 방향과 탐험 목표, 연구자 수와 사용 현황, 연결 상태 |
+| `orf show selection` | 지금 가능한 연구와 제외 이유 |
+| `orf show assignments` | PI의 현재 방향·탐험 목표와 최근 배정의 이유·탐험 비율 |
+| `orf show strategy` | Director가 정리한 현재 전략 |
+| `orf list ongoing` | 진행 중인 과제와 담당자 |
+| `orf list updates` | 각 과제에서 나온 관측·결과와 출처, 검토 여부 |
+| `orf list rejected` | 배정이 거부되거나 중단된 이유 |
 | `orf show instructions researcher` | 공통 지침의 출처와 이 연구실의 역할별 추가 지침 |
 
 연구 근거는 [해당 커밋의 연구 문서](../spec/cli.md#sys-cli-005)를 HAI에서 열어 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
@@ -173,53 +178,29 @@ orf show R-17 --json
 
 `set`에 `--preview`를 붙이면 저장 없이 변경 전후와 적용 시점을 확인한다. 다른 편집을 덮어쓰지 않으려면 조회한 설정 판본을 `--if-version 값`으로 넘긴다. 판본이 달라지면 최신 값을 다시 읽는다. 응답이 끊겨 저장 여부가 불분명할 때도 먼저 조회한다.
 
-### 1. 활용 우선순위
+### 1. 지금 집중할 연구
 
-[`priority`](../spec/selection.md#arc-pick-047)는 Exploitation에만 적용된다. [선택 예시](../spec/selection.md#arc-pick-033)에서 A부터 D를 차례로 H-001부터 H-004라고 하자. 네 가설 모두 연구 가능하고 지금은 H-002만 우선순위가 2다.
-
-```sh
-orf show H-003 --json
-orf set priority H-003 2 --preview --json
-```
-
-```json
-{
-  "lab": "demo",
-  "hypothesis": "H-003",
-  "saved": false,
-  "priority": {"before": 0, "after": 2},
-  "exploit_probability_percent": {"before": 0, "after": 70},
-  "effective_from": "next_draw"
-}
-```
-
-활용 70%, 재검토 10%, 두 발굴 각각 10%인 예다. H-003도 2로 올리면 H-002와 H-003 중 Minimax로 H-003이 선택된다. 재검토는 변경 전후 모두 가설마다 2.5%다. 두 발굴에도 변화가 없다.
+PI의 현재 방향을 글로 남긴다. Director는 [연구실 목적](../spec/mandate.md#sys-goal-019)과 진행 중인 일, 검토한 결과를 함께 보고 [다음 의문](../spec/selection.md#arc-pick-062)을 정한다. 이미 배정된 과제는 당시의 선택 이유와 설정을 보존한다.
 
 ```sh
-orf set priority H-003 2
-orf show selection --json
+orf set direction --text "관측값이 반복 측정에 의존하는지 먼저 확인하자" --preview --json
+orf set direction --text "관측값이 반복 측정에 의존하는지 먼저 확인하자"
+orf show assignments --json
+orf show strategy --json
 ```
 
-[우선순위](../spec/selection.md#sys-pick-038)는 음수를 포함한 정수다. 기본값은 0이고 직접 바꿀 때까지 유지된다. [반증·보류된 가설](../spec/selection.md#arc-pick-049)을 먼저 뺀 뒤 남은 가설에서만 최고 우선순위를 찾는다. [근거가 바뀌어 판정을 다시 확인하는 과제](../spec/evidence.md#arc-evid-013)는 추첨과 무관하다.
+`orf set direction --clear`로 현재 방향을 지운 뒤에도 `intent.md`의 목적은 유지된다. Director가 정리한 `strategy.md`는 연구의 큰 흐름이다. 판단의 근거는 해당 과제와 검토된 원문에서 확인한다.
 
-### 2. 연구 선택 비율
+### 2. 탐험 목표
 
 ```sh
-orf set selection --exploit 70 --discover-question 10 --discover-hypothesis 10 --revisit 10
-orf show selection
+orf set exploration 30
+orf show assignments --json
 ```
 
-활용, 새 질문 발굴, 새 가설 발굴, 재검토의 백분율을 함께 지정한다. 각 값은 0 이상이고 합은 100이다. [네 값을 모두 0으로 설정](../spec/selection.md#arc-pick-053)해 새 추첨만 멈출 수도 있다. [0%로 끈 일](../spec/selection.md#arc-pick-008)은 빼고 실행 가능한 일에만 [비례 배분](../spec/selection.md#arc-pick-022)한다. 기존 과제는 다시 추첨하지 않는다.
+0부터 100까지 백분율을 쓴다. 목표는 Director의 참고값이다. 0%여도 질문이 없으면 첫 질문을 찾을 수 있다. 멈출 때는 `orf set mode paused`를 쓴다.
 
-- 모든 가설이 반증되거나 보류되면 두 발굴만 남는다. 두 비율이 같고 둘 다 가능하면 각각 50%다.
-- 질문도 없으면 새 질문 발굴만 가능하다. 이를 0%로 껐다면 [새 추첨을 보류](../spec/selection.md#arc-pick-023)한다. 논문을 제출해도 이 설정은 바뀌지 않는다.
-- Inbox와 `orf show selection`에서 이유를 확인한다. 새 배정과 인계까지 멈추려면 연구실을 일시정지한다.
-
-새 추첨만 정지할 때 쓰는 예시다. 다시 뽑으려면 원하는 비율을 설정한다. 이미 가동 중이면 비율이 적용될 때마다 선택할 수 있는 일을 다시 확인한다.
-
-```sh
-orf set selection --exploit 0 --discover-question 0 --discover-hypothesis 0 --revisit 0
-```
+최근 확정된 배정 최대 10건에서 질문·가설 발굴과 Revisit을 합친 비율을 확인한다. 근거 변경 확인과 재시도는 집계에서 빠진다. 목표를 바꿔도 이력은 유지한다.
 
 ### 3. 동시에 실행할 연구자 수
 
@@ -246,7 +227,7 @@ orf set instructions researcher --file ./researcher.md
 orf show instructions researcher --json
 ```
 
-역할은 `researcher` 또는 `research-reviewer`다. 유지할 내용까지 포함해 추가 지침 전체를 교체한다. `--clear`는 해당 역할의 추가분만 지운다. [다음 실행](../spec/framework.md#arc-frame-013)부터 적용하며 공통 지침과 실행 권한은 유지한다.
+역할은 `director`, `researcher` 또는 `research-reviewer`다. 유지할 내용까지 포함해 추가 지침 전체를 교체한다. `--clear`는 해당 역할의 추가분만 지운다. [다음 실행](../spec/framework.md#arc-frame-013)부터 적용하며 공통 지침과 실행 권한은 유지한다.
 
 도구는 실제 실행 환경에 준비한다. 지침에는 언제 어떻게 사용하고 결과를 어디서 확인할지 적는다. 다음은 연구실이 준비한 가상의 도구 사용 예시다.
 

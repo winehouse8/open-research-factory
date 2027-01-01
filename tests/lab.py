@@ -113,7 +113,7 @@ class Lab(unittest.TestCase):
         for i, uid in enumerate(hs):
             qs = '[Q-001, Q-002]' if multi else '[Q-001]'
             state = (evidence or {}).get(i+1,'미판별')
-            self.doc(uid,f'x-rf-questions: {qs}\nx-rf-evidence: {state}\n'
+            self.doc(uid,f'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: {qs}\nx-rf-evidence: {state}\n'
                          f'x-rf-hold: {str(i+1 in hold).lower()}\n', '[질문](../questions/Q-001.md)')
         path = self.root/'research/ranking.md'
         text = path.read_text()
@@ -122,20 +122,27 @@ class Lab(unittest.TestCase):
         path.write_text(text)
         return self.commit()
 
-    def weights(self, a,b,c,d, fail=False):
-        return self.cli('set','selection','--exploit',a,'--discover-question',b,
-                        '--discover-hypothesis',c,'--revisit',d,fail=fail)
-
+    # 수동 신호 시험에서만 Director의 제안을 외부에서 제공한다.
+    prefer = 'exploit'
     def pulse(self, signal, **kw):
-        return self.cli('pulse',signal,token=ENGINE,**kw)
+        if kw.pop('resume_only',False):
+            return self.cli('pulse',signal,token=ENGINE,**kw)
+        choices=self.choices()
+        match=next(((a,t) for a,t in choices if a==self.prefer and (not getattr(self,'prefer_target',None) or t==self.prefer_target)),None)
+        if not match and getattr(self,'allow_discovery',True):
+            match=next(((a,t) for a,t in choices if a=='discover-question'),None)
+        return self.cli('pulse',signal,*(match if match and match[1] else match[:1] if match else ()),token=ENGINE,**kw)
 
-    def probabilities(self):
-        return {(x['action'],x['target']):x['probability']
-                for x in self.cli('show','selection')['choices']}
+    def choices(self):
+        return [(x['action'],x['target']) for x in self.cli('show','selection')['choices']]
 
-    def worker(self, code, **overrides):
+    def worker(self, code, director=None, **overrides):
         script=self.base/'actor'
-        script.write_text('#!/usr/bin/python3 -IB\n'+(ROOT/'tests/actor.py').read_text()+'\n'+code+'\n')
+        actor=(ROOT/'tests/actor.py').read_text()
+        if director:
+            import textwrap
+            actor=actor.replace("task=ctx['task']", "if ctx.get('role')=='director':\n"+textwrap.indent(director,'    ')+"\n    raise SystemExit\ntask=ctx['task']")
+        script.write_text('#!/usr/bin/python3 -IB\n'+actor+'\n'+code+'\n')
         script.chmod(0o700)
         self.start(ORF_WORKER=str(script),**overrides)
 
@@ -153,7 +160,7 @@ class Lab(unittest.TestCase):
         self.fail(str(t['history'])[-500:]+' '+str(t.get('problem'))+' '+(self.base/'server.log').read_text()[-480:])
 
     def study(self):
-        self.weights(100,0,0,0)
+        self.prefer='exploit'
         self.cli('set','mode','running')
         self.assertEqual(self.pulse('first')['task'],'T-1')
 

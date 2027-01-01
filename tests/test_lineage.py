@@ -13,9 +13,9 @@ class Lineage(Lab):
     def record(self,uid,uses,rev=1,state='반증',body='근거 비교',questions='[Q-001]'):
         meta=''
         if uid.startswith('H-'):
-            meta=f'x-rf-questions: {questions}\nx-rf-evidence: {state}\nx-rf-hold: false\n'
+            meta=f'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: {questions}\nx-rf-evidence: {state}\nx-rf-hold: false\n'
             body+='\n[질문](../questions/Q-001.md)'
-        meta+='x-rf-uses: '+json.dumps([dict(ref=k,role=v) for k,v in uses],ensure_ascii=False)+'\n'
+        meta+='x-rf-uses: '+json.dumps([dict(ref=k,role=v,argument=1) for k,v in uses],ensure_ascii=False)+'\n'
         for ref,_ in uses:
             folder={'EXP':'experiments','H':'hypotheses','LIT':'literature'}[ref.split('-')[0]]
             rid=ref.split('@')[0]
@@ -79,9 +79,9 @@ class Lineage(Lab):
             self.assertIn('text',v)
         for uid in ['H-001','H-002','H-004']:
             self.assertIsNone(self.cli('show',uid)['restricted_by'])
-        self.assertNotIn(('revisit','H-003'),self.probabilities())
+        self.assertNotIn(('revisit','H-003'),self.choices())
         self.cli('set','active','LIT-001','true')
-        self.assertIn(('revisit','H-003'),self.probabilities())
+        self.assertIn(('revisit','H-003'),self.choices())
 
     @case("4.10", "ARC-PICK-055 ARC-PICK-008 ARC-STORE-025 ARC-STORE-021 SYS-CYCLE-019 ARC-CYCLE-020")
     def test_multiple_questions(self):
@@ -92,11 +92,11 @@ class Lineage(Lab):
         self.cli('set','active','Q-002','false')
         self.assertIn('Q-002',self.task()['problem'])
         self.assertIn('재개',self.task()['problem'])
-        self.assertFalse(self.probabilities())
+        self.assertFalse([t for _,t in self.choices() if t and t.startswith("H-")])
         self.cli('set','active','Q-002','true')
         self.assertFalse(self.task()['problem'])
         self.assertEqual(self.task()['target'],'H-001')
-        self.assertFalse(self.probabilities())
+        self.assertFalse([t for _,t in self.choices() if t and t.startswith("H-")])
 
     @case("4.11", "ARC-MERGE-013 ARC-MERGE-002 ARC-STORE-022 ARC-STORE-023 ARC-CYCLE-006")
     def test_recheck_before_merge(self):
@@ -106,7 +106,7 @@ class Lineage(Lab):
         self.worker(r"""
 if author:
     p=Path('research/hypotheses/H-001.md')
-    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]')+'\n[근거](../literature/LIT-001.md)\n')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}]')+'\n[근거](../literature/LIT-001.md)\n')
     git('add',str(p))
     submit()
 else:
@@ -149,7 +149,7 @@ else:
         for i in range(1,6):
             self.assertEqual(bool(self.cli('show',f'H-{i:03}')['recheck']),i<=3)
         self.assertEqual(self.cli('show','H-001')['evidence'],'반증')
-        self.assertNotIn(('revisit','H-003'),self.probabilities())
+        self.assertNotIn(('revisit','H-003'),self.choices())
         self.assertEqual(set(self.cli('show','LIT-001')['affected']),
                          {'H-001','H-002','H-003','Q-001','Q-002'})
 
@@ -162,7 +162,7 @@ else:
             tasks=self.cli('list','tasks')['items']
             self.assertEqual(len(tasks),4)
             self.assertEqual({t['focus'] for t in tasks},{'H-001','H-002','H-003',None})
-            self.assertTrue(all(t['action']=='verify' and t['sample'] is None for t in tasks))
+            self.assertTrue(all(t['action']=='verify' and 'round' not in t['choice'] for t in tasks))
             self.assertEqual([t['target'] for t in tasks if 'Q-001' in t['related']],['H-001'])
             self.assertEqual([t['target'] for t in tasks if t['focus'] is None],['Q-002'])
             self.assertEqual(self.cli('show','H-001')['cycles'],0)
@@ -182,7 +182,7 @@ if author:
     reason='별도 실험의 반례가 남았다' if keep else '유일한 반례가 철회됐다'
     s=p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2')
     s=s.replace('x-rf-evidence: 반증','x-rf-evidence: '+evidence)
-    s=sub('x-rf-uses: .*','x-rf-uses: '+('[{ref: "EXP-001@1", role: 반례}]' if keep else '[]'),s)
+    s=sub('x-rf-uses: .*','x-rf-uses: '+('[{ref: "EXP-001@1", role: 반례, argument: 1}]' if keep else '[]'),s)
     p.write_text(s+'\nLIT-001@1#R1 철회 · '+reason)
     if 'Q-001' in task['related']:
         p=Path('research/questions/Q-001.md')
@@ -223,7 +223,7 @@ else:
         self.worker(r"""
 if author:
     p=Path('research/hypotheses/H-001.md')
-    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]')+'\n[근거](../literature/LIT-001.md)')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}]')+'\n[근거](../literature/LIT-001.md)')
     git('add',str(p))
     submit()
 else:
@@ -343,7 +343,7 @@ else:
         self.assertEqual(self.cli(*args)['task'],'T-1')
         self.assertEqual(self.cli(*args)['task'],'T-1')
         self.assertEqual(self.cli('status')['tasks'],1)
-        self.assertIsNone(self.task()['sample'])
+        self.assertNotIn('round',self.task()['choice'])
         self.assertEqual(self.git('rev-parse','main'),head)
         self.assertEqual(self.cli('status')['mode'],'paused')
         self.cli('set','mode','running')
@@ -383,3 +383,39 @@ else:
         self.assertEqual(original['source_commit'],old)
         self.assertEqual(new['source_commit'],self.git('rev-parse','main'))
         self.assertEqual(original['review_commit'],new['source_commit'])
+
+    @case('4.12','SYS-EVID-017 ARC-EVID-018 SYS-EVID-019 SYS-EVID-020 ARC-EVID-021 ARC-EVID-022 SYS-HYP-010 SYS-PICK-061')
+    def test_arguments(self):
+        self.seed(3)
+        self.source()
+        self.record('H-001',[],state='조건부 지지')
+        self.record('H-003',[('H-001@1','전제'),('H-002@1','전제'),('LIT-001@1#R1','반례')],
+            state='근거 상충',body='논증 1. 표본이 독립적이고 측정 기준이 같다면 평균 차이가 남는다.\n논증 2. 다른 장비에서도 차이가 나야 했으나 관측되지 않았다.')
+        path=self.root/'research/hypotheses/H-003.md'
+        old=path.read_text().replace('"role": "반례", "argument": 1','"role": "반례", "argument": 2')
+        for invalid in [old.replace('x-rf-assessment:', 'unrelated:'),old.replace('"argument": 2','"argument": 0')]:
+            path.write_text(invalid)
+            self.commit()
+            self.cli('show','H-003',fail=True)
+        path.write_text(old)
+        before=self.commit()
+        self.assertFalse(self.cli('status')['problem'])
+        self.record('H-001',[],state='반증',rev=2)
+        after=self.commit()
+        r=self.cli('show','H-003')
+        self.assertEqual((r['importance'],r['novelty'],r['evidence']),(3,3,'근거 상충'))
+        self.assertIn('표본',r['assessment'])
+        self.assertIn('논증 2',r['text'])
+        self.assertEqual(set(r['arguments']),{'1','2'})
+        one,two=r['arguments']['1']
+        self.assertEqual([one['ref'],one['cited_evidence'],one['current_evidence'],one['current_version']],['H-001@1','조건부 지지','반증',2])
+        self.assertTrue(one['refuted'])
+        self.assertFalse(two['refuted'])
+        self.assertEqual(r['arguments']['2'][0]['ref'],'LIT-001@1#R1')
+        self.assertEqual(r['commit'],after)
+        self.assertFalse(self.cli('show','H-003','--at',before)['arguments']['1'][0]['refuted'])
+        self.assertEqual(self.cli('show','H-001@1','--at',after)['evidence'],'조건부 지지')
+        self.assertEqual(self.cli('show','H-001')['used_by'][0],
+             dict(id='H-003',version=1,argument=1,ref='H-001@1',role='전제'))
+        self.assertEqual(self.cli('status')['tasks'],0)
+        self.assertIn(('exploit','H-003'),self.choices())

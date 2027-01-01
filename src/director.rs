@@ -1,0 +1,311 @@
+//! 연구 내용은 Director가 제안하고 실행기는 변경된 사실과 점유를 다시 확인한다.
+use crate::{
+    api::{DIRECTOR, Lab},
+    control::{options, page},
+    store,
+    task::Request,
+};
+use anyhow::{Context, Result, bail, ensure};
+use serde_json::{Value, json};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub fn strategy_path(state: &Path, lab: &str) -> PathBuf {
+    state.join("strategies").join(lab).join("strategy.md")
+}
+pub fn brief(text: &Value) -> Value {
+    if let Some(t) = text.as_str()
+        && t.chars().count() > 200
+    {
+        return json!(format!("{}…", t.chars().take(200).collect::<String>()));
+    }
+    text.clone()
+}
+pub fn lead_summary(v: &Value) -> Value {
+    let text = if v["text"] == "" {
+        &v["source"]
+    } else {
+        &v["text"]
+    };
+    json!({"id":v["id"],"kind":v["kind"],"version":v["version"],"summary":brief(text)})
+}
+impl Lab {
+    pub fn recent(&self) -> Value {
+        let items: Vec<_> = self.tasks.iter().rev().filter(|t| t.action != "verify").take(10)
+     .map(|t|json!({"task":t.id,"action":t.action,"target":t.target,"question":t.choice["question"],"reason":t.choice["reason"]})).collect();
+        let explored = items.iter().filter(|v| v["action"] != "exploit").count();
+        let percent = if items.is_empty() {
+            None
+        } else {
+            Some(100. * explored as f64 / items.len() as f64)
+        };
+        json!({"items":items,"explored":explored,"total":items.len(),"percent":percent,
+               "goal":self.settings.exploration,"direction":self.settings.direction})
+    }
+    pub fn updates(&self, since: &[usize]) -> Vec<Value> {
+        let mut changes = Vec::new();
+        for (i, t) in self.tasks.iter().enumerate() {
+            for e in t.history.iter().skip(since.get(i).copied().unwrap_or(0)) {
+                let d = &e["detail"];
+                let kind = e["event"].as_str().unwrap_or_default();
+                let check = t.action == "verify" && kind == "assigned";
+                if !check && !matches!(kind, "observation" | "report" | "merged" | "reply") {
+                    continue;
+                }
+                let reviewed = kind == "merged";
+                let report = if reviewed {
+                    t.history
+                        .iter()
+                        .rev()
+                        .find(|item| {
+                            item["event"] == "report" && item["detail"]["commit"] == d["submitted"]
+                        })
+                        .map(|item| &item["detail"])
+                        .unwrap_or(d)
+                } else {
+                    d
+                };
+                let text = report["study"]
+                    .get("observation")
+                    .or_else(|| report.get("answer"))
+                    .unwrap_or(&report["text"]);
+                let source = d
+                    .get("source")
+                    .or_else(|| d.get("citation"))
+                    .unwrap_or(&report["study"]["evidence"]);
+                let mut item = json!({
+                    "task":t.id, "target":t.target, "seq":e["seq"], "event":kind, "time":e["time"],
+                    "summary":brief(text),"source":brief(source),"commit":d["commit"],"reviewed":reviewed
+                });
+                if check {
+                    item["summary"] = json!(t.condition);
+                }
+                if reviewed {
+                    item["question"] = brief(&t.choice["question"]);
+                    item["limit"] = brief(&report["study"]["limit"]);
+                }
+                changes.push(item);
+            }
+        }
+        changes.sort_by_key(|v| std::cmp::Reverse(v["time"].as_u64()));
+        changes
+    }
+    fn checkpoint(&self) -> Vec<usize> {
+        self.tasks.iter().map(|t| t.history.len()).collect()
+    }
+    pub fn basis(&self, commit: &str) -> Value {
+        json!({"commit":commit,"version":self.settings.version,"round":self.rounds,
+          "slots":self.vacancies(),"count":self.tasks.len(),"checkpoint":self.checkpoint(),
+          "leads":self.proposals.values().map(|p|p.version).sum::<u64>()})
+    }
+    pub fn waiting(&mut self, commit: &str) -> bool {
+        let Some(notice) = &self.notice else {
+            return false;
+        };
+        if notice["basis"] == self.basis(commit) {
+            return true;
+        }
+        self.notice = None;
+        false
+    }
+    pub fn defer(&mut self, commit: &str, reason: &str, resume: &str) {
+        self.notice = Some(
+            json!({"id":"R-0","text":"새 연구 배정 보류","reason":reason,"resume":resume,"basis":self.basis(commit)}),
+        );
+    }
+    pub fn director_context(&self, root: &Path, commit: &str) -> Result<Value> {
+        let records = store::load(root, commit)?;
+        let ongoing:Vec<_>=self.tasks.iter().filter(|t|!t.done()).map(|t|json!({"id":t.id,"target":t.target,"role":t.role,"stage":t.stage,"action":t.action,"question":t.choice["question"],"problem":t.problem})).collect();
+        let opts = options(&["--limit", "10"], &["limit"])?;
+        let proposals = self
+            .proposals
+            .values()
+            .filter(|p| !p.cancelled && p.decision.is_none())
+            .map(|p| lead_summary(&json!(p)))
+            .collect();
+        let changes = self.updates(&self.seen);
+        let mut summary = json!({"role":DIRECTOR,"provider":self.settings.provider,"commit":commit,"slots":self.vacancies(),"scope":self.settings.scope,
+       "intent":store::intent(root,commit)?,"instructions":self.settings.instructions(DIRECTOR)?,
+       "recent":self.recent(),"ongoing":page(ongoing,&opts)?,
+       "updates":page(changes,&opts)?,"leads":page(proposals,&opts)?,
+       "questions":records.values().filter(|r|r.kind()=="Question").count(),
+       "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
+       "lookup":"show index, show selection, list ongoing, list tasks, list updates, list proposals, list questions, list hypotheses, list inbox. 원문은 show ID. 목록은 --limit N --cursor next. 지난 판단 이후 변경분은 agent updates"});
+        if let Some(text) = &self.strategy {
+            summary["strategy"] = json!(text);
+        }
+        Ok(summary)
+    }
+    // 제안 하나마다 API의 쓰기 트랜잭션 안에서 재검사한다.
+    pub fn accept(
+        &mut self,
+        root: &Path,
+        basis: &Value,
+        action: &str,
+        target: Option<String>,
+        mut decision: Value,
+    ) -> Result<String> {
+        let commit = store::head(root)?;
+        ensure!(
+            self.settings.mode == "running" && self.vacancies() > 0,
+            "배정할 빈자리 없음 또는 일시정지"
+        );
+        ensure!(
+            basis["commit"] == commit
+                && basis["version"] == self.settings.version
+                && basis["round"] == self.rounds,
+            "기준 판본이나 설정이 변경됨"
+        );
+        let count = basis["count"].as_u64().context("시작 시점 없음")? as usize;
+        ensure!(
+            self.tasks[count..]
+                .iter()
+                .all(|t| t.choice["round"] == basis["round"]),
+            "함께 검토하지 않은 새 과제 발생"
+        );
+        ensure!(
+            self.tasks.len() - count < basis["slots"].as_u64().unwrap_or(0) as usize,
+            "제안할 자리 소진"
+        );
+        let plan = self.plan(store::load(root, &commit)?.as_ref(), &commit);
+        ensure!(
+            plan.choices
+                .iter()
+                .any(|c| c.action == action && c.target == target),
+            "현재 배정할 수 없는 활동 또는 대상"
+        );
+        decision["commit"] = json!(commit);
+        decision["version"] = basis["version"].clone();
+        decision["round"] = basis["round"].clone();
+        decision["direction"] = json!(self.settings.direction);
+        decision["exploration"] = json!(self.settings.exploration);
+        self.seen = serde_json::from_value(basis["checkpoint"].clone())?;
+        self.notice = None;
+        self.assign(action, target, decision)
+    }
+    pub fn direct(
+        &mut self,
+        root: &Path,
+        state: &Path,
+        name: &str,
+        ctx: &Value,
+        args: &[String],
+    ) -> Result<Value> {
+        let words: Vec<_> = args.iter().map(String::as_str).collect();
+        let basis = &ctx["basis"];
+        match words.as_slice() {
+            ["agent", "context"] | ["agent", "context", "--summary"] => Ok(ctx["summary"].clone()),
+            ["show" | "list" | "status", ..] => self.role_read(name, root, args, DIRECTOR),
+            ["agent", "updates", rest @ ..] => page(
+                self.updates(&self.seen),
+                &options(rest, &["limit", "cursor"])?,
+            ),
+            ["agent", "strategy", "--text", text] => {
+                ensure!(
+                    !text.trim().is_empty() && text.chars().count() <= 1000,
+                    "전략을 1~1,000자로 줄여 주세요. 기존 전략을 유지했습니다"
+                );
+                ensure!(
+                    basis["version"] == self.settings.version
+                        && basis["commit"] == store::head(root)?,
+                    "판단 기준이 바뀌어 이전 전략을 유지했습니다"
+                );
+                let path = strategy_path(state, name);
+                fs::create_dir_all(path.parent().unwrap())?;
+                let tmp = path.with_extension("tmp");
+                fs::write(&tmp, text)?;
+                fs::rename(tmp, path)?;
+                Ok(json!({"saved":true}))
+            }
+            ["agent", "assign", action, rest @ ..] => {
+                let o = options(rest, &["target", "question", "reason", "observation"])?;
+                let read = |k| {
+                    o.get(k)
+                        .copied()
+                        .context("의문, 이유, 판단을 바꿀 관측 필요")
+                };
+                let decision = json!({"question":read("question")?,"reason":read("reason")?,"observation":read("observation")?});
+                let target = o.get("target").map(|s| s.to_string());
+                match self.accept(root, basis, action, target.clone(), decision.clone()) {
+                    Ok(id) => Ok(json!({"accepted":true,"task":id})),
+                    Err(e) => {
+                        self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));
+                        Err(e)
+                    }
+                }
+            }
+            ["agent", "defer", rest @ ..] => {
+                let o = options(rest, &["reason", "resume"])?;
+                let head = store::head(root)?;
+                let count = basis["count"].as_u64().unwrap() as usize;
+                ensure!(
+                    basis["commit"] == head
+                        && basis["version"] == self.settings.version
+                        && basis["leads"] == self.basis(&head)["leads"]
+                        && self.checkpoint()[..count]
+                            == serde_json::from_value::<Vec<usize>>(basis["checkpoint"].clone())?,
+                    "새 자료나 실행 조건 변경"
+                );
+                self.defer(
+                    &head,
+                    o.get("reason").context("보류 이유 필요")?,
+                    o.get("resume").context("재개 조건 필요")?,
+                );
+                Ok(json!({"deferred":true}))
+            }
+            ["agent", "paper", rest @ ..] => {
+                let o = options(rest, &["text", "reason", "sources", "preview"])?;
+                let title = o.get("text").context("논문 제안 필요")?.trim();
+                let reason = o.get("reason").context("기여와 반론 및 한계 필요")?;
+                let commit = store::head(root)?;
+                ensure!(
+                    basis["version"] == self.settings.version && basis["commit"] == commit,
+                    "제안의 판단 기준이 바뀌었습니다"
+                );
+                let records = store::load(root, &commit)?;
+                let mut related = Vec::new();
+                let blocked = crate::selection::restricted(&records, &self.settings);
+                for id in o
+                    .get("sources")
+                    .context("근거 기록 ID 필요")?
+                    .split(',')
+                    .map(str::trim)
+                {
+                    ensure!(
+                        records.contains_key(id)
+                            && !blocked.contains_key(id)
+                            && records.provenance[id].changes.is_empty(),
+                        "검토된 사용 가능 기록 필요"
+                    );
+                    related.push(id.to_string());
+                }
+                if let Some(old) = self.requests.values().find(|r| {
+                    r.task.is_none()
+                        && r.text == title
+                        && (r.commit.as_ref() == Some(&commit) || r.reason == **reason)
+                }) {
+                    return Ok(json!(old));
+                }
+                let id = format!("R-{}", self.requests.len() + 1);
+                let r = Request {
+                    id: id.clone(),
+                    task: None,
+                    text: title.into(),
+                    reason: reason.to_string(),
+                    resume: "연구 계속".into(),
+                    answer: None,
+                    related,
+                    commit: Some(commit),
+                };
+                let result = json!(r);
+                if !o.contains_key("preview") {
+                    self.requests.insert(id, r);
+                }
+                Ok(result)
+            }
+            _ => bail!("Director에게 허용되지 않은 명령"),
+        }
+    }
+}

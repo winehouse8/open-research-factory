@@ -72,7 +72,7 @@ a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하�
         discovery=dict(scope='Lee와 Barz의 공개 논문 · 지정한 구간',prior=d['comparison'],
             sources=[dict(url=s['url'],limit=d[k]) for s,k in zip(sources,['aLimit','bLimit'])]),
         evidence=d['a']+' '+d['b'],counter=d['bLimit'],observation=d['comparison'],limit=d['aLimit']+' '+d['bLimit'],next=d['next'],literature=literature)
-    refs='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}, {ref: "LIT-1-2@1#R1", role: 전제}]\n'
+    refs='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제, argument: 1}, {ref: "LIT-1-2@1#R1", role: 전제, argument: 1}]\n'
     links='\n'.join(f'[{cite(j)}](../literature/LIT-1-{j}.md)' for j in (1,2))
     if n==1:
         q={k:d[k] for k in ('problem','scope','decision','gap')}
@@ -81,7 +81,7 @@ a와 b에 각각 Lee와 Barz 논문에서 실제 관측한 결과를 요약하�
     if n==2:
         h={k:d[k] for k in ('condition','control','prediction','against','alternative')}
         h['origin']='Q-1-1@1'
-        add_doc('H-2-1',d['title'],refs+'x-rf-questions: [Q-1-1]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+        add_doc('H-2-1',d['title'],refs+'x-rf-assessment: '+json.dumps(d['comparison']+' '+details['limit'],ensure_ascii=False)+'\nx-rf-questions: [Q-1-1]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
             '[Q-1-1@1](../questions/Q-1-1.md)\n'+'\n'.join(h.values())+'\n'+links,description=d['description'])
         ranking(['H-2-1'],['H-2-1'])
         details['hypotheses']={'H-2-1':h}

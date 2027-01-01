@@ -19,9 +19,15 @@ assert 'web_search="live"' in sys.argv and 'shell_tool' not in sys.argv
 assert 'default_permissions="orf"' in sys.argv and 'permissions.orf.network.enabled=true' in sys.argv
 assert 'agent context' in sys.argv[-1] and ctx['instructions']['extra']=='추가 안내'
 assert os.environ['ORF_TOKEN'] not in str(sys.argv) and os.environ['ORF_TOKEN']!='synthetic-private-operator'
-assert all(item in sys.argv[-1] for item in [
-    'refs/orf/base','agent submit HEAD','agent revise --current','agent approve --current',
-    '본 측정 전에','agent observe --source 시도ID','양쪽의 선행 결과','같은 제출본','발굴 과제에서만'])
+guide=call('agent','guide')['text']
+assert 'x-rf-assessment' in guide and 'argument' in guide and 'x-rf-assessment' not in sys.argv[-1]
+assert 'agent guide' in sys.argv[-1]
+assert ('agent submit HEAD' in sys.argv[-1]) == author
+assert ('agent approve --current' in sys.argv[-1]) != author
+if author:
+    assert all(k in sys.argv[-1] for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','양쪽의 선행 결과','발굴 과제에서만','같은 제출본'))
+else:
+    assert all(k in sys.argv[-1] for k in ('refs/orf/candidate','agent revise --current'))
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy

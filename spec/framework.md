@@ -151,7 +151,7 @@ Director는 과제를 점유하지 않는다. 실행기의 [확정 절차](selec
 
 연구실에서 도구를 제공하면 연구자는 [조사 범위](methods.md#arc-method-006)에 맞춰 검색과 원문 열람을 직접 수행할 수 있다. 실행 방식은 [역할 실행 안내](../DEVELOPMENT.md#역할-실행)를 따른다.
 
-[연구자 지침](../content/prompts/researcher.md)과 [검토자 지침](../content/prompts/research-reviewer.md)은 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
+[Director](../content/prompts/director.md), [연구자](../content/prompts/researcher.md), [검토자](../content/prompts/research-reviewer.md)는 같은 연구실의 [설치 규칙](../content/install.md)을 사용한다.
 
 ### SYS-FRAME-011
 

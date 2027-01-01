@@ -4,6 +4,8 @@ Open Research Factory는 AI와 함께 가설을 세우고 실험을 검토하는
 
 **모델 없이 연구 두 사이클을 재현하거나, 별도 시험에서 실제 모델로 공개 논문을 비교할 수 있습니다.** 웹과 CLI는 같은 Rust 서버를 사용합니다. 진행 중인 과제와 설정은 SQLite에, 검토를 통과한 연구는 로컬 Git에 남습니다.
 
+Director가 이전 과제에서 무엇을 알아냈고 무엇이 여전히 불분명한지 확인한 뒤 다음 연구를 제안합니다. Researcher는 조사와 실험 방법을 고릅니다. 한 명의 Research Reviewer가 반론과 근거를 독립적으로 검토하고, 필요한 보완을 거친 판본만 실행기가 병합합니다.
+
 ## 빠른 시작
 
 이 코드가 있는 Git 작업본의 루트에서 실행하세요. 검증 환경은 Apple Silicon Mac, Xcode 명령줄 도구의 Git 2.50.1과 Python 3.9.6, Rust 1.101.0입니다. Cargo와 Rust 2024 지원, `git merge-tree --write-tree`, `/usr/bin/python3`, `/usr/bin/sandbox-exec`가 필요합니다. 역할 실행은 현재 macOS에서만 지원합니다.
@@ -41,6 +43,8 @@ python3 tests/run.py
 - [Research Reviewer 지침](content/prompts/research-reviewer.md)에서 근거와 저장소를 검토하는 기준을 확인하세요.
 - [Researcher 지침](content/prompts/researcher.md)에서 조사·재분석·실험을 고르는 방법을 확인하세요.
 
+이 버전은 새 연구실에서 시작합니다. 이전 버전의 운영 DB와 연구 저장소는 별도로 보존하세요.
+
 ## 직접 만든 연구실 열기
 
 설치 지시서대로 준비한 별도의 실습용 Git 작업본을 지정하세요. 운영 키는 직접 정하고 상태 폴더는 Git 밖에 둡니다. 다음은 macOS 기본 셸에서 실행하는 예입니다.
@@ -58,17 +62,18 @@ read -rs ORF_TOKEN
 export ORF_TOKEN
 export ORF_URL=http://127.0.0.1:포트
 target/debug/orf --lab demo status --json
+target/debug/orf --lab demo show assignments
 target/debug/orf --lab demo show selection
 target/debug/orf --help
 ```
 
-`ORF_READER`를 서버에 별도로 설정하면 그 키로는 조회만 할 수 있습니다. 서버는 이 컴퓨터에서만 접속할 수 있습니다. 첫 실행 시 일시정지로 열리며, 다시 열 때 같은 연구실 이름·경로와 상태 폴더를 사용하세요. `ORF_WORKER`로 역할 프로그램을 지정하지 않은 경우 CLI·API와 웹으로 관리·조회할 수 있습니다. 두 역할이 실제로 자동 인계되는 예는 위의 시연을 이용하세요.
+`ORF_READER`를 서버에 별도로 설정하면 그 키로는 조회만 할 수 있습니다. 서버는 이 컴퓨터에서만 접속할 수 있습니다. 첫 실행 시 일시정지로 열리며, 다시 열 때 같은 연구실 이름·경로와 상태 폴더를 사용하세요. `ORF_WORKER`로 역할 프로그램을 지정하지 않은 경우 CLI·API와 웹으로 관리·조회할 수 있습니다. 세 역할이 자동 인계되는 예는 위의 시연을 이용하세요.
 
 ## 모델 연결
 
 서버를 시작하기 전에 제공자를 준비하세요. Codex 구독을 쓸 때는 공식 CLI에 로그인하고 `ORF_CODEX`에 실행 파일의 절대 경로를 설정합니다. 로컬 모델은 OpenAI 호환 API를 이 컴퓨터에서 열고 별칭을 `orf`로 정해 `ORF_MODEL_API=http://127.0.0.1:포트`를 지정합니다. 웹에서 운영자 키로 로그인한 다음 **설정 → 연구 모델**에서 하나를 연결합니다. 다음 역할 실행부터 적용됩니다.
 
-Codex가 연구와 검토를 직접 맡으려면 로그인한 Mac에서 서버를 시작하기 전에 다음 두 변수를 설정하세요.
+Codex가 연구 선택과 수행, 검토를 직접 맡으려면 로그인한 Mac에서 서버를 시작하기 전에 다음 두 변수를 설정하세요.
 
 ```sh
 export ORF_WORKER=codex

@@ -117,7 +117,7 @@ h4{font-size:17px}
   nav[data-lab] a:first-child span{display:none}
   .overview{margin-top:6px}
   .tabs{gap:0;flex-wrap:nowrap;margin:8px 0 14px}
-  .tabs a{flex:1;text-align:center;font-size:15px}
+  .tabs a{flex:auto;text-align:center;font-size:14px;padding-inline:1px;white-space:nowrap}
   .summary{display:block;margin-bottom:10px}
   .summary h2{float:left;margin:6px 0;font-size:16px}
   .summary small{clear:both;padding-top:2px}
@@ -147,6 +147,13 @@ summary{color:var(--green);cursor:pointer;margin-top:8px}nav+p[role=alert]:not(:
 @media(max-width:700px){input,textarea{font-size:16px}.row{flex-wrap:wrap}.pill{white-space:normal}}
 main[aria-busy=true] {cursor:progress}
 main[aria-busy=true]::before {content:"";position:fixed;top:0;left:0;width:100%;height:3px;z-index:10;background:#58cba9}
+select{display:block;font:inherit;padding:10px;border:1px solid #8ca59b;border-radius:8px;background:white;color:var(--ink);margin-top:7px}
+.badge{display:inline-block;font-size:12px;background:var(--green);color:white;border-radius:12px;padding:2px 6px}
+.graph,.assignments details{margin-top:14px}
+.argument{padding:12px 16px;border-left:3px solid #389280;background:#f3f8f6;margin:14px 0}
+.argument h3,.argument p,.question p,.entry p{margin:6px 0}
+.assignments p,.graph p{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:360px){.tabs a{font-size:12px}}
 </style></head>
 <body><header><div><a href="/" id="home"><svg width="28" height="28" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 22 16 6 25 22ZM16 6v11M7 22l9-5 9 5"/><g fill="#133b35"><circle cx="16" cy="6" r="4"/><circle cx="7" cy="22" r="4"/><circle cx="25" cy="22" r="4"/><circle cx="16" cy="17" r="2"/></g></svg>Open Research Factory</a><button id="refresh" hidden>새로고침</button></div></header>
 <main><!--content--></main>
@@ -223,6 +230,7 @@ main.addEventListener('submit',async e=>{
     if(k==='positional')args.push(v);
     else args.push('--'+k,v);
   }
+  if(args[0]==='propose' && args[1]==='literature')args[2]='--source';
   if(f.dataset.version)args.push('--if-version',f.dataset.version);
   const origin=location.href;
   try{

@@ -1,0 +1,214 @@
+"""서버가 기동한 역할 프로세스만 배정한다. PI는 공개 CLI로만 관측하고 제어한다."""
+import time
+from lab import Lab, case, ROOT
+
+ASSIGN = """
+def assign(action='discover-question',target=None,question='관측이 독립적인가?',why='반복 측정과 새 표본 구별',fail=False):
+    return call('agent','assign',action,*(['--target',target] if target else []),
+        '--question',question,'--reason',why,'--observation','다른 표본에서 결과가 달라짐',fail=fail)
+def defer():
+    call('agent','defer','--reason','독립 대조 자료를 모두 사용함','--resume','다음 자료 도착')
+"""
+class Director(Lab):
+    stage='Director'
+
+    def run_lab(self,script,worker="wait_for_input('표본 요청함')",slots=2):
+        self.cli('set','limits','--researchers',slots)
+        self.worker(worker,director=ASSIGN+script,automatic=True)
+        self.cli('set','mode','running')
+
+    def until(self,read,predicate):
+        deadline=time.monotonic()+15
+        while time.monotonic()<deadline:
+            result=read()
+            if predicate(result):
+                return result
+            time.sleep(.08)
+        self.fail(str(result)[:440]+' '+(self.base/'server.log').read_text()[-800:])
+
+    def tasks(self,count):
+        return self.until(lambda:self.cli('list','tasks'),lambda x:x['total']>=count)['items']
+
+    @case('7.01','ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
+    def test_parallel(self):
+        self.seed(0,12)
+        self.cli('set','direction','--text','분포가 바뀌어도 성립하는지 확인')
+        self.cli('set','exploration',0)
+        self.cli('agent','assign','discover-question',fail=True)
+        self.run_lab("""
+if ctx['recent']['total']:
+    assert ctx['strategy']=='가'*1000 and ctx['recent']['total']==2
+    defer()
+else:
+    assert 'strategy' not in ctx and ctx['slots']==2 and ctx['questions']==12
+    assert ctx['recent']['percent'] is None and ctx['recent']['goal']==0 and '분포' in ctx['recent']['direction']
+    assert '독립성' in str(ctx['intent']) and 'intent' in str(ctx['instructions'])
+    for op in [('set','mode','paused'), ('agent','approve','--current'), ('agent','record-id','Q',1)]:
+        call(*op,fail=True)
+    q=call('list','questions','--limit',3)
+    assert 'hypotheses' not in q['items'][0] and 'text' not in q['items'][0]
+    assert 'hypotheses' in call('show', q['items'][0]['id'],'--at',q['items'][0]['commit'])
+    assert len(q['items'])==3 and q['next']==3 and q['total']==12
+    assert call('list','questions','--cursor',q['next'])['items'][0]['id']=='Q-004'
+    call('agent','strategy','--text','가'*1000)
+    call('agent','strategy','--text','나'*1001,fail=True)
+    call('agent','assign','revisit','--target','Q-001','--reason','의문 누락',fail=True)
+    assign('exploit','Q-001',fail=True)
+    time.sleep(.4)
+    assign('revisit','Q-001','평균이 같은가?','다른 질문보다 표본 의존성이 결론을 바꾼다')
+    assign('discover-hypothesis','Q-001','편향이 생기는가?','평균과 독립적으로 분포 변화의 영향을 확인')
+    assign(fail=True)
+""")
+        rows=self.tasks(2)
+        self.assertEqual([r['target'] for r in rows],['Q-001']*2)
+        self.assertEqual([r['choice']['round'] for r in rows],[1,1])
+        self.assertIn('평균과 독립',rows[1]['choice']['reason'])
+        self.assertIn('표본',rows[0]['choice']['observation'])
+        self.assertEqual(self.cli('show','strategy')['text'],'가'*1000)
+        self.until(lambda:self.cli('list','inbox'),lambda x:'모두 사용함' in str(x))
+        self.assertEqual(self.cli('list','rejected')['total'],2)
+        self.assertEqual(self.cli('show','assignments')['percent'],100)
+        self.assertEqual(self.cli('status')['tasks'],2)
+
+    @case('7.02','ARC-RUN-019 ARC-PICK-065 ARC-PICK-066 ARC-PICK-051 ARC-PICK-063 SYS-PICK-043')
+    def test_partial_and_stale(self):
+        self.seed(2)
+        self.run_lab("""
+n=ctx['recent']['total']
+if n==0:
+    assign('exploit','H-001')
+    raise SystemExit(7)
+elif n==1 and ctx['recent']['goal']!=19:
+    assert ctx['slots']==1 and ctx['ongoing']['items'][0]['target']=='H-001'
+    assert '중단' in str(call('list','inbox'))
+    call('agent','strategy','--text','다른 가설 검토 중')
+    while call('show','settings')['exploration']!=19: time.sleep(.05)
+    assign('exploit','H-002',fail=True)
+elif n==1:
+    assign('revisit','H-001',fail=True)
+    assign('exploit','H-002')
+else: defer()
+""",worker="""
+assert '허용' in call('agent','assign','discover-question',fail=True)
+while call('status')['tasks']<2:time.sleep(.06)
+wait_for_input('입력 대기')
+""")
+        self.until(lambda:self.cli('show','strategy'),lambda x:x['text'])
+        self.cli('set','exploration',19)
+        rows=self.tasks(2)
+        self.assertEqual([r['target'] for r in rows],['H-001','H-002'])
+        self.assertEqual([r['choice']['round'] for r in rows],[1,3])
+        rejected=self.cli('list','rejected')['items']
+        self.assertEqual(len(rejected),3)
+        self.assertEqual(rejected[-1]['accepted'],1)
+        self.assertIn('변경',rejected[1]['reason'])
+        self.assertEqual(rejected[0]['target'],'H-001')
+        self.assertEqual(self.cli('show','assignments')['total'],2)
+        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+
+    @case('7.03','SYS-PICK-059 SYS-PICK-067 SYS-CLI-033 ARC-PICK-037 ARC-PICK-012')
+    def test_recent(self):
+        self.seed(10)
+        self.cli('set','limits','--researchers',12)
+        self.cli('set','mode','running')
+        self.assertIsNone(self.cli('show','assignments')['percent'])
+        for i in range(12):
+            self.prefer={0:'discover-question',3:'revisit',5:'discover-hypothesis',10:'discover-hypothesis'}.get(i,'exploit')
+            self.prefer_target='Q-001' if i==3 else None
+            signal=str(i)
+            first=self.pulse(signal)
+            self.assertEqual(self.pulse(signal),first)
+            if i==2:
+                v=self.cli('show','assignments')
+                self.assertAlmostEqual(v['percent'],100/3)
+                self.cli('set','exploration',100)
+        v=self.cli('show','assignments')
+        self.assertEqual([i['task'] for i in v['items']],['T-'+str(n) for n in range(12,2,-1)])
+        self.assertEqual((v['total'],v['explored'],v['percent'],v['goal']),(10,3,30,100))
+        self.assertTrue(all(i['reason'] for i in v['items']))
+
+    @case('7.04','ARC-GOAL-025 SYS-GOAL-016 ARC-FRAME-024 ARC-PICK-060 SYS-HAI-043 SYS-HAI-044 SYS-HAI-045 SYS-HAI-046 SYS-HAI-047')
+    def test_paper(self):
+        from test_web import browser
+        self.seed(1,2)
+        self.doc('Q-001','x-rf-answer: 중복 측정에 영향을 받는다.\nx-rf-open: 별도 집단에서도 같은가?\n')
+        self.commit()
+        self.cli('set','direction','--text','표본 수에 따른 편향 조사')
+        self.run_lab("""
+if not ctx['recent']['total']:
+    proposal=['agent','paper','--text','독립 표본에서 반복한 관측','--reason','기존 비교에서 빠진 대조군을 추가했다. 다른 분포는 미검증','--sources']
+    call(*proposal,'H-555',fail=True)
+    call(*proposal,'H-001','--preview')
+    assert not call('list','inbox')['items']
+    call('agent','strategy','--text','집단을 바꿔서 대조한다')
+    p=call(*proposal,'H-001')
+    assert p==call(*proposal,'H-001')
+    assign('exploit','H-001')
+else: defer()
+""",slots=1)
+        self.tasks(1)
+        self.await_task(lambda t:t['problem'])
+        r=self.cli('show','R-1')
+        self.assertEqual((r['task'],r['commit'],r['related']),(None,self.git('rev-parse','main'),['H-001']))
+        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        browser(self,'decisions')
+        self.assertEqual(self.cli('show','R-1')['answer'],'거절')
+        self.assertTrue(self.task()['problem'])
+        self.assertEqual(self.cli('status')['tasks'],1)
+
+    @case('7.05','ARC-PICK-069 ARC-PICK-071 ARC-PICK-072 SYS-CYCLE-042 SYS-CYCLE-043 SYS-METHOD-011 SYS-METHOD-012 ARC-METHOD-010 SYS-QUESTION-008 ARC-REVIEW-025')
+    def test_revisit_question(self):
+        self.seed(1,questions=2)
+        self.doc('EXP-001','','반복 관측을 묶으면 차이가 사라짐')
+        self.commit()
+        self.run_lab("""
+n=ctx['recent']['total']
+if n==0:
+    assign('revisit','Q-001','집단별 평균이 달라지는가?','독립성 가정이 아직 검토되지 않음')
+    assign('revisit','Q-002','중복을 어떻게 찾는가?','ID를 대조해 중복 원인을 구분')
+elif n==2 and any(row['reviewed'] and row['task']=='T-1' for row in ctx['updates']['items']):
+    result=next(row for row in ctx['updates']['items'] if row['reviewed'] and row['task']=='T-1')
+    assert result['commit']==ctx['commit'] and '차이가 사라짐' in result['summary']
+    clue=next(row for row in call('agent','updates')['items'] if row['event']=='observation' and row['task']=='T-2')
+    assert not clue['reviewed'] and clue['source']=='EXP-001@1'
+    reason='Q-001에서 평균 차이를 예상했지만 '+result['summary']+' · Q-002의 '+clue['summary']+'도 원본에서 확인한다'
+    call('agent','strategy','--text',reason)
+    assign('revisit','Q-1-1','중복 발생 조건을 독립적으로 확인할 수 있는가?',reason)
+else: defer()
+""",worker=(ROOT/'tests/study.py').read_text()+"""
+if task['id']=='T-2':
+    observe('중복 의심','EXP-001@1')
+    wait_for_input('추가 표본 확인')
+elif task['id']=='T-1' and author:
+    def lookup():
+        return [u for u in call('agent','updates')['items'] if u['event']=='observation']
+    while not lookup():time.sleep(.05)
+    assert lookup()[0]['task']=='T-2' and not lookup()[0]['reviewed']
+    assert '차이가 사라짐' in call('show','EXP-001@1')['text']
+    observe('독립성 전제부터 조사함','EXP-001@1')
+    add_doc('Q-1-1','관측이 언제 중복되는가?','x-rf-open: 장비별 대조 필요\\nx-rf-uses: [{ref: "EXP-001@1", role: 전제}]\\n',
+        '[평균 차이](Q-001.md)로는 집단 효과와 중복을 구별할 수 없다. [관측](../experiments/EXP-001/experiment.md)을 구분할 조건을 묻는다.')
+    assert lookup()[0]['source']=='EXP-001@1'
+    offer(draft(observation='중복을 제거하니 차이가 사라짐',counter='독립성 가정 위반',limit='다른 장비 미확인',next='Q-1-1에서 장비별로 구별'))
+elif task['id']=='T-1':
+    assert not author
+    approve('독립성을 가정하지 않아도 같은 평균이 나와 중복 효과를 먼저 확인해야 한다')
+else:
+    wait_for_input('다른 장비 자료 요청')
+""")
+        self.tasks(3)
+        q=self.cli('show','Q-1-1')
+        self.assertIn('Q-001.md',q['text'])
+        self.assertEqual(q['uses'][0]['ref'],'EXP-001@1')
+        self.assertEqual(q['origin']['target'],'Q-001')
+        t=self.task()
+        self.assertEqual(t['stage'],'done')
+        self.assertEqual(len(t['review_wait_ms']),1)
+        review=next(e for e in t['history'] if e['event']=='report' and e['role']=='research-reviewer')
+        self.assertIn('독립성을 가정하지 않아도',review['detail']['text'])
+        self.assertIn('평균',t['choice']['question'])
+        follow=self.task('T-3')['choice']['reason']
+        self.assertIn('차이가 사라짐',follow)
+        self.assertIn('중복 의심',follow)
+        self.assertEqual(self.cli('show','strategy')['text'],follow)
+        self.assertEqual(self.cli('show','H-001')['cycles'],0)

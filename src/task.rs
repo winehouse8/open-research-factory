@@ -28,8 +28,7 @@ pub struct Task {
     pub scope: String,
     pub target: Option<String>,
     pub focus: Option<String>,
-    pub choice: Plan,
-    pub sample: Option<f64>,
+    pub choice: Value,
     pub condition: String,
     pub role: String,
     pub stage: Stage,
@@ -58,7 +57,7 @@ impl Task {
     pub fn event(&mut self, kind: &str, detail: Value) {
         let n = self.history.len() + 1;
         self.history
-            .push(json!({"seq":n,"event":kind,"role":self.role,"run":self.run,"detail":detail}));
+            .push(json!({"seq":n,"time":now(),"event":kind,"role":self.role,"run":self.run,"detail":detail}));
     }
     // 이번 실행에서 아직 대조하지 않은 출처를 안내와 승인 검사에 함께 쓴다.
     fn pending_checks<'a>(&self, ctx: &'a Value) -> Result<Vec<&'a str>> {
@@ -79,12 +78,34 @@ impl Task {
     }
     pub fn view(&self, history: bool) -> Value {
         let mut v = json!(self);
+        let mut waits = vec![];
+        let mut waiting = None;
+        for e in &self.history {
+            if e["event"] == "handoff" && e["role"] == crate::api::REVIEWER {
+                waiting = e["time"].as_u64();
+            }
+            if e["event"] == "started"
+                && e["role"] == crate::api::REVIEWER
+                && let Some(since) = waiting.take()
+            {
+                waits.push(e["time"].as_u64().unwrap_or_default().saturating_sub(since));
+            }
+        }
+        v["review_wait_ms"] = json!(waits);
+        v["waiting_since"] =
+            json!(waiting.filter(|_| self.role == crate::api::REVIEWER && !self.done()));
         v["record_prefix"] = json!(self.id.trim_start_matches("T-"));
         if !history {
             v.as_object_mut().unwrap().remove("history");
         }
         v
     }
+}
+pub fn now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 pub fn fault(name: &str) -> bool {
     cfg!(debug_assertions) && env::var("ORF_FAULT").as_deref() == Ok(name)
@@ -100,61 +121,39 @@ impl Lab {
                 .iter()
                 .any(|earlier| !earlier.done() && earlier.target == t.target)
     }
-    pub fn reserve(&mut self, root: &Path) -> Result<Option<String>> {
-        if self.settings.mode != "running"
-            || self
-                .tasks
-                .iter()
-                .enumerate()
-                .filter(|(idx, t)| {
-                    !t.done()
-                        && t.role == RESEARCHER
-                        && t.problem.is_none()
-                        && !self.waiting_for_target(*idx)
-                })
-                .count()
-                >= self.settings.researchers
-        {
-            return Ok(None);
-        }
-        let commit = store::head(root)?;
-        let plan = self.plan(store::load(root, &commit)?.as_ref(), &commit);
-        if plan.choices.is_empty() {
-            self.notice = Some(
-                json!({"id":"R-0","text":"선택 가능한 연구가 없습니다. 가능한 대상과 양수 비율이 생기면 재개합니다.","reasons":plan.excluded}),
-            );
-            return Ok(None);
-        }
-        self.notice = None;
-        let mut sample = if cfg!(debug_assertions) {
-            env::var("ORF_SAMPLE")
-                .ok()
-                .map(|s| s.parse::<f64>())
-                .transpose()?
-        } else {
-            None
-        };
-        let sample = *sample.get_or_insert_with(rand::random);
-        ensure!((0.0..1.0).contains(&sample), "잘못된 추첨 입력");
-        let hit = plan.choose(sample).unwrap();
-        let focus = if matches!(hit.action.as_str(), "exploit" | "revisit") {
-            hit.target.clone()
-        } else {
-            None
-        };
+    pub fn vacancies(&self) -> usize {
+        let used = self
+            .tasks
+            .iter()
+            .enumerate()
+            .filter(|(i, t)| {
+                !t.done()
+                    && t.role == RESEARCHER
+                    && (t.run.is_some() || (t.problem.is_none() && !self.waiting_for_target(*i)))
+            })
+            .count();
+        self.settings.researchers.saturating_sub(used)
+    }
+    pub fn assign(
+        &mut self,
+        action: &str,
+        target: Option<String>,
+        choice: Value,
+    ) -> Result<String> {
+        let focus = target.clone().filter(|v| v.starts_with("H-"));
         let id = format!("T-{}", self.tasks.len() + 1);
         let mut task = Task {
             id: id.clone(),
-            action: hit.action.clone(),
+            action: action.into(),
             scope: self.settings.scope.clone(),
-            target: hit.target.clone(),
+            target: target.clone(),
             focus,
             condition: "검토를 통과한 연구 변경이 로컬 main에 반영됨".into(),
             role: RESEARCHER.into(),
             stage: Stage::Assigned,
-            related: hit.target.iter().cloned().collect(),
-            choice: plan,
-            sample: Some(sample),
+            related: target.iter().cloned().collect(),
+            base: choice["commit"].as_str().context("기준 판본 없음")?.into(),
+            choice,
             history: vec![],
             run: None,
             problem: None,
@@ -162,7 +161,6 @@ impl Lab {
             staged: None,
             staged_records: None,
             candidate: None,
-            base: commit,
         };
         task.event(
             "assigned",
@@ -172,7 +170,7 @@ impl Lab {
         if fault("before_reservation_commit") {
             bail!("점유 트랜잭션 중단")
         }
-        Ok(Some(id))
+        Ok(id)
     }
 }
 
@@ -190,7 +188,9 @@ pub fn crash(point: &str) {
 #[derive(Serialize, Deserialize)]
 pub struct Request {
     pub id: String,
-    pub task: String,
+    pub task: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
     pub text: String,
     pub reason: String,
     pub resume: String,
@@ -294,7 +294,28 @@ impl Lab {
             .count()
     }
     pub fn notices(&self, root: &Path, commit: &str) -> Vec<Value> {
-        let mut notes: Vec<_> = self.notice.iter().cloned().collect();
+        let mut notes = Vec::new();
+        if let Some(v) = &self.notice {
+            notes.push(
+                json!({"id":"R-0","text":v["text"],"reason":v["reason"],"resume":v["resume"]}),
+            );
+        }
+        if let Some(v) = self
+            .rejected
+            .iter()
+            .rev()
+            .find(|v| v["interrupted"] == true)
+            && !self
+                .tasks
+                .iter()
+                .any(|t| t.choice["round"].as_u64() > v["round"].as_u64())
+            && self.notice.is_none()
+        {
+            notes.push(
+                json!({"id":"director","text":"Director 배정 중단","reason":v["reason"],
+              "resume":"확정한 과제는 그대로 진행하고 남은 자리만 다시 검토합니다."}),
+            );
+        }
         for task in &self.tasks {
             if task.problem.as_deref() == Some(WORKSPACE_BLOCKED) {
                 notes.push(json!({"id":task.id,"task":task.id,"text":"작업 사본 확인 필요","reason":WORKSPACE_BLOCKED}));
@@ -335,17 +356,21 @@ impl Lab {
         let r = self.requests.get_mut(id).context("요청 없음")?;
         ensure!(r.answer.is_none(), "이미 응답함");
         r.answer = Some(o.get("text").unwrap_or(&"거절").to_string());
+        self.notice = None;
+        let Some(task) = r.task.as_ref() else {
+            return Ok(json!(r));
+        };
         let t = self
             .tasks
             .iter_mut()
-            .find(|t| t.id == r.task)
+            .find(|t| &t.id == task)
             .context("과제 없음")?;
         t.event("reply", json!(r));
         if t.problem.as_deref() == Some("답변 대기 · 응답 후 재개")
             && !self
                 .requests
                 .values()
-                .any(|v| v.task == t.id && v.answer.is_none())
+                .any(|v| v.task.as_ref() == Some(&t.id) && v.answer.is_none())
         {
             t.problem = None;
         }
@@ -368,15 +393,18 @@ impl Lab {
             .first()
             .is_some_and(|x| x == "list" || x == "show" || x == "status")
         {
-            let mut result = self.apply(lab, root, args, false)?;
-            if args[0] == "status" {
-                result["account"] = json!(self.tasks[idx].role);
-                result["allowed"]
-                    .as_array_mut()
-                    .context("실행 권한 목록 없음")?
-                    .push(json!("agent"));
-            }
-            return Ok(result);
+            let role = self.tasks[idx].role.clone();
+            return self.role_read(lab, root, args, &role);
+        }
+        if let [_, op, rest @ ..] = args
+            && args[0] == "agent"
+            && op == "updates"
+        {
+            let parts: Vec<_> = rest.iter().map(String::as_str).collect();
+            let opts = options(&parts, &["limit", "cursor"])?;
+            let mut changes = self.updates(&[]);
+            changes.retain(|v| v["task"] != self.tasks[idx].id);
+            return crate::control::page(changes, &opts);
         }
         if let [agent, op, id, rest @ ..] = args
             && agent == "agent"
@@ -415,6 +443,13 @@ impl Lab {
         let words: Vec<_> = args.iter().map(String::as_str).collect();
         let mut finish = None;
         match words.as_slice() {
+            ["agent", "guide"] => {
+                let rules = include_str!("../content/install.md")
+                    .split_once("<!-- orf:records -->")
+                    .context("연구 기록 작성 지침 필요")?
+                    .1;
+                return Ok(json!({"text":rules}));
+            }
             ["agent", "context"] | ["agent", "context", "--summary"] => {
                 let mut data = ctx
                     .as_object()
@@ -425,7 +460,34 @@ impl Lab {
                     })
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect::<serde_json::Map<_, _>>();
-                data.insert("task".into(), task.view(true));
+                let summary = words.len() == 3;
+                let mut view = task.view(!summary);
+                if summary {
+                    view["history_count"] = json!(task.history.len());
+                    view["history"] = json!(task.history.last().into_iter().collect::<Vec<_>>());
+                    view["handoff"] =
+                        json!(task.history.iter().rev().find(|e| e["event"] == "handoff"));
+                    view["review_request"] = json!(
+                        task.history
+                            .iter()
+                            .rev()
+                            .find(|v| v["detail"]["decision"].is_string() && v["event"] == "report")
+                            .filter(|v| author
+                                && v["detail"]["decision"] == "revise"
+                                && v["detail"]["submitted"].as_str() == task.submitted.as_deref())
+                    );
+                    if task.action == "verify" {
+                        view["verification"] = task.history[0].clone();
+                    }
+                    if let Some(proposals) = data.get_mut("proposals").and_then(Value::as_array_mut)
+                    {
+                        for lead in proposals.iter_mut() {
+                            *lead = crate::director::lead_summary(lead);
+                        }
+                    }
+                    data.insert("lookup".into(),json!("agent guide, agent updates, show P-번호, show T-번호 --history, show index, list questions, list hypotheses. next가 있으면 --cursor와 함께 조회"));
+                }
+                data.insert("task".into(), view);
                 data.insert("pending_checks".into(), json!(task.pending_checks(ctx)?));
                 return Ok(Value::Object(data));
             }
@@ -482,7 +544,8 @@ impl Lab {
                 let id = format!("R-{}", self.requests.len() + 1);
                 let r = Request {
                     id: id.clone(),
-                    task: task.id.clone(),
+                    task: Some(task.id.clone()),
+                    commit: None,
                     text: need(&o, "text")?.into(),
                     reason: need(&o, "reason")?.into(),
                     resume: need(&o, "resume")?.into(),
@@ -523,7 +586,7 @@ impl Lab {
                 if self
                     .requests
                     .values()
-                    .any(|r| r.task == task.id && r.answer.is_none())
+                    .any(|r| r.task.as_ref() == Some(&task.id) && r.answer.is_none())
                 {
                     task.problem = Some("답변 대기 · 응답 후 재개".into());
                 }

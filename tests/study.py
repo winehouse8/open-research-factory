@@ -38,7 +38,7 @@ def add_doc(uid,title,meta,body,*,description=None):
 
 def create_hyp(uid,ref='Q-001',direction='평균 증가',parent=None):
     h=dict(condition='같은 예산',control='무작위',prediction=direction,against='평균 감소',alternative='표본 수 차이',origin=parent or task['id'])
-    meta=f'x-rf-questions: [{ref}]\nx-rf-hold: false\nx-rf-evidence: 미판별\n'
+    meta=f'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [{ref}]\nx-rf-hold: false\nx-rf-evidence: 미판별\n'
     add_doc(uid,'중복 제거와 '+direction,meta,'[질문](../questions/'+ref+'.md)\n'+'\n'.join(h.values())+
           (f'\n[출발 가설]({parent}.md)' if parent else ''))
     return h

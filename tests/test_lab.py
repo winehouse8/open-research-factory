@@ -86,7 +86,7 @@ class Opening(Lab):
                 ('H-002','H-001','hypotheses/H-002.md','x-rf-id'),
                 ('../questions/Q-001.md','missing.md','hypotheses/H-002.md','missing.md'),
                 ('x-rf-hold: false','x-rf-hold: 8','hypotheses/H-001.md','x-rf-hold'),
-                ('x-rf-hold: false','x-rf-hold: false\nx-rf-uses: [{ref: "H-002@3", role: 전제}]',
+                ('x-rf-hold: false','x-rf-hold: false\nx-rf-uses: [{ref: "H-002@3", role: 전제, argument: 1}]',
                  'hypotheses/H-001.md','H-002@3')]:
             file=self.root/'research'/filename
             file.write_text(file.read_text().replace(old,new))
@@ -98,15 +98,15 @@ class Opening(Lab):
             self.git('reset','--hard',base)
         f=self.root/'research/hypotheses/H-002.md'
         orig=f.read_text()
-        for change in ['x-rf-hold: true','x-rf-uses: [{ref: "H-001@7", role: 전제}]']:
+        for change in ['x-rf-hold: true','x-rf-uses: [{ref: "H-001@7", role: 전제, argument: 1}]']:
             f.write_text(orig.replace('x-rf-hold: false','x-rf-hold: false\n'+change)+'\n[근거](H-001.md)\n')
             self.commit()
             self.assertIn('H-002.md',self.cli('status')['problem'])
             self.assertIn('H-002.md',self.cli('show','H-002',fail=True))
             self.assertEqual(self.cli('show','Q-001')['id'],'Q-001')
             self.assertEqual(self.cli('show','H-001')['importance'],1)
-            self.assertNotIn(('revisit','H-002'),self.probabilities())
-            self.assertIn(('discover-question',None),self.probabilities())
-        self.weights(0,100,0,0)
+            self.assertNotIn(('revisit','H-002'),self.choices())
+            self.assertIn(('discover-question',None),self.choices())
+        self.prefer='discover-question'
         self.cli('set','mode','running')
         self.assertEqual(self.pulse('unaffected')['task'],'T-1')

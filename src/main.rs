@@ -1,5 +1,6 @@
 mod api;
 mod control;
+mod director;
 mod evidence;
 mod merge;
 mod provider;

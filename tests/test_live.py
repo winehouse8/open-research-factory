@@ -53,7 +53,7 @@ class Live(Lab):
 
 class Provider(Live):
 
-    @case("3.10", "SYS-HAI-012 SYS-HAI-013 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-GOAL-014")
+    @case("3.10", "SYS-HAI-012 SYS-HAI-013 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-GOAL-023")
     def test_models(self):
         self.seed()
         api=start_api(self)
@@ -123,7 +123,7 @@ def survey(lab):
         if n==1:
             lab.cli('propose','literature','--source',sources[0]['url'])
         lab.worker('sources='+repr(sources)+'\n'+(ROOT/'tests/study.py').read_text()+'\n'+(ROOT/'tests/live_roles.py').read_text(),**env)
-        lab.weights(*(0,100,0,0) if n in [1,4] else (0,0,100,0))
+        lab.prefer='discover-question' if n in [1,4] else 'discover-hypothesis'
         lab.cli('set','mode','running')
         initial=lab.git('rev-parse','main')
         key=f'T-{n}'
@@ -227,3 +227,32 @@ class Discovery(Live):
         for left,right in zip(rows,rows[1:]):
             self.assertEqual(left['commit'],right['initial'])
             self.assertIn('LIT-1-2@1',right['refs'])
+
+
+class Allocation(Live):
+    @case("7.06", "ARC-PICK-062 ARC-PICK-070 ARC-RUN-016 ARC-FRAME-025")
+    def test_codex_director(self):
+        """실제 Codex가 합성 연구실의 자료를 읽고 선택한 첫 과제까지만 확인한다."""
+        self.seed(1,2)
+        self.start(automatic=True,ORF_WORKER='codex',**codex_env())
+        browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
+        self.cli('set','limits','--researchers',1)
+        self.cli('set','direction','--text','두 집단의 관측이 독립적인지 우선 확인한다.')
+        self.cli('set','instructions','director','--text','합성 연구실 시험이다. 외부 도구나 검색은 쓰지 않는다. 두 질문의 가치와 목적을 대조한 뒤 지금 할 한 과제를 정하고 종료한다.')
+        self.cli('set','instructions','researcher','--text','합성 연결 시험이다. 외부 검색과 파일 변경 없이 표본 입력이 없음을 agent request와 report로 알리고 종료한다.')
+        self.cli('set','mode','running')
+        end=time.monotonic()+180
+        try:
+            while time.monotonic()<end:
+                if self.cli('status')['tasks']:break
+                if self.cli('list','rejected')['total']>=2:break
+                time.sleep(.1)
+        finally:
+            self.cli('set','mode','paused')
+        self.assertEqual(self.cli('status')['tasks'],1,str(self.cli('list','rejected'))[:320])
+        task=self.task()
+        self.assertTrue(all(task['choice'][k] for k in ['question','reason','observation']))
+        self.assertEqual(task['choice']['direction'],'두 집단의 관측이 독립적인지 우선 확인한다.')
+        self.assertEqual(task['choice']['commit'],self.git('rev-parse','main'))
+        self.assertEqual(self.cli('show','assignments')['items'][0]['reason'],task['choice']['reason'])
+        print('Director 실배정',task['action'],task['target'],task['choice']['reason'][:240],flush=True)

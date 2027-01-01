@@ -22,6 +22,7 @@ fn text(v: &Value, k: &str) -> String {
 fn label(v: &Value) -> String {
     match v.as_str().unwrap_or("") {
         "researcher" => "연구자",
+        "director" => "Director",
         "research-reviewer" => "검토자",
         "assigned" => "배정",
         "started" => "착수",
@@ -90,7 +91,6 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
             let nav = format!(
                 r#"<nav data-lab="{name}"><a href="/?lab={name}" aria-label="{name} 연구실">{name}<span> 연구실</span></a>
     <a href="/?lab={name}&amp;id=intent">연구 목적</a>
-    <a href="/?lab={name}&amp;id=inbox">받은 편지함</a>
     <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
     <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
             );
@@ -104,7 +104,7 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
             )
             .unwrap_or_else(|e| {
                 format!(
-                    "<h1>조회 보류</h1><p class=\"warn\">{}</p>",
+                    r#"<h1>조회 보류</h1><p class="warn">{}</p><a href="/?lab={name}&amp;id=inbox">받은 편지함</a>"#,
                     esc(&e.to_string())
                 )
             });
@@ -129,10 +129,57 @@ fn view(
     let name = text(s, "lab");
     let owner = s["account"] == "operator";
     let mut html = String::new();
+    if matches!(id, None | Some("tasks" | "questions" | "inbox")) {
+        let s = read(&["status"])?;
+        write!(
+            html,
+            r#"<div class="top overview"><h1>{} <span class="pill">{}</span></h1>
+                <span class="meta">실행 중 {} · 대기 {} · 누적 과제 {}</span></div>{}"#,
+            if id == Some("inbox") {
+                "받은 편지함"
+            } else {
+                "연구 현황"
+            },
+            label(&s["mode"]),
+            s["active"],
+            s["waiting"],
+            s["tasks"],
+            alert(&s["problem"])
+        )?;
+        let pending = s["inbox"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| v.get("answer").is_some_and(Value::is_null))
+            .count();
+        html.push_str(r#"<nav class="tabs" aria-label="연구 현황 보기">"#);
+        for (key, title) in [
+            ("", "가설"),
+            ("questions", "연구 질문"),
+            ("tasks", "과제 이력"),
+            ("inbox", "받은 편지함"),
+        ] {
+            let suffix = if key.is_empty() {
+                String::new()
+            } else {
+                format!("&amp;id={key}")
+            };
+            let badge = if key == "inbox" && pending > 0 {
+                format!(r#" <span aria-hidden="true" class="badge">{pending}</span>"#)
+            } else {
+                String::new()
+            };
+            write!(
+                html,
+                r#"<a href="/?lab={name}{suffix}"{}>{title}{badge}</a>"#,
+                current(id.unwrap_or_default() == key)
+            )?;
+        }
+        html.push_str("</nav>");
+    }
     match id {
         Some("settings") => settings(&mut html, &read(&["show", "settings"])?, owner)?,
         Some("inbox") => {
-            html.push_str("<h1>받은 편지함</h1>");
             let inbox = read(&["list", "inbox", "--limit", "1000000"])?;
             let items = inbox["items"].as_array().context("편지함 없음")?;
             if items.is_empty() {
@@ -140,7 +187,7 @@ fn view(
             }
             for item in items.iter().rev() {
                 let rid = text(item, "id");
-                let request = rid.starts_with("R-");
+                let request = item.get("answer").is_some();
                 let kind = if !request {
                     "알림"
                 } else if item["answer"].is_null() {
@@ -164,6 +211,15 @@ fn view(
                         alert(&t["problem"])
                     )?;
                 }
+                if let Some(commit) = item["commit"].as_str() {
+                    for key in item["related"].as_array().into_iter().flatten() {
+                        let key = val(key);
+                        write!(
+                            html,
+                            r#"<a href="/?lab={name}&amp;id={key}&amp;at={commit}">{key} 원문</a> "#
+                        )?;
+                    }
+                }
                 write!(html, "<p>{kind} · {}</p>", text(item, "answer"))?;
                 if request && owner && item["answer"].is_null() {
                     write!(
@@ -178,16 +234,7 @@ fn view(
             html.push_str("<h1>연구 단서</h1>");
             if owner {
                 html.push_str("<p>문헌은 제목, 식별자 또는 원문 주소로 제안할 수 있습니다. 경로만 적으면 파일은 전송되지 않습니다.</p>");
-                for (kind, title, field) in [
-                    ("literature", "문헌", "source"),
-                    ("question", "질문", "text"),
-                    ("hypothesis", "가설", "text"),
-                ] {
-                    write!(
-                        html,
-                        r#"<form data-cmd="propose {kind}"><label>{title} 제안<textarea name="{field}" required></textarea></label><button>{title} 보내기</button></form>"#
-                    )?;
-                }
+                html.push_str(r#"<form data-cmd="propose"><label>단서 종류<select name="positional"><option value="literature">문헌</option><option value="question">연구 질문</option><option value="hypothesis">가설</option></select></label><label>제안 내용<textarea required name="text"></textarea></label><small>검토 후 연구 기록에 반영됩니다.</small><button>제안 보내기</button></form>"#);
             }
             for p in read(&["list", "proposals", "--limit", "1000000"])?["items"]
                 .as_array()
@@ -270,21 +317,52 @@ fn view(
                 text(&t, "condition"),
                 alert(&t["problem"]),
                 t["choice"]["version"],
-                t["sample"].as_f64().map_or_else(
-                    || "추첨 없이 근거 확인".to_string(),
-                    |x| format!("추첨값 {x:.4}")
-                )
+                if t["action"] == "verify" {
+                    "근거 확인"
+                } else {
+                    "Director 배정"
+                }
             )?;
-            for x in t["choice"]["choices"]
+            let choice = &t["choice"];
+            if choice["reason"].is_string() {
+                for (key, title) in [
+                    ("question", "풀려던 의문"),
+                    ("reason", "지금 고른 이유"),
+                    ("observation", "판단을 바꿀 관측"),
+                    ("direction", "당시 PI 방향"),
+                ] {
+                    if !text(choice, key).is_empty() {
+                        write!(
+                            html,
+                            "<p><strong>{title}</strong> {}</p>",
+                            text(choice, key)
+                        )?;
+                    }
+                }
+                write!(
+                    html,
+                    "<p>당시 Exploration 목표 {}%</p>",
+                    choice["exploration"]
+                )?;
+            }
+            for (i, ms) in t["review_wait_ms"]
                 .as_array()
-                .context("선택 이력 없음")?
+                .into_iter()
+                .flatten()
+                .enumerate()
             {
                 write!(
                     html,
-                    "<span class=\"meta\">{} {} {:.2}%　</span>",
-                    label(&x["action"]),
-                    text(x, "target"),
-                    x["probability"].as_f64().unwrap_or_default() * 100.
+                    "<small>검토 {}차 대기 {}초</small>",
+                    i + 1,
+                    ms.as_u64().unwrap_or(0) / 1000
+                )?;
+            }
+            if let Some(since) = t["waiting_since"].as_u64() {
+                write!(
+                    html,
+                    "<small>검토 대기 중 {}초</small>",
+                    crate::task::now().saturating_sub(since) / 1000
                 )?;
             }
             write!(
@@ -399,43 +477,27 @@ fn view(
             html.push_str("</ol></section>");
         }
         None | Some("questions" | "tasks") => {
-            let s = read(&["status"])?;
-            write!(
-                html,
-                r#"<div class="top overview"><h1>연구 현황 <span class="pill">{}</span></h1>
-                <span class="meta">실행 중 {} · 대기 {} · 누적 과제 {}</span></div>{}"#,
-                label(&s["mode"]),
-                s["active"],
-                s["waiting"],
-                s["tasks"],
-                alert(&s["problem"])
-            )?;
-            if let Some(requests) = s["inbox"].as_array().filter(|r| !r.is_empty()) {
-                write!(
-                    html,
-                    r#"<a class="requests" href="/?lab={name}&amp;id=inbox">받은 요청과 알림 {}건</a>"#,
-                    requests.len()
-                )?;
-            }
-            html.push_str(r#"<nav class="tabs" aria-label="연구 현황 보기">"#);
-            for (key, title) in [
-                ("", "가설"),
-                ("questions", "연구 질문"),
-                ("tasks", "과제 이력"),
-            ] {
-                let suffix = if key.is_empty() {
-                    String::new()
-                } else {
-                    format!("&amp;id={key}")
-                };
-                write!(
-                    html,
-                    r#"<a href="/?lab={name}{suffix}"{}>{title}</a>"#,
-                    current(id.unwrap_or_default() == key)
-                )?;
-            }
-            html.push_str("</nav>");
             if id == Some("tasks") {
+                assignments(
+                    &mut html,
+                    &name,
+                    &read(&["show", "assignments"])?,
+                    &read(&["show", "strategy"])?,
+                )?;
+                let refused = read(&["list", "rejected"])?;
+                if refused["total"] != 0 {
+                    html.push_str("<details><summary>배정하지 못한 이유</summary>");
+                    for v in refused["items"].as_array().into_iter().flatten() {
+                        write!(
+                            html,
+                            "<p>{} · {} {}</p>",
+                            text(v, "target"),
+                            text(v, "reason"),
+                            text(&v["proposal"], "question")
+                        )?;
+                    }
+                    html.push_str("</details>");
+                }
                 html.push_str("<section><h2>과제 이력</h2>");
                 let tasks = read(&["list", "tasks", "--limit", "1000000"])?;
                 if tasks["total"] == 0 {
@@ -445,14 +507,19 @@ fn view(
                     write!(
                         html,
                         r#"<div class="entry"><div class="row"><a href="/?lab={name}&amp;id={}">{} · {} {}</a><b>{}</b></div>
-       <small>{} · {}건의 선택지</small>{}</div>"#,
+       <p>{}</p><small>{} · {}</small>{}</div>"#,
                         text(t, "id"),
                         text(t, "id"),
                         label(&t["action"]),
                         text(t, "target"),
                         label(&t["stage"]),
+                        text(&t["choice"], "question"),
                         label(&t["role"]),
-                        t["choice"]["choices"].as_array().map_or(0, Vec::len),
+                        if t["problem"].is_string() {
+                            "대기".into()
+                        } else {
+                            label(&t["stage"])
+                        },
                         alert(&t["problem"])
                     )?;
                 }
@@ -495,7 +562,12 @@ fn view(
                 )?;
             }
             let commit = text(&d, "commit");
-            for link in d["uses"].as_array().into_iter().flatten() {
+            for link in d["uses"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|l| d["type"] != "Hypothesis" || l["role"] == "발상")
+            {
                 let source = text(link, "ref");
                 let route = source.replace('#', "%23");
                 write!(
@@ -503,6 +575,21 @@ fn view(
                     r#"<p>{} · <a href="/?lab={name}&amp;id={route}&amp;at={commit}">{source}</a></p>"#,
                     text(link, "role")
                 )?;
+            }
+            if d["type"] == "Question" {
+                for id in d["related"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .filter(|id| id.starts_with("Q-"))
+                {
+                    let key = esc(id);
+                    write!(
+                        html,
+                        r#"<p>관련 질문 · <a href="/?lab={name}&amp;id={key}&amp;at={commit}">{key}</a></p>"#
+                    )?;
+                }
             }
             if owner && d["allowed"].as_array().is_some_and(|a| !a.is_empty()) {
                 let key = text(&d, "id");
@@ -521,13 +608,6 @@ fn view(
                     html,
                     r#"<form data-cmd="set active {key} {flag}" data-version="{version}"><button>{name}</button></form>"#
                 )?;
-                if d["type"] == "Hypothesis" {
-                    write!(
-                        html,
-                        r#"<form data-cmd="set priority {key}" data-version="{version}"><label>활용 우선순위<input type="number" name="positional" value="{}" required></label><button>우선순위 저장</button></form>"#,
-                        d["priority"]
-                    )?;
-                }
             }
             if let Ok(tasks) = read(&["list", "tasks", "--related", doc, "--limit", "1000000"]) {
                 for t in tasks["items"].as_array().into_iter().flatten().rev() {
@@ -554,12 +634,20 @@ fn current(active: bool) -> &'static str {
 fn idea_origins(html: &mut String, questions: &[Value], hypotheses: &[Value]) -> Result<()> {
     let mut discovery = [0, 0];
     let mut research = [0, 0];
+    let mut questions_revisited = [0, 0];
     let mut verify = [0, 0];
     let mut unknown = [0, 0];
     for (column, docs) in [questions, hypotheses].into_iter().enumerate() {
         for doc in docs {
             let row = match doc["origin"]["action"].as_str() {
                 Some("discover-question" | "discover-hypothesis") => &mut discovery,
+                Some("revisit")
+                    if doc["origin"]["target"]
+                        .as_str()
+                        .is_some_and(|id| id.starts_with("Q-")) =>
+                {
+                    &mut questions_revisited
+                }
                 Some("exploit" | "revisit") => &mut research,
                 Some("verify") => &mut verify,
                 _ => &mut unknown,
@@ -570,6 +658,7 @@ fn idea_origins(html: &mut String, questions: &[Value], hypotheses: &[Value]) ->
     html.push_str(r#"<table class="origins" aria-label="질문과 가설의 첫 등록"><thead><tr><th scope="col">처음 등록한 과제</th><th scope="col">질문</th><th scope="col">가설</th></tr></thead><tbody>"#);
     for (label, [q, h], always_show) in [
         ("기존 가설 연구", research, true),
+        ("질문 재검토", questions_revisited, false),
         ("발굴 과제", discovery, true),
         ("근거 확인", verify, false),
         ("과제 미확인", unknown, false),
@@ -611,11 +700,12 @@ fn question_list(html: &mut String, questions: &[Value]) -> Result<()> {
             r#"<article class="question" data-question="{}">
         <h3><span class="kind">연구 질문 <code>{}</code><small>{answer}</small></span>
         <a href="{}">{}</a></h3>
-        <details><summary>질문 배경</summary><p>{}</p></details>{}</article>"#,
+        {}<details><summary>질문 배경</summary><p>{}</p></details>{}</article>"#,
             text(q, "id"),
             text(q, "id"),
             text(q, "url"),
             text(q, "title"),
+            answer_summary(q),
             text(q, "description"),
             alert(&q["restriction"])
         )?;
@@ -644,20 +734,15 @@ fn hypothesis_list(
     html.push_str(r#"<div class="summary">"#);
     idea_origins(html, questions, items)?;
     let order = match sort {
-        Some("importance") => "importance",
         Some("novelty") => "novelty",
-        _ => "minimax",
+        _ => "importance",
     };
     write!(
         html,
         r#"<div><h2>가설 {}개</h2><nav class="sort" aria-label="가설 정렬">"#,
         items.len()
     )?;
-    for (key, title) in [
-        ("minimax", "Minimax"),
-        ("importance", "Importance"),
-        ("novelty", "Novelty"),
-    ] {
+    for (key, title) in [("importance", "Importance"), ("novelty", "Novelty")] {
         write!(
             html,
             r#"<a href="/?lab={name}&amp;sort={key}"{}>{title}</a>"#,
@@ -665,26 +750,12 @@ fn hypothesis_list(
         )?;
     }
     html.push_str("</nav>");
-    if order == "minimax" {
-        html.push_str("<small>두 순위 중 더 낮은 쪽이 좋은 가설부터 보여 줍니다.</small>");
-    }
     html.push_str(r#"</div></div><div class="research">"#);
     let rank = |h: &Value, key: &str| h[key].as_u64().filter(|n| *n > 0);
-    let score = |h: &Value| {
-        if order == "minimax" {
-            Some(rank(h, "importance")?.max(rank(h, "novelty")?))
-        } else {
-            rank(h, order)
-        }
-    };
     let mut sorted: Vec<_> = items.iter().collect();
-    sorted.sort_by_key(|h| score(h).unwrap_or(u64::MAX));
-    let mut position = 0;
-    for (index, h) in sorted.iter().enumerate() {
-        if index == 0 || score(h) != score(sorted[index - 1]) {
-            position = index + 1;
-        }
-        let place = score(h).map_or_else(|| "–".to_owned(), |_| position.to_string());
+    sorted.sort_by_key(|h| rank(h, order).unwrap_or(u64::MAX));
+    for h in sorted {
+        let place = rank(h, order).map_or_else(|| "–".to_owned(), |n| n.to_string());
         let hold = if h["hold"] == true { " · 보류" } else { "" };
         let hid = text(h, "id");
         write!(
@@ -769,6 +840,19 @@ fn related_research(
             r#"<div><code>{id}</code><a href="/?lab={name}&amp;id={id}&amp;at={commit}">{}</a></div>"#,
             text(peer, "title")
         )?;
+        if peer["cycles"].is_number() {
+            write!(
+                html,
+                "<small>{}{} · 완료 {}회</small>",
+                text(peer, "evidence"),
+                if peer["hold"] == true {
+                    " · 추가 연구 보류"
+                } else {
+                    ""
+                },
+                peer["cycles"]
+            )?;
+        }
         if let Some(background) = peer["description"].as_str() {
             write!(html, "<p>{}</p>", esc(background))?;
         }
@@ -815,6 +899,7 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
     }
     write!(html, "<p>{}</p>", text(d, "description"))?;
     if d["type"] == "Question" {
+        html.push_str(&answer_summary(d));
         related_research(html, name, &commit, &d["hypotheses"], "이 질문에 대한 가설")?;
     }
     if d["type"] == "Hypothesis" {
@@ -836,6 +921,10 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
             r#"<div class="verdict"><span class="evidence" data-state="{status}">{status}{hold}</span><span>{meaning}</span></div>"#
         )?;
     }
+    if d["type"] == "Hypothesis" {
+        write!(html, "<h2>현재 판단</h2><p>{}</p>", text(d, "assessment"))?;
+    }
+    relationships(html, name, d)?;
     let raw = d["text"].as_str().context("원문 없음")?;
     let (_, body) = crate::store::header(raw)?;
     let open = if matches!(d["type"].as_str(), Some("Question" | "Hypothesis")) {
@@ -862,19 +951,21 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
         c["usage"]["researchers"],
         c["researchers"]
     )?;
-    if !owner {
-        write!(
-            html,
-            "<section>읽기 전용 · 연구 범위<p>{}</p></section>",
-            text(c, "scope")
-        )?;
-        return Ok(());
-    }
     let model = match c["provider"].as_str() {
         Some("codex") => "연결됨 · Codex",
         Some("local") => "연결됨 · 로컬 모델 API",
         _ => "연결 안 됨",
     };
+    if !owner {
+        write!(
+            html,
+            "<section>읽기 전용 · 연구 모델 {model}<p>연구 범위 {}</p><p>PI의 현재 연구 방향 {}</p><p>Exploration 목표 {}%</p></section>",
+            text(c, "scope"),
+            text(c, "direction"),
+            c["exploration"]
+        )?;
+        return Ok(());
+    }
     write!(
         html,
         r#"<section><h2>연구 모델</h2><p>{model}</p>
@@ -895,20 +986,18 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
     <form data-cmd="set limits" data-version="{version}"><h2>연구자</h2>
     <label>동시에 실행할 연구자 수<input type="number" name="researchers" min="1" required value="{}"></label>
     <button>연구자 수 저장</button></form>
-    <form data-cmd="set selection" data-version="{version}"><h2>연구 선택 비율</h2><small>합계 100% 또는 모두 0%</small>"#,
+    <form data-cmd="set direction" data-version="{version}"><label>PI의 현재 연구 방향<textarea name="text" required>{}</textarea></label><button>방향 저장</button><button value="clear" formnovalidate>방향 지우기</button></form>
+    <form data-cmd="set exploration" data-version="{version}"><label>Exploration 목표 (%)<input type="number" min="0" step="any" max="100" name="positional" value="{}" required></label><small>Director가 연구를 고를 때 참고합니다. 멈추려면 일시정지를 사용하세요.</small><button>목표 저장</button></form>"#,
         text(c, "scope"),
-        c["researchers"]
+        c["researchers"],
+        text(c, "direction"),
+        c["exploration"]
     )?;
-    for key in crate::control::ACTIONS {
-        write!(
-            html,
-            r#"<label>{} (%)<input type="number" min="0" step="any" max="100" name="{key}" value="{}" required></label>"#,
-            label(&Value::from(key)),
-            c["selection"][key]
-        )?;
-    }
-    html.push_str("<button>비율 저장</button></form>");
-    for role in [crate::api::RESEARCHER, crate::api::REVIEWER] {
+    for role in [
+        crate::api::DIRECTOR,
+        crate::api::RESEARCHER,
+        crate::api::REVIEWER,
+    ] {
         write!(
             html,
             r#"<form data-cmd="set instructions {role}" data-version="{version}"><label>{} 추가 지침<textarea name="text" required>{}</textarea></label><button>지침 저장</button><button value="clear" formnovalidate>지침 지우기</button></form>"#,
@@ -916,5 +1005,109 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
             text(&c["instructions"], role)
         )?;
     }
+    Ok(())
+}
+
+fn answer_summary(q: &Value) -> String {
+    let field = |key: &str, none: &str| {
+        if q[key].as_str().is_some_and(|v| !v.trim().is_empty()) {
+            text(q, key)
+        } else {
+            none.into()
+        }
+    };
+    format!(
+        r#"<p><b>현재 답</b> {}</p><p><b>남은 의문</b> {}</p>"#,
+        field("answer", "아직 검토된 답이 없습니다."),
+        field("open", "아직 기록하지 않았습니다.")
+    )
+}
+
+fn assignments(html: &mut String, name: &str, v: &Value, strategy: &Value) -> Result<()> {
+    let direction = text(v, "direction");
+    let ratio = if let Some(p) = v["percent"].as_f64() {
+        format!("{}/{}건 ({p:.1}%)", v["explored"], v["total"])
+    } else {
+        "배정 기록 없음".into()
+    };
+    write!(
+        html,
+        r#"<section class="assignments"><h2>연구 배정</h2><p><b>PI의 현재 연구 방향</b> {}</p><p>Exploration 목표 {}% · 최근 {ratio}</p>"#,
+        if direction.is_empty() {
+            "지정하지 않음"
+        } else {
+            &direction
+        },
+        v["goal"]
+    )?;
+    if strategy["text"].is_string() {
+        write!(
+            html,
+            r#"<details><summary>Director의 현재 전략</summary><p>{}</p></details>"#,
+            text(strategy, "text")
+        )?;
+    }
+    if v["total"] != 0 {
+        html.push_str("<details><summary>최근 선택과 이유</summary>");
+        for item in v["items"].as_array().into_iter().flatten() {
+            let id = text(item, "task");
+            write!(
+                html,
+                r#"<div class="entry"><a href="/?lab={name}&amp;id={id}">{id} · {} {}</a><p>{}</p><small>{}</small></div>"#,
+                label(&item["action"]),
+                text(item, "target"),
+                text(item, "question"),
+                text(item, "reason")
+            )?;
+        }
+        html.push_str("</details>");
+    }
+    html.push_str("</section>");
+    Ok(())
+}
+
+fn relationships(html: &mut String, name: &str, d: &Value) -> Result<()> {
+    let args = d["arguments"].as_object().into_iter().flatten();
+    let reverse = d["used_by"].as_array().into_iter().flatten();
+    if args.clone().next().is_none() && reverse.clone().next().is_none() {
+        return Ok(());
+    }
+    let commit = text(d, "commit");
+    let id = text(d, "id");
+    html.push_str(r#"<details class="graph"><summary>논증과 연결된 기록</summary>"#);
+    for (number, links) in args {
+        write!(html, r#"<div class="argument"><h3>논증 {number}</h3>"#)?;
+        for item in links.as_array().into_iter().flatten() {
+            let source = text(item, "ref");
+            let route = source.replace('#', "%23");
+            write!(
+                html,
+                r#"<p>{} · <a href="/?lab={name}&amp;id={route}&amp;at={commit}">{source}</a> {}</p>"#,
+                text(item, "role"),
+                text(item, "title")
+            )?;
+            if item["refuted"] == true {
+                let target = source.split('@').next().unwrap_or_default();
+                write!(
+                    html,
+                    r#"<p class="warn">인용 당시 {} → <a href="/?lab={name}&amp;id={target}&amp;at={commit}">현재 반증</a> · 이 논증의 전제를 확인하세요.</p>"#,
+                    text(item, "cited_evidence")
+                )?;
+            }
+        }
+        write!(html, "<strong>↓ 예측 {id}</strong></div>")?;
+    }
+    for other in reverse {
+        let target = text(other, "id");
+        let rev = &other["version"];
+        write!(
+            html,
+            r#"<p>{} → <a href="/?lab={name}&amp;id={target}&amp;at={commit}">{target}@{rev} 논증 {}</a>의 {}</p>"#,
+            text(other, "ref"),
+            other["argument"],
+            text(other, "role")
+        )?;
+    }
+    html.push_str("</details>");
     Ok(())
 }

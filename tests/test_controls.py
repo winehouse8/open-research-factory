@@ -84,7 +84,7 @@ class Controls(Lab):
     def test_related(self):
         self.seed(2)
         self.doc('LIT-001','x-rf-results: [R1]\n')
-        self.doc('EXP-001','x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]\n',
+        self.doc('EXP-001','x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}]\n',
                  '[원문](../../literature/LIT-001.md)')
         commit=self.commit()
         p=self.cli('propose','question','--related','H-001','--text','독립성')

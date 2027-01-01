@@ -222,7 +222,7 @@ else:
             self.pulse('author2')
         old=self.await_task(lambda t:t['role']=='research-reviewer','T-2')['submitted']
         self.assertEqual(self.cli('show','settings')['usage']['reviewers'],1)
-        self.assertIsNone(self.pulse('blocked')['task'])
+        self.assertIsNone(self.pulse('blocked',resume_only=True)['task'])
         self.cli('set','scope','--text','판정')
         self.await_task(lambda t:t['stage']=='done')
         head=self.git('rev-parse','main')

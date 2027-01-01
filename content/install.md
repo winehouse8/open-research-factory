@@ -168,8 +168,8 @@ HAI는 검토된 `title`과 `description`을 그대로 보여 준다. [작성과
 
 | `type` | 기계가 읽을 추가 값 |
 |---|---|
-| `Question` | 답의 근거는 가설이 없어도 `x-rf-uses`에 적는다. 관련 가설 목록은 가설 쪽에서 찾는다. |
-| `Hypothesis` | `x-rf-questions`는 관련 질문 ID 한 개 이상의 목록이다. `x-rf-evidence`는 미판별·조건부 지지·근거 상충·반증 중 하나다. `x-rf-hold`는 추가 연구를 보류했을 때만 `true`, 그 외에는 `false`다. |
+| `Question` | 검토할 답과 남은 의문은 각각 `x-rf-answer`와 `x-rf-open`에 한 문장씩 쓴다. 아직 확인한 답이 없으면 답은 생략한다. 답의 근거는 가설이 없어도 `x-rf-uses`에 적는다. 관련 가설 목록은 가설 쪽에서 찾는다. |
+| `Hypothesis` | `x-rf-assessment`에는 근거로 판단할 수 있는 범위와 남은 한계를 한 문단으로 쓴다. `x-rf-questions`는 관련 질문 ID 한 개 이상의 목록이다. `x-rf-evidence`는 미판별·조건부 지지·근거 상충·반증 중 하나다. `x-rf-hold`는 추가 연구를 보류했을 때만 `true`, 그 외에는 `false`다. |
 | `Literature` | `x-rf-results`에 개별 결과 ID를 중복 없이 나열한다. 검색 범위만 남길 때는 빈 목록을 쓴다. |
 | `Experiment` | 실험 전체는 실험 ID로 참조한다. 개별 결과를 인용할 때는 `x-rf-results`에 결과 ID를 둔다. |
 | `Ranking` | `x-rf-importance`와 `x-rf-novelty`는 각 1위부터 시작하는 가설 ID 목록이다. 반증·보류된 가설도 순위를 유지한다. |
@@ -185,13 +185,15 @@ x-rf-id: H-003
 x-rf-rev: 2
 x-rf-questions: [Q-001]
 x-rf-evidence: 반증
+x-rf-assessment: 중복을 표시해도 과신이 줄지 않았다. 다른 측정 조건은 확인하지 않았다.
 x-rf-hold: false
 x-rf-uses:
-  - {ref: "LIT-001@2#R1", role: 반례}
-  - {ref: "EXP-002@1", role: 전제}
+  - {ref: "LIT-001@2#R1", role: 반례, argument: 1}
+  - {ref: "EXP-002@1", role: 전제, argument: 1}
 ---
 ```
 
+- 가설에서는 전제·반례·원자료마다 1 이상의 정수 `argument`를 적는다. 함께 쓰는 근거에 같은 번호를 붙인다. 서로 독립적인 설명이면 다른 번호를 쓴다. 본문에서 논증 번호별로 어떤 조건에서 관측이 예측으로 이어지는지 설명한다. 예측은 그대로 두고 새로운 설명을 더할 수 있다. 질문과 발상의 출처에는 번호가 필요 없다.
 - 현재 판단에 사용한 원본만 `x-rf-uses`에 적는다. `ref`는 `ID@판본`이며 개별 결과에는 `#결과ID`를 붙인다. 문헌 결과는 반드시 결과까지 지정한다. `role`은 전제·반례·원자료·발상 중 하나다. 원자료가 같으면 최초 관측으로 연결한다. 인용이 없으면 이 목록은 생략할 수 있다.
 - 본문에서는 `[LIT-001@2#R1](../literature/LIT-001.md)`처럼 원본에 상대 링크를 걸고 해당 결과를 왜 사용했는지 쓴다. 예전 인용과 판정 이유는 이력에 남긴다. 역방향 목록은 따로 쓰지 않는다.
 - 실험별로 이번 제출 전 마지막으로 측정한 시도 ID(예: `A-2`)를 `x-rf-results`에 포함한다. `orf list attempts`의 `code_commit`은 시작 당시 작업 사본, `result_commit`은 측정을 마칠 때의 결과표, `submission`은 해당 시도 이후 처음 등록한 제출본이다. 외부 코드와 입력은 `--code`, `--input`에 재현 가능한 판본을 적는다.

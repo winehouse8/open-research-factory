@@ -18,8 +18,20 @@ class EndToEnd(Lab):
         self.doc('EXP-001','x-rf-results: [raw, mean]\n',
                  '표본 '+json.dumps([['A',2],['A',2],['B',other]])+f'\n평균 {7 if other==4 else 1}\n')
         self.commit()
-        self.weights(100,0,0,0)
-        self.worker((ROOT/'tests/research.py').read_text(),automatic=True,ORF_FAULT='after_merge')
+        self.worker((ROOT/'tests/research.py').read_text(),automatic=True,ORF_FAULT='after_merge',director="""
+if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
+    call('agent','defer','--reason','같은 표본의 독립성 확인 중','--resume','다음 표본')
+else:
+    why='표본이 독립적인지 확인'
+    if ctx['recent']['total']:
+        assert any(x['reviewed'] and x['task']=='T-1' for x in ctx['updates']['items'])
+        old=call('show','T-1','--history')
+        assert any(e['detail'].get('decision')=='revise' for e in old['history'])
+        mean=call('show','EXP-001')['text'].split('평균 ')[-1].splitlines()[0]
+        why='평균 '+mean+'에 따른 후속 대조'
+    call('agent','assign','exploit','--target','H-001','--question','독립 표본의 평균은 4 이상인가?',
+         '--reason',why,'--observation','독립 표본의 평균이 4 미만')
+""")
         self.cli('set','mode','running')
         try:
             self.assertEqual(self.server.wait(timeout=14),86)
@@ -33,11 +45,10 @@ class EndToEnd(Lab):
         while self.cli('status')['tasks']<2:
             self.assertLess(time.monotonic(),deadline)
             time.sleep(.05)
-        # 새 배정만 끈다. 두 번째 과제의 실행·검토·병합은 계속 자동 진행한다.
-        self.weights(0,0,0,0)
         t=self.await_task(lambda t:t['stage']=='done','T-2',timeout=10)
         self.cli('set','mode','paused')
         self.assertEqual(t['choice']['commit'],first)
+        self.assertIn('평균 '+('5' if other==8 else '3'),t['choice']['reason'])
         self.assertEqual(self.cli('show','H-001')['cycles'],2)
         self.assertEqual(self.cli('status')['tasks'],2)
         self.assertEqual(self.cli('status')['runs'],6)

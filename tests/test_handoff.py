@@ -41,7 +41,7 @@ observe('직접 쓰기 거절')
         self.assertNotEqual(t['submitted'],original)
         self.assertFalse((self.root/'attack').exists())
 
-    @case("2.03", "ARC-FRAME-008 ARC-FRAME-015 ARC-FRAME-016 ARC-GOAL-014 ARC-REVIEW-003 ARC-REVIEW-014")
+    @case("2.03", "ARC-FRAME-008 ARC-FRAME-015 ARC-FRAME-016 ARC-GOAL-023 ARC-REVIEW-003 ARC-REVIEW-014")
     def test_permissions(self):
         self.seed()
         self.worker("""
@@ -194,7 +194,7 @@ print(task['id'],'중복과 늦은 응답 거절',file=__import__('sys').stderr,
         self.assertEqual([e['event'] for e in t['history']].count('started'),1)
         self.assertIn('interrupted',[e['event'] for e in t['history']])
         self.assertTrue(self.task('T-2')['run'])
-        self.assertNotIn(('exploit','H-001'),self.probabilities())
+        self.assertNotIn(('exploit','H-001'),self.choices())
         t=self.run_agent('retry','assigned')
         self.wait_log('T-1 중복과 늦은 응답 거절')
         t=self.task()

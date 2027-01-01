@@ -2,7 +2,7 @@
 use crate::{
     api::{Lab, RESEARCHER, REVIEWER},
     store::{self, git},
-    task::{Stage, Task, WORKSPACE_BLOCKED},
+    task::{Stage, WORKSPACE_BLOCKED},
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -15,12 +15,18 @@ use std::{
 
 struct Session {
     name: String,
-    idx: usize,
+    idx: Option<usize>,
     run: u64,
     token: String,
     child: Child,
     context: Value,
     diagnostic: Option<std::sync::mpsc::Receiver<String>>,
+}
+struct SessionInfo {
+    idx: Option<usize>,
+    run: u64,
+    author: bool,
+    context: Value,
 }
 enum Worker {
     Codex,
@@ -70,8 +76,11 @@ impl Runtime {
             .iter()
             .find(|s| s.token == token && s.name == name)
             .context("인증 실패")?;
+        let Some(idx) = session.idx else {
+            return lab.direct(root, &self.state, name, &session.context, args);
+        };
         lab.agent(
-            (session.idx, session.run),
+            (idx, session.run),
             &session.context,
             args,
             root,
@@ -79,7 +88,7 @@ impl Runtime {
             &self.workspace(name),
         )
     }
-    pub fn reap(&mut self, name: &str, lab: &mut Lab) -> Result<()> {
+    pub fn reap(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<()> {
         let mut i = 0;
         while i < self.sessions.len() {
             let s = &mut self.sessions[i];
@@ -87,7 +96,47 @@ impl Runtime {
                 && let Some(status) = s.child.try_wait()?
             {
                 let s = self.sessions.swap_remove(i);
-                let task = &mut lab.tasks[s.idx];
+                let Some(idx) = s.idx else {
+                    let basis = &s.context["basis"];
+                    let accepted = lab
+                        .tasks
+                        .iter()
+                        .filter(|t| t.choice["round"] == s.run)
+                        .count();
+                    if lab.notice.is_none()
+                        && accepted < basis["slots"].as_u64().unwrap_or(0) as usize
+                        && basis["commit"] == store::head(root)?
+                        && basis["version"] == lab.settings.version
+                    {
+                        let error = s
+                            .diagnostic
+                            .and_then(|rx| {
+                                rx.recv_timeout(std::time::Duration::from_millis(100)).ok()
+                            })
+                            .unwrap_or_else(|| {
+                                format!(
+                                    "Director가 남은 자리의 배정이나 보류 이유를 남기지 않고 종료됨 · {status}"
+                                )
+                            });
+                        lab.rejected
+                            .push(json!({"round":s.run,"reason":error,"interrupted":true,"accepted":accepted}));
+                        if accepted == 0
+                            && lab.rejected.iter().any(|v| {
+                                v["interrupted"] == true
+                                    && v["accepted"] == 0
+                                    && v["round"] == s.run - 1
+                            })
+                        {
+                            lab.defer(
+                                &store::head(root)?,
+                                &error,
+                                "역할 연결을 점검한 뒤 재개하거나 새 단서를 제공하세요",
+                            );
+                        }
+                    }
+                    continue;
+                };
+                let task = &mut lab.tasks[idx];
                 if task.run == Some(s.run) {
                     let repeated = task
                         .history
@@ -108,7 +157,8 @@ impl Runtime {
                         let id = format!("R-{}", lab.requests.len() + 1);
                         let r = crate::task::Request {
                             id: id.clone(),
-                            task: task.id.clone(),
+                            task: Some(task.id.clone()),
+                            commit: None,
                             text: "역할 실행 환경을 점검해 주세요".into(),
                             reason: format!("{} 연속 종료 · {reason}", task.role),
                             resume: "실행 환경 점검 후 답변".into(),
@@ -125,8 +175,11 @@ impl Runtime {
         }
         for (idx, t) in lab.tasks.iter_mut().enumerate() {
             if t.run.is_some()
-                && !self.sessions.iter().any(|s| s.name == name && s.idx == idx)
-                && self.guard(name, t)?.is_some()
+                && !self
+                    .sessions
+                    .iter()
+                    .any(|s| s.name == name && s.idx == Some(idx))
+                && self.guard(name, &t.id)?.is_some()
             {
                 t.interrupt("서버 재시작 후 이전 실행 종료 확인");
             }
@@ -134,24 +187,26 @@ impl Runtime {
         Ok(())
     }
     // 프로세스가 살아 있으면 서버 재시작 뒤에도 같은 작업 사본을 다시 열지 않는다.
-    fn guard(&self, name: &str, t: &Task) -> Result<Option<fs::File>> {
+    fn guard(&self, name: &str, id: &str) -> Result<Option<fs::File>> {
         let f = fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(self.state.join(format!("{name}-{}.lock", t.id)))?;
+            .open(self.state.join(format!("{name}-{id}.lock")))?;
         match fs2::FileExt::try_lock_exclusive(&f) {
             Ok(_) => Ok(Some(f)),
             Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
             Err(e) => Err(e.into()),
         }
     }
-    pub fn schedule(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
-        if lab.settings.mode != "running"
-            || (self.uses_codex() && lab.settings.provider != "codex")
-            || (lab.settings.provider == "codex" && crate::provider::codex_home().is_err())
-        {
+    fn ready(&self, lab: &Lab) -> bool {
+        lab.settings.mode == "running"
+            && (!self.uses_codex() || lab.settings.provider == "codex")
+            && (lab.settings.provider != "codex" || crate::provider::codex_home().is_ok())
+    }
+    fn resume(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
+        if !self.ready(lab) {
             return Ok(None);
         }
         if self.worker.is_some() {
@@ -163,7 +218,10 @@ impl Runtime {
                 }
                 if t.stage != Stage::Assigned
                     || (t.problem.is_some() && t.problem.as_deref() != Some(WORKSPACE_BLOCKED))
-                    || self.sessions.iter().any(|s| s.name == name && s.idx == idx)
+                    || self
+                        .sessions
+                        .iter()
+                        .any(|s| s.name == name && s.idx == Some(idx))
                 {
                     continue;
                 }
@@ -184,7 +242,47 @@ impl Runtime {
                 }
             }
         }
-        lab.reserve(root)
+        Ok(None)
+    }
+    pub fn schedule(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
+        let task = self.resume(name, lab, root)?;
+        if task.is_some()
+            || self.worker.is_none()
+            || lab.vacancies() == 0
+            || !self.ready(lab)
+            || self
+                .sessions
+                .iter()
+                .any(|s| s.name == name && s.idx.is_none())
+        {
+            return Ok(task);
+        }
+        let rev = store::head(root)?;
+        if lab.waiting(&rev) {
+            return Ok(None);
+        }
+        let Some(lock) = self.guard(name, "director")? else {
+            return Ok(None);
+        };
+        let work = self.workspace(name).join("director");
+        fs::create_dir_all(&work)?;
+        ensure!(work.canonicalize()? == work, "Director 작업 경로 오류");
+        let summary = lab.director_context(root, &rev)?;
+        lab.rounds += 1;
+        let context = json!({"summary":summary,"basis":lab.basis(&rev)});
+        self.spawn(
+            name,
+            root,
+            &work,
+            lock,
+            SessionInfo {
+                idx: None,
+                run: lab.rounds,
+                author: false,
+                context,
+            },
+        )?;
+        Ok(None)
     }
     pub fn pulse(
         &mut self,
@@ -193,12 +291,34 @@ impl Runtime {
         root: &Path,
         args: &[String],
     ) -> Result<Value> {
-        ensure!(args.len() == 2 && args[0] == "pulse", "실행기 신호만 허용");
+        ensure!(
+            (2..=4).contains(&args.len()) && args[0] == "pulse",
+            "실행기 신호만 허용"
+        );
         let k = &args[1];
         if let Some(v) = lab.receipts.get(k) {
             return Ok(v.clone());
         }
-        let hit = self.schedule(name, lab, root)?;
+        // 수동 시나리오의 역할 입력도 운영과 같은 확정·점유 검사를 거친다.
+        let mut hit = self.resume(name, lab, root)?;
+        if hit.is_none()
+            && self.ready(lab)
+            && lab.vacancies() > 0
+            && let Some(action) = args.get(2)
+        {
+            let rev = store::head(root)?;
+            store::intent(root, &rev)?;
+            let target = args.get(3).cloned();
+            if lab
+                .plan(store::load(root, &rev)?.as_ref(), &rev)
+                .choices
+                .iter()
+                .any(|c| c.action == action && c.target == target)
+            {
+                lab.rounds += 1;
+                hit=Some(lab.accept(root,&lab.basis(&rev),action,target,json!({"question":"합성 실험의 결과","reason":"대조 조건 조사","observation":"가정과 다른 결과"}))?);
+            }
+        }
         let result = json!({"task":hit});
         lab.receipts.insert(k.clone(), result.clone());
         Ok(result)
@@ -250,7 +370,7 @@ impl Runtime {
         {
             return Ok(false);
         }
-        let Some(lock) = self.guard(name, t)? else {
+        let Some(lock) = self.guard(name, &t.id)? else {
             return Ok(false);
         };
         let dir = self.workspace(name);
@@ -314,9 +434,42 @@ impl Runtime {
         };
         let rank_check_required =
             !author && (rank_changed || crate::submission::needs_rank_check(t));
-        let context = json!({"review_checks":checks,"rank_changed":rank_changed,"rank_check_required":rank_check_required,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let files = if let Some(candidate) = &t.candidate {
+            crate::merge::changed(root, &rev, candidate)?
+        } else {
+            vec![]
+        };
+        let context = json!({"files":files,"review_checks":checks,"rank_changed":rank_changed,"rank_check_required":rank_check_required,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
+        self.spawn(
+            name,
+            root,
+            &work,
+            lock,
+            SessionInfo {
+                idx: Some(idx),
+                run,
+                author,
+                context,
+            },
+        )?;
+        Ok(true)
+    }
+    fn spawn(
+        &mut self,
+        name: &str,
+        root: &Path,
+        work: &Path,
+        lock: fs::File,
+        info: SessionInfo,
+    ) -> Result<()> {
+        let SessionInfo {
+            idx,
+            run,
+            author,
+            context,
+        } = info;
         let token = format!(
             "{:032x}{:032x}",
             rand::random::<u128>(),
@@ -325,16 +478,16 @@ impl Runtime {
         let worker = self.worker.as_ref().context("실행할 역할 프로그램 없음")?;
         let bin = env::current_exe()?;
         let mut cmd = match worker {
-            Worker::Codex => crate::provider::codex_session(&bin, author)?,
+            Worker::Codex => crate::provider::codex_session(&bin, author, idx.is_none())?,
             Worker::Program(path) => {
-                let mut cmd = isolated(path, &work, &self.state, root, author)?;
+                let mut cmd = isolated(path, work, &self.state, root, author)?;
                 cmd.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin");
                 cmd
             }
         };
-        cmd.current_dir(&work)
-            .env("HOME", &work)
-            .env("TMPDIR", &work)
+        cmd.current_dir(work)
+            .env("HOME", work)
+            .env("TMPDIR", work)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_AUTHOR_NAME", "ORF")
@@ -370,7 +523,7 @@ impl Runtime {
             diagnostic,
             context,
         });
-        Ok(true)
+        Ok(())
     }
 }
 #[cfg(target_os = "macos")]
@@ -419,11 +572,14 @@ impl Runtime {
             let copy = self.workspace(name).join(&t.id);
             if self.retained.contains(&copy)
                 || !copy.is_dir()
-                || self.sessions.iter().any(|s| s.name == name && s.idx == idx)
+                || self
+                    .sessions
+                    .iter()
+                    .any(|s| s.name == name && s.idx == Some(idx))
             {
                 continue;
             }
-            let Ok(Some(_lock)) = self.guard(name, t) else {
+            let Ok(Some(_lock)) = self.guard(name, &t.id) else {
                 continue;
             };
             let Some(sha) = t.submitted.as_deref() else {

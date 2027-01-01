@@ -10,12 +10,6 @@ use std::{
     path::Path,
 };
 
-pub const ACTIONS: [&str; 4] = [
-    "exploit",
-    "discover-question",
-    "discover-hypothesis",
-    "revisit",
-];
 pub type Options<'a> = BTreeMap<&'a str, &'a str>;
 pub fn options<'a>(args: &[&'a str], allowed: &[&str]) -> Result<Options<'a>> {
     let mut result = Options::new();
@@ -55,9 +49,9 @@ pub struct Settings {
     pub scope: String,
     pub researchers: usize,
     pub instructions: BTreeMap<String, String>,
-    pub priority: BTreeMap<String, i64>,
+    pub direction: String,
     pub inactive: BTreeSet<String>,
-    pub selection: BTreeMap<String, f64>,
+    pub exploration: f64,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -68,13 +62,9 @@ impl Default for Settings {
             scope: String::new(),
             researchers: 2,
             instructions: BTreeMap::new(),
-            priority: BTreeMap::new(),
+            direction: String::new(),
             inactive: BTreeSet::new(),
-            selection: ACTIONS
-                .into_iter()
-                .zip([70., 10., 10., 10.])
-                .map(|(k, v)| (k.into(), v))
-                .collect(),
+            exploration: 30.,
         }
     }
 }
@@ -114,27 +104,17 @@ impl Settings {
                     self.instructions.remove(*role);
                 }
             }
-            ["selection"] => {
-                for key in ACTIONS {
-                    let n: f64 = opts.get(key).context("네 가지 비율 필요")?.parse()?;
-                    ensure!((0.0..=100.0).contains(&n), "각 비율은 0~100");
-                    self.selection.insert(key.into(), n);
-                }
-                let sum = self.selection.values().sum::<f64>();
+            ["direction"] => {
                 ensure!(
-                    sum == 0. || (sum - 100.).abs() < 1e-9,
-                    "총합 100 또는 전부 0 필요"
-                )
-            }
-            ["priority", id, n] => {
-                ensure!(
-                    store::load(root, commit)?
-                        .get(*id)
-                        .is_some_and(|r| r.kind() == "Hypothesis"),
-                    "가설 ID 필요"
+                    opts.contains_key("text") != opts.contains_key("clear"),
+                    "연구 방향 또는 --clear 필요"
                 );
-                self.priority.insert(id.to_string(), n.parse()?);
-                return Ok("다음 활용 추첨부터");
+                self.direction = opts.get("text").copied().unwrap_or_default().into();
+            }
+            ["exploration", goal] => {
+                let n: f64 = goal.parse()?;
+                ensure!((0.0..=100.0).contains(&n), "탐험 목표는 0~100%");
+                self.exploration = n;
             }
             ["active", id, flag] => {
                 ensure!(
@@ -188,10 +168,9 @@ impl Lab {
         let (what, rest) = args.split_at(i);
         let mut allowed = vec!["preview", "if-version"];
         match what.first().copied() {
-            Some("instructions") => allowed.extend(["text", "clear"]),
+            Some("instructions" | "direction") => allowed.extend(["text", "clear"]),
             Some("scope") => allowed.push("text"),
             Some("limits") => allowed.push("researchers"),
-            Some("selection") => allowed.extend(ACTIONS),
             _ => {}
         }
         let opts = options(rest, &allowed)?;
@@ -207,12 +186,6 @@ impl Lab {
         let preview = opts.contains_key("preview");
         let mut result =
             json!({"before":self.settings,"after":next,"preview":preview,"effective":effective});
-        if let ["priority", id, _] = what {
-            let records = store::load(root, commit)?;
-            let before = self.plan(&records, commit).exploit(id);
-            let after = crate::selection::plan(&records, &next, commit, &self.tasks).exploit(id);
-            result["exploit_probability_percent"] = json!({"before":before,"after":after});
-        }
         if let ["active", _, _] = what {
             let records = store::load(root, commit)?;
             let before = crate::selection::restricted(&records, &self.settings);
@@ -232,15 +205,7 @@ impl Lab {
         }
         if !preview {
             self.settings = next;
-            if self.settings.mode == "paused"
-                || (self.notice.is_some()
-                    && !self
-                        .plan(store::load(root, commit)?.as_ref(), commit)
-                        .choices
-                        .is_empty())
-            {
-                self.notice = None;
-            }
+            self.notice = None;
             if what.first() == Some(&"active") {
                 self.refresh_targets(store::load(root, commit)?.as_ref());
             }
@@ -327,8 +292,15 @@ impl Lab {
             );
         }
         let view = p.view(true);
+        self.notice = None;
         self.proposals.insert(p.id.clone(), p);
         Ok(view)
+    }
+    fn completed_cycles(&self, id: &str) -> usize {
+        self.tasks
+            .iter()
+            .filter(|t| t.done() && t.focus.as_deref() == Some(id))
+            .count()
     }
     pub fn document(
         &self,
@@ -351,7 +323,10 @@ impl Lab {
                         .iter()
                         .find(|t| t.done() && t.candidate.as_ref() == Some(commit))
                 })
-                .map_or(Value::Null, |t| json!({"task":t.id,"action":t.action}));
+                .map_or(
+                    Value::Null,
+                    |t| json!({"task":t.id,"action":t.action,"target":t.target}),
+                );
             let question = r.kind() == "Question";
             let links: Vec<_> = r
                 .related
@@ -365,7 +340,11 @@ impl Lab {
                     };
                     answers.then(|| {
                         let mut link = json!({"id":key, "title":peer.meta["title"]});
-                        if !question {
+                        if question {
+                            link["evidence"] = peer.meta["x-rf-evidence"].clone();
+                            link["hold"] = peer.meta["x-rf-hold"].clone();
+                            link["cycles"] = json!(self.completed_cycles(key));
+                        } else {
                             link["description"] = peer.meta["description"].clone();
                         }
                         link
@@ -385,6 +364,8 @@ impl Lab {
             value["restriction"] = json!(format!("사용 제한 · 비활성 또는 기록 오류 · {cause}"));
         }
         let trace = &records.provenance[id];
+        value["arguments"] = json!(trace.arguments);
+        value["used_by"] = json!(trace.used_by);
         value["observations"] = json!(trace.observations);
         value["recheck"] = json!(trace.changes);
         value["affected"] = json!(
@@ -402,16 +383,7 @@ impl Lab {
             json!([])
         };
         if r.kind() == "Hypothesis" {
-            value["cycles"] = json!(
-                self.tasks
-                    .iter()
-                    .filter(|t| t.done() && t.focus.as_deref() == Some(id))
-                    .count()
-            );
-            value["priority"] = json!(settings.priority.get(id).copied().unwrap_or(0));
-            if owner {
-                value["allowed"] = json!(["set active", "set priority"]);
-            }
+            value["cycles"] = json!(self.completed_cycles(id));
         }
         if owner && matches!(r.kind(), "Question" | "Hypothesis") {
             value["allowed"]
@@ -420,6 +392,33 @@ impl Lab {
                 .push(json!("recheck"));
         }
         Ok(value)
+    }
+    // 담당자가 목록에서 자료를 찾을 때는 개요만 전달한다. 원문은 같은 판본의 show로 연다.
+    pub fn role_read(
+        &mut self,
+        lab: &str,
+        root: &Path,
+        args: &[String],
+        role: &str,
+    ) -> Result<Value> {
+        let mut data = self.apply(lab, root, args, false)?;
+        if args[0] == "status" {
+            data["account"] = json!(role);
+            data["allowed"] = json!(["show", "list", "status", "agent"]);
+        } else if args[0] == "list"
+            && let Some(rows) = data["items"].as_array_mut()
+        {
+            for row in rows {
+                match args[1].as_str() {
+                    "questions" | "literature" | "experiments" => {
+                        *row = json!({"id":row["id"],"title":row["title"],"description":row["description"],"commit":row["commit"],"restriction":row["restriction"]});
+                    }
+                    "proposals" => *row = crate::director::lead_summary(row),
+                    _ => {}
+                }
+            }
+        }
+        Ok(data)
     }
     pub fn list(
         &self,
@@ -444,6 +443,16 @@ impl Lab {
                 rows.extend(self.requests.values().map(|r| json!(r)));
                 rows.extend(self.notices(root, commit));
             }
+            "updates" => rows = self.updates(&[]),
+            "ongoing" => {
+                rows = self
+                    .tasks
+                    .iter()
+                    .filter(|t| !t.done())
+                    .map(|t| t.view(false))
+                    .collect()
+            }
+            "rejected" => rows.extend(self.rejected.iter().rev().cloned()),
             "attempts" => rows.extend(self.attempts()),
             "tasks" => rows.extend(self.tasks.iter().map(|t| t.view(false))),
             _ => {

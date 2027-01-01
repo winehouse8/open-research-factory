@@ -37,7 +37,7 @@ else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 
             'H-002':('반복이 오차를 낮춘다', '긴 용어 '+('LongTermMemory'*7)),
         }
         self.seed(2,questions=3,multi=True)
-        self.doc('H-002','x-rf-questions: [Q-002]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+        self.doc('H-002','x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-002]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
                  '[질문](../questions/Q-002.md)')
         self.doc('Q-003','x-rf-uses: [{ref: "H-001@1", role: 발상}]\n',
                  '[인용](../hypotheses/H-001.md)')
@@ -64,11 +64,11 @@ else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 
         lead='같은 지역에서 날씨를 알려 줄 때 도착 시각을 얼마나 덜 틀리는지 본다.'
         self.descriptions={'H-001':(title,lead)}
         self.seed()
-        self.doc('H-001','x-rf-questions: [Q-001]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
+        self.doc('H-001','x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
                  f'# {title}\n\n## 비교 방법\n\n같은 **경로**를 비교한다. [질문](../questions/Q-001.md)\n\n'
                  '<img src="/unsafe" onerror="window.leak=true">\n\n[이동](javascript:alert) ![그림](/unsafe)')
         before=self.commit()
-        self.doc('H-001','x-rf-questions: [Q-001]\nx-rf-evidence: 조건부 지지\nx-rf-hold: false\n',
+        self.doc('H-001','x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001]\nx-rf-evidence: 조건부 지지\nx-rf-hold: false\n',
                  '## 관측\n\n- 비가 올 때만 차이가 났다. [질문](../questions/Q-001.md)',rev=2)
         self.commit()
         browser(self,'reading',title=title,lead=lead,before=before)
@@ -90,7 +90,7 @@ if author:
         f.write_text(f.read_text().replace('rev: 1','rev: 2'))
         h=call('agent','record-id','H',1)['id']
         add_doc(h,'노출 순서를 바꾸면 잊는 양이 달라진다',
-                'x-rf-questions: [Q-001, Q-2-1]\nx-rf-hold: false\nx-rf-evidence: 미판별\n',
+                'x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001, Q-2-1]\nx-rf-hold: false\nx-rf-evidence: 미판별\n',
                 '[기존 질문](../questions/Q-001.md) [새 질문](../questions/Q-2-1.md) [기존 가설](H-001.md)')
         ranking(['H-001',h],['H-001',h])
         comparison=dict(importance=f'H-001 > {h} | 적용 범위',novelty=f'H-001 > {h} | 기존 설명 범위')
@@ -107,8 +107,8 @@ if author:
 else:
     approve('질문과 예측을 확인했다',*(['--rank-checked'] if ctx['rank_check_required'] else []))
 """)
-        for i,w in enumerate(((0,100,0,0),(100,0,0,0),(0,0,0,100)),1):
-            self.weights(*w)
+        for i,w in enumerate(('discover-question','exploit','revisit'),1):
+            self.prefer=w
             self.cli('set','mode','running')
             tid=f'T-{i}'
             self.assertEqual(self.pulse(f'start-{i}')['task'],tid)
@@ -120,25 +120,24 @@ else:
         self.start()
         self.assertIsNone(self.cli('show','Q-2-9')['origin'])
         self.assertEqual(self.cli('show','Q-1-1')['version'],2)
-        self.assertEqual(self.cli('show','Q-3-1')['origin'],dict(action='revisit',task='T-3'))
-        self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1'))
+        self.assertEqual(self.cli('show','Q-3-1')['origin'],dict(action='revisit',task='T-3',target='H-001'))
+        self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1',target=None))
         browser(self,'origins',pending=False)
 
-    @case("6.01f", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-014 SYS-HAI-035 SYS-HAI-037")
+    @case("6.01f", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-014 SYS-HAI-035 SYS-HAI-040 SYS-HAI-050")
     def test_ranked_tabs(self):
-        # 4위·1위와 1위·4위는 동점이다. 2위·2위가 앞선다.
         self.seed(4,order=[4,2,3,1])
-        before=self.cli('show','settings')['selection']
+        before=self.cli('show','settings')['exploration']
         browser(self,'ranked')
-        self.assertEqual(before,self.cli('show','settings')['selection'])
+        self.assertEqual(before,self.cli('show','settings')['exploration'])
 
-    @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
+    @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008 SYS-HAI-041 SYS-HAI-042")
     def test_sources(self):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1]\n','문헌 원본 판본')
         self.doc('EXP-001','','실험 원본 판본')
-        self.doc('H-001','x-rf-questions: [Q-001]\nx-rf-evidence: 미판별\nx-rf-hold: false\n'
-                 'x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}, {ref: "EXP-001@1", role: 반례}]\n',
+        self.doc('H-001','x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-001]\nx-rf-evidence: 미판별\nx-rf-hold: false\n'
+                 'x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}, {ref: "EXP-001@1", role: 반례, argument: 1}]\n',
                  '[문헌](../literature/LIT-001.md) [실험](../experiments/EXP-001/experiment.md) [질문](../questions/Q-001.md)')
         self.commit()
         self.worker("""
@@ -152,7 +151,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.commit()
         browser(self,'sources',base=t['base'],submitted=t['submitted'])
 
-    @case("6.03", "ARC-FRAME-009 SYS-HAI-014 ARC-HAI-020 ARC-GOAL-018 ARC-CLI-001 SYS-CLI-022")
+    @case("6.03", "ARC-FRAME-009 SYS-HAI-014 ARC-HAI-020 ARC-GOAL-018 ARC-CLI-001 SYS-CLI-022 SYS-HAI-048 SYS-HAI-049")
     def test_ui_settings(self):
         self.cli('set','scope','--text','기존 범위')
         previous=self.cli('show','settings')

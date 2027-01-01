@@ -23,7 +23,7 @@ def link_result(uid,revision,result,note):
     prefix=re.sub(r'x-rf-rev: \d+', f"x-rf-rev: {revision+1}",prefix)
     prefix=re.sub(r'\nx-rf-uses: .*','',prefix)
     citation=f'{uid}@{result}'
-    prefix+=f'\nx-rf-uses: [{{ref: "{citation}", role: 전제}}]'
+    prefix+=f'\nx-rf-uses: [{{ref: "{citation}", role: 전제, argument: 1}}]'
     h.write_text(f"---\n{prefix}\n---\n{body}\n{note} [{citation}](../experiments/{uid}/experiment.md)\n")
 
 
@@ -77,7 +77,7 @@ description: 재분석 평균과 고정 기준 4를 대조한다.
 x-rf-id: {uid}
 x-rf-rev: 1
 x-rf-results: [next]
-x-rf-uses: [{{ref: "{ref}", role: 전제}}]
+x-rf-uses: [{{ref: "{ref}", role: 전제, argument: 1}}]
 ---
 # 후속 비교
 

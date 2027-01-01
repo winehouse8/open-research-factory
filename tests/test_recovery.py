@@ -222,7 +222,7 @@ call('agent','report','--text','중단과 무관한 연구 진행')
         self.worker(r"""
 if author:
     p=Path('research/hypotheses/H-001.md')
-    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}]'))
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}]'))
     submit('[근거](../literature/LIT-001.md)',str(p))
 else:
     observe('검토 중')

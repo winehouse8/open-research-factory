@@ -40,7 +40,8 @@ class Cycle(Lab):
         t=self.task()
         self.assertEqual((t['role'],t['stage'],t['focus'],t['run']),('researcher','assigned','H-001',None))
         self.assertTrue(t['condition'])
-        self.assertEqual(t['choice']['choices'],[{'action':'exploit','target':'H-001','probability':1}])
+        self.assertEqual((t['action'],t['target']),('exploit','H-001'))
+        self.assertTrue(t['choice']['reason'])
         self.assertEqual(self.cli('status')['runs'],0)
         self.assertIsNone(self.pulse('start').get('approval'))
         self.assertTrue(self.await_task(lambda t:t['run'] is None)['submitted'])
@@ -194,7 +195,7 @@ else:
     def test_no_direct_hypothesis(self):
         self.seed()
         self.worker(APPROVE)
-        self.weights(0,0,100,0)
+        self.prefer='discover-hypothesis'
         self.cli('set','mode','running')
         self.pulse('first')
         t=self.run_agent('author','assigned')
@@ -264,7 +265,7 @@ else:
         for i in (1,2):
             task=f'T-{i}'
             if i==2:
-                self.weights(0,0,100,0)
+                self.prefer='discover-hypothesis'
                 self.assertEqual(self.pulse('discovery')['task'], task)
             for k in range(4):
                 out=self.run_agent(f'{i}-{k}','done' if k==3 else 'assigned', task)
@@ -278,5 +279,5 @@ else:
             for j in range(1,i+1):
                 h=self.cli('show',f'H-{j}-1')
                 self.assertEqual(h['cycles'],0)
-                self.assertEqual(h['origin'],dict(task=f'T-{j}',action='exploit' if j==1 else 'discover-hypothesis'))
+                self.assertEqual(h['origin'],dict(task=f'T-{j}',action='exploit' if j==1 else 'discover-hypothesis',target='H-001' if j==1 else 'Q-001'))
         self.assertEqual(self.cli('status')['runs'],8)

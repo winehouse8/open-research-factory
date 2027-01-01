@@ -5,9 +5,9 @@ STUDY=(ROOT/'tests/study.py').read_text()
 class Science(Lab):
     stage='연구'
 
-    def one(self,script,weights=(100,0,0,0),expected='done'):
+    def one(self,script,action='exploit',expected='done'):
         self.worker(STUDY+script)
-        self.weights(*weights)
+        self.prefer=action
         self.cli('set','mode','running')
         self.pulse('reserve')
         a=self.run_agent('collect','assigned')
@@ -59,7 +59,7 @@ if author:
 else:
     assert 'PDF 39쪽' in ctx['diff']
     approve()
-""",(0,0,100,0))
+""","discover-hypothesis")
         report=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
         self.assertEqual(len(report['discovery']['sources']),3)
         self.assertIn('PDF 39쪽',self.cli('show','LIT-1-3')['text'])
@@ -75,7 +75,7 @@ if author:
     add_doc(uid,'원문 확인 범위','x-rf-results: [R1, R2]\n',json.dumps([first,abstract],ensure_ascii=False))
     add_doc('LIT-1-2','검색 한계','x-rf-results: []\n','2026-12-01 · 공개 색인 A · 범위 안에 없음')
     p=Path('research/hypotheses/H-001.md')
-    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}]')+'\n[결과](../literature/LIT-1-1.md)')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제, argument: 1}]')+'\n[결과](../literature/LIT-1-1.md)')
     if not task['submitted']:
         path=Path('research/literature/LIT-1-1.md')
         path.write_text(path.read_text()+'초록만으로 세부 수치 확정')
@@ -111,7 +111,7 @@ if author:
 else:
     assert '자료 분할' in ctx['diff'] and '분할 도구 교체 뒤에도 남는 문제' in ctx['diff']
     approve('분할 방법이 바뀌어도 남는 독립 질문')
-""",(0,0,100,0))
+""","discover-hypothesis")
         self.assertEqual(t['target'],'Q-001')
         self.assertEqual(self.cli('list','questions')['total'],2)
         self.assertIn('자료 분할',self.cli('show','Q-1-1')['text'])
@@ -134,7 +134,7 @@ else:
     assert '비교 상대 없음' in str(task['history'])
     approve(fail=True)
     approve('두 축에 비교 상대 없음 확인','--rank-checked')
-""",(0,0,100,0))
+""","discover-hypothesis")
         self.worker(STUDY+"""
 if author:
     uid='H-2-1'
@@ -166,7 +166,7 @@ if author:
     ranking(['H-1-1'],['H-1-1'])
     offer(draft(hypotheses={'H-1-1':h},pairs={'H-1-1':pairs}))
 else:approve('예측과 순위 확인','--rank-checked')
-""",(0,0,100,0))
+""","discover-hypothesis")
         self.worker(STUDY+r"""
 uid='H-2-1'
 if author:
@@ -207,7 +207,7 @@ else:
     def test_no_new_claim(self):
         import time
         self.seed(2,hold=(2,),evidence={1:'반증'})
-        self.weights(80,20,0,0)
+        self.prefer='exploit'
         self.worker(STUDY+r"""
 if author and task['id']=='T-1':
     assert task['action']=='discover-question'
@@ -220,19 +220,27 @@ elif author:
     submit('범위를 확장했지만 제안 없음')
 else:
     approve()
-""",automatic=True)
+""",automatic=True,director="""
+if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
+    call('agent','defer','--reason','겹치는 표본','--resume','새 표본 제공')
+else:
+    call('agent','assign','discover-question','--question','무엇을 더 알아낼 수 있을까?',
+         '--reason','기존 가설의 반증','--observation','기존 설명과 다른 표본')
+""")
         self.cli('set','mode','running')
         until=time.monotonic()+14
         while self.cli('status')['tasks']<2 and time.monotonic()<until:time.sleep(.05)
         self.assertEqual(self.task()['stage'],'done')
         t=self.await_task(lambda t:t['history'][-1]['event']=='observation','T-2')
         self.assertEqual(t['action'],'discover-question')
-        self.weights(100,0,0,0)
+        self.prefer='exploit'
         self.cli('set','scope','--text','정리')
         self.await_task(lambda t:t['stage']=='done','T-2')
-        self.assertFalse(self.probabilities())
+        self.assertFalse([t for _,t in self.choices() if t and t.startswith("H-")])
         self.assertEqual(self.cli('status')['tasks'],2)
-        self.assertTrue(self.cli('list','inbox')['items'])
+        until=time.monotonic()+4
+        while not self.cli('list','inbox')['items'] and time.monotonic()<until:time.sleep(.05)
+        self.assertIn('겹치는 표본',str(self.cli('list','inbox')['items']))
         self.assertIn('공개 표본 부족',str(self.task()['history']))
 
     @case("3.18", "ARC-EVID-003 ARC-EVID-004 SYS-REVIEW-008 ARC-REVIEW-010 ARC-PICK-002 SYS-CYCLE-007")
@@ -295,14 +303,14 @@ else:
         for i in [1,2]:
             key=f'T-{i}'
             if i==2:
-                self.weights(0,0,100,0)
+                self.prefer='discover-hypothesis'
                 self.pulse('resume')
             self.run_agent(f'write{i}','assigned',key)
             self.assertEqual(self.cli('show','H-001')['hold'],i==2)
             self.run_agent(f'review{i}','done',key)
             self.assertEqual(self.cli('show','H-001')['hold'],i==1)
-            self.weights(50,0,0,50)
-            self.assertEqual(len(self.probabilities()),0 if i==1 else 2)
+            self.prefer='exploit'
+            self.assertEqual(len([t for _,t in self.choices() if t and t.startswith("H-")]),0 if i==1 else 2)
 
     @case("4.03", "SYS-QUESTION-003 SYS-QUESTION-006 ARC-QUESTION-007 SYS-CYCLE-012 SYS-HYP-006")
     def test_question_history(self):
@@ -318,13 +326,13 @@ if author:
     p=Path('research/questions/Q-001.md')
     answer=f'답 {n} · 적용 범위는 표본 {n} · 남은 설명은 편향 [{uid}](../literature/{uid}.md)'
     raw=re.sub('x-rf-uses: .*\n','',p.read_text())
-    p.write_text(raw.replace(f'rev: {n}',f'rev: {n+1}\nx-rf-uses: [{{ref: "{uid}@1#R1", role: 전제}}]')+'\n'+answer)
+    p.write_text(raw.replace(f'rev: {n}',f'rev: {n+1}\nx-rf-uses: [{{ref: "{uid}@1#R1", role: 전제, argument: 1}}]')+'\n'+answer)
     offer(draft(observation=answer,next='별도 가설 불필요'))
 else:
     assert '남은 설명' in ctx['diff']
     approve()
 """)
-        self.weights(0,0,100,0)
+        self.prefer='discover-hypothesis'
         self.cli('set','mode','running')
         for i in (1,2):
             self.pulse('pick'+str(i))
@@ -376,7 +384,7 @@ else:
     while call('show','H-001')['active']:time.sleep(.04)
     approve('비교 대조','--rank-checked')
 """)
-        self.weights(0,0,100,0)
+        self.prefer='discover-hypothesis'
         self.cli('set','mode','running')
         self.pulse('assign')
         old=self.git('rev-parse','main')
@@ -409,7 +417,7 @@ if author:
 else:
     assert '비활성 비교 모두 거절' in str(task['history'])
     approve('맨 앞 배치 확인','--rank-checked')
-""",(0,0,100,0))
+""","discover-hypothesis")
         self.assertEqual(self.cli('show','H-1-1')['importance'],1)
 
     @case("3.08b","SYS-CYCLE-007 SYS-CYCLE-014 SYS-METHOD-007 SYS-METHOD-009")
@@ -422,7 +430,7 @@ offer(draft(discovery={}),fail=True)
 offer(draft(discovery={'scope':'자료 조사','prior':'내부 기록 없음','sources':[]}),fail=True)
 offer(draft(discovery={'scope':'합성 색인 전체','date':'2026-12-01','prior':'내부 기록 없음','no_hits':'조건과 일치하는 원문 없음'}))
 """)
-        self.weights(0,100,0,0)
+        self.prefer='discover-question'
         self.cli('set','mode','running')
         self.pulse('init')
         t=self.run_agent('write','assigned')
@@ -466,7 +474,7 @@ if author:
 else:
     assert '부록 미확인' in ctx['diff']
     approve('주장은 관측한 표에 한정됨')
-""",(0,0,100,0))
+""","discover-hypothesis")
         study=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
         self.assertEqual(study['discovery']['sources'][0]['url'],'https://doi.org/10.1234/abc')
 
@@ -557,7 +565,7 @@ else:
         assert '새 코호트 공개' in report['resume']
         approve('판정 가능한 새 자료 없음','--rank-checked')
 """)
-        self.weights(0,0,100,0)
+        self.prefer='discover-hypothesis'
         self.cli('set','mode','running')
         self.pulse('reserve')
         for i in range(4):
@@ -592,7 +600,7 @@ else:
     while call('show','H-001')['active']:time.sleep(.04)
     approve('비교 대조','--rank-checked')
 """)
-        self.weights(0,0,100,0)
+        self.prefer='discover-hypothesis'
         self.cli('set','mode','running')
         self.pulse('assign')
         old=self.git('rev-parse','main')
@@ -658,7 +666,7 @@ if author:
         t=self.one(r"""
 if author:
     add_doc('LIT-1-1','표본 대조','x-rf-results: [R1]\n','R1 · v1 표 2, 중복 3건, 부록 미확인')
-    uses='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}]\n'
+    uses='x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제, argument: 1}]\n'
     add_doc('Q-1-1','중복의 영향',uses,'자료 분할에 따라 중복이 달라지는가?')
     error=offer(draft(),fail=True)
     assert 'Q-1-1' in error and '상대 링크' in error, error
@@ -668,7 +676,7 @@ if author:
 else:
     assert '[표본](../literature/LIT-1-1.md)' in ctx['diff']
     approve('근거 연결 확인')
-""",(0,0,100,0))
+""","discover-hypothesis")
         self.assertIn('같은 실행에서 링크 수정',str(t['history']))
         self.assertEqual([e['event'] for e in t['history']].count('started'),2)
         self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
@@ -682,7 +690,7 @@ if author:
     p=Path('research/literature/LIT-1-1.md')
     h=Path('research/hypotheses/H-001.md')
     initial=p.read_text()
-    claim=h.read_text().replace('x-rf-hold:', 'x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제}]\nx-rf-hold:')
+    claim=h.read_text().replace('x-rf-hold:', 'x-rf-uses: [{ref: "LIT-1-1@1#R1", role: 전제, argument: 1}]\nx-rf-hold:')
     claim+='[관측](../literature/LIT-1-1.md)\n'
     git('add','research')
     git('commit','-qm','미검토 초안')
@@ -718,7 +726,7 @@ if author:
     git('commit','-qm','미반영 초안')
     claim=h.read_text().replace('rev: 1','rev: 2')+'[관측](../literature/LIT-001.md)\n'
     for key in ['x-rf-uses','x-rf-changes',None]:
-        uses='x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제}, {ref: "LIT-001@3#R1", role: 원자료}]'
+        uses='x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}, {ref: "LIT-001@3#R1", role: 원자료, argument: 1}]'
         changes='x-rf-changes: [{ref: "LIT-001@1#R2", kind: 정정}]'
         if key=='x-rf-uses': uses=uses.replace('@1','@2')
         if key=='x-rf-changes': changes=changes.replace('@1','@2')
@@ -769,7 +777,7 @@ else:
         assert ('Q-2-1.md' in ctx['diff']) == (not first)
         approve('관측과 질문을 대조했다. '+latest)
 """)
-        self.weights(100,0,0,0)
+        self.prefer='exploit'
         self.cli('set','mode','running')
         for i in (1,2):
             self.pulse(f'choose{i}')
@@ -782,7 +790,7 @@ else:
             self.assertEqual(self.cli('list','questions')['total'],i)
             self.assertEqual(self.cli('list','hypotheses')['total'],1)
 
-    @case("3.21e","ARC-PICK-002 SYS-PICK-056 ARC-REVIEW-010 ARC-PICK-033")
+    @case("3.21e","ARC-PICK-002 SYS-PICK-056 ARC-REVIEW-010")
     def test_reassess_even_when_ranking_stays(self):
         self.seed(2)
         t=self.one(r"""
@@ -804,9 +812,9 @@ else:
 """)
         self.assertEqual(self.cli('show','H-001')['novelty'],1)
         self.assertTrue([e['detail'] for e in t['history'] if e['event']=='report'][-1]['rank_checked'])
-        self.assertIn(('exploit','H-001'),self.probabilities())
+        self.assertIn(('exploit','H-001'),self.choices())
 
-    @case("3.21f","ARC-PICK-002 ARC-REVIEW-010 SYS-PICK-056 ARC-PICK-033")
+    @case("3.21f","ARC-PICK-002 ARC-REVIEW-010 SYS-PICK-056")
     def test_evidence_in_discovery_changes_next_pick(self):
         self.seed(2)
         self.one(r"""
@@ -823,10 +831,10 @@ else:
     assert ctx['rank_changed'] and ctx['rank_check_required']
     assert '독립적 예측만 남음' in str(task['history'])
     approve('보고 범위와 새로운 예측을 대조했다','--rank-checked')
-""",(0,0,100,0))
-        self.weights(100,0,0,0)
+""","discover-hypothesis")
+        self.prefer='exploit'
         self.assertEqual(self.cli('show','H-001')['novelty'],2)
-        self.assertEqual(set(self.probabilities()),{('exploit','H-001'),('exploit','H-002')})
+        self.assertEqual({(a,t) for a,t in self.choices() if a=='exploit'},{('exploit','H-001'),('exploit','H-002')})
 
     @case("3.21g","ARC-PICK-002 SYS-PICK-035 SYS-PICK-056 ARC-REVIEW-010")
     def test_rank_only_change_requires_real_comparisons(self):
@@ -842,7 +850,7 @@ if author:
 else:
     assert '조건 제약이 적음' in str(task['history']) and '역순' not in str(task['history'])
     approve('선행연구가 확인한 적용 범위 대조','--rank-checked')
-""",(0,100,0,0))
+""","discover-question")
         self.assertEqual(self.cli('show','H-002')['importance'],1)
 
     @case("3.21h","ARC-PICK-002 SYS-PICK-035 ARC-REVIEW-010 ARC-STORE-022")
@@ -938,7 +946,7 @@ if author:
         h+='\n같은 입력에서 성공했다.\n'
     else:
         assert reports[-1]['decision']=='revise' and 'LIT-001' in reports[-1]['text']
-        h=h.replace('조건부 지지','미판별').replace('x-rf-rev: 2','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 반례}]')
+        h=h.replace('조건부 지지','미판별').replace('x-rf-rev: 2','x-rf-rev: 2\nx-rf-uses: [{ref: "LIT-001@1#R1", role: 반례, argument: 1}]')
         h+='[재분석](../literature/LIT-001.md)에서 입력을 맞추자 우위가 사라져 새 입력의 효과는 미판별이다.\n'
         why='LIT-001@1#R1은 새 입력을 다루지 않았다. H-002의 예측은 LIT-002@1#R1이 이미 확인해 H-001만 새 입력에 대한 예측이 남는다'
     path.write_text(h)

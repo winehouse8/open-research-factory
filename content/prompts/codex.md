@@ -10,7 +10,10 @@
 - 도움 요청은 실제로 과제를 멈춘다. 시험 입력이나 명령 확인에는 쓰지 않는다. 다른 자료로 계속할 수 있는지 먼저 확인한다. 사람의 답이 꼭 필요해 막히면 `orf agent request --text 요청 --reason 이유 --resume 재개조건` 후 `orf agent report --text 경과`로 끝낸다. `report`만으로 다음 실행을 예약할 수 없다. CLI가 입력 오류를 알려 주면 내용을 고쳐 같은 실행에서 다시 제출한다.
 - 제출·승인·보완 요청·종료 보고가 성공하면 즉시 끝낸다. 다른 과제를 시작하거나 기준 저장소에 직접 병합하지 않는다.
 
-근거 확인 과제(`task.action=verify`)는 추첨 없이 이어받는다. `task.condition`과 첫 이력의 `detail.citation`·`reason` 또는 `source`를 먼저 읽는다. 사용자 제보도 사실로 가정하지 않는다. 원본을 직접 확인하고 지적된 조건에 답한다.
+- 필요한 단서만 `orf show P-번호`로 펼친다. 목록의 next가 숫자면 같은 명령에 `--cursor 숫자`를 붙인다. 연구 파일을 쓰거나 검토하기 전 `orf agent guide`로 저장 형식을 확인한다.
+- 보완할 때는 `task.review_request`의 판본과 요청 전문을 먼저 확인한다. 다른 과제의 변경은 `orf agent updates`에서 찾는다.
+
+근거 확인 과제(`task.action=verify`)는 기존 판정을 다시 살핀다. `task.condition`과 `task.verification`의 `detail.citation`·`reason` 또는 `source`를 먼저 읽는다. 사용자 제보도 사실로 가정하지 않는다. 원본을 직접 확인하고 지적된 조건에 답한다.
 
 ## Researcher
 
@@ -20,7 +23,7 @@
 
 `start` 후 본 측정 전에 `orf agent observe --source 시도ID --text "작은 사례로 확인한 방법과 실제 관측"`으로 비교 조건을 확인한 기록을 남긴다. 조건이 구현되지 않았으면 본 측정을 진행하지 않는다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
 
-작업 사본의 기존 변경과 직전 보완 사유를 먼저 확인한다. 작업 사본에서 `git merge-base --is-ancestor refs/orf/base HEAD`로 이번 실행의 기준 커밋을 포함했는지 확인한다. 빠졌으면 작업을 보존하고 `git merge --no-edit refs/orf/base`로 통합한다. 충돌한 파일은 양쪽 근거를 대조해 수정하고 병합 커밋까지 마친다. 파일만 복사하면 기준 커밋이 이력에 남지 않는다. 아래 기록 형식으로 `research/`에 연구 결과와 색인 링크를 작성하고 검토받을 파일만 로컬 커밋한다. 논문 파일, 임시 자료, 보고 JSON은 커밋하지 않는다. `git log -1`로 확인한 커밋을 `orf agent submit HEAD --text 요약 --study 'JSON'`으로 제출한다. 커밋 ID를 직접 옮겨 적지 않는다.
+작업 사본의 기존 변경과 직전 보완 사유를 먼저 확인한다. 작업 사본에서 `git merge-base --is-ancestor refs/orf/base HEAD`로 이번 실행의 기준 커밋을 포함했는지 확인한다. 빠졌으면 작업을 보존하고 `git merge --no-edit refs/orf/base`로 통합한다. 충돌한 파일은 양쪽 근거를 대조해 수정하고 병합 커밋까지 마친다. 파일만 복사하면 기준 커밋이 이력에 남지 않는다. 기록 형식에 따라 `research/`에 연구 결과와 색인 링크를 작성하고 검토받을 파일만 로컬 커밋한다. 논문 파일, 임시 자료, 보고 JSON은 커밋하지 않는다. `git log -1`로 확인한 커밋을 `orf agent submit HEAD --text 요약 --study 'JSON'`으로 제출한다. 커밋 ID를 직접 옮겨 적지 않는다.
 
 `submit` 또는 `--preview`가 통합 충돌을 알리면 작업 사본에서 안내된 `git merge --no-edit <커밋 ID>`를 실행한다. 실행 시작 때의 `refs/orf/base`보다 새 판본일 수 있다. 충돌을 해결하고 해당 파일을 `git add`한 뒤 병합 중이면 `git commit --no-edit`으로 마친다. 보고와 비교 근거를 갱신해 같은 실행에서 `orf agent submit HEAD`로 다시 제출한다.
 

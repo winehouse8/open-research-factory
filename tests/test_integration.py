@@ -554,7 +554,7 @@ if author:
     for body,expected in [
         (text+'[다른 실험](EXP-001/experiment.md)\n','EXP-001/experiment.md'),
         (text.replace('rev: 1','rev: 2\nx-rf-changes: [{ref: "EXP-1-1@1#R1", kind: 정정}]'),'x-rf-changes'),
-        (text.replace('rev: 1','rev: 1\nx-rf-uses: [{ref: "Q-001@1", role: 전제}]'),'상대 링크')]:
+        (text.replace('rev: 1','rev: 1\nx-rf-uses: [{ref: "Q-001@1", role: 전제, argument: 1}]'),'상대 링크')]:
         p.write_text(body)
         why=offer(draft(),fail=True)
         assert str(p) in why and expected in why,why
@@ -721,6 +721,8 @@ if author:
 else:
     info=call('agent','context','--summary')
     assert 'diff' not in info and info['pending_checks']==['EXP-1-1']
+    assert 'research/experiments/EXP-1-1/experiment.md' in info['files']
+    assert len(info['task']['history'])==1 and info['task']['history_count']>1
     assert git('rev-parse','refs/orf/base')==task['base']
     assert git('rev-parse','refs/orf/candidate')==task['candidate']
     path='research/experiments/EXP-1-1/experiment.md'
@@ -797,7 +799,7 @@ exec /usr/bin/git "$@"
         flag=self.base/'interrupt'
         flag.touch()
         self.worker("submit()",PATH=str(self.base)+':'+self.env['PATH'],INTERRUPT=str(flag))
-        self.assertIsNone(self.pulse('break')['task'])
+        self.assertIsNone(self.pulse('break',resume_only=True)['task'])
         self.assertIn('작업 사본',self.task()['problem'])
         flag.unlink()
         self.run_agent('restore','assigned')

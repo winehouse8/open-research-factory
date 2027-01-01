@@ -275,14 +275,3 @@ Director가 비교해도 독립적으로 할 일이 더 없으면 남은 자리�
 ### ARC-PICK-037
 
 시스템은 사고 대응과 [원자료 변경으로 생성한 확인 과제](evidence.md#arc-evid-013)을 Director의 새 연구 선택에서 제외해야 한다.
-
-<a id="arc-pick-054"></a>
-<a id="arc-pick-047"></a>
-<a id="arc-pick-033"></a>
-<a id="sys-pick-038"></a>
-<a id="arc-pick-053"></a>
-<a id="arc-pick-022"></a>
-
-## 이전 버전의 문서에서 왔다면
-
-이전 버전의 가설별 `priority`와 Minimax는 [PI가 쓴 방향](mandate.md#sys-goal-024)과 [Director의 판단](#arc-pick-062)으로 대체했다. 네 가지 추첨 확률과 재분배 규칙은 [Exploration 목표 하나](#sys-pick-057)로 바꿨다. 이전 결정은 [이력](selection_meta.tsv)에 보존했다.
