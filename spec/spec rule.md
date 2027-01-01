@@ -3,7 +3,7 @@ type: "Specification Policy"
 title: "Open Research Factory 명세 작성 원칙"
 description: "시스템 요구사항과 핵심 아키텍처를 명세하고 ID로 시험 결과를 추적하는 원칙을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-30T16:31:40Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T19:45:38Z"}
 sources:
   - id: decisions
     resource: "spec%20rule_meta.tsv"
@@ -84,9 +84,15 @@ sources:
 
 결정 배경이 필요할 때만 해당 ID가 `requirement_ids` 목록에 정확히 포함된 행을 읽는다. 문서 전체 결정(`-`)과 연결된 결정은 관련이 있을 때만 더 읽는다. 전체 감사에서는 모든 행을 확인한다.
 
-**RULE-012** 합의하면 명세 본문과 결정 이력을 함께 갱신하고 미결 항목을 닫는다. 색인의 링크나 설명이 달라지면 함께 고친다.
+## 변경할 때 무엇을 함께 확인하나
 
-요구사항의 중복과 충돌, 중복 ID, 빠진 결정, 깨진 링크, 영향받는 시험을 확인한다. 합의 단위로 커밋한다. 허용된 범위에서 푸시한 뒤 원격 판본을 대조한다.
+**RULE-012** 변경할 때마다 [설계 철학](../FRAMEWORK_PHILOSOPHY.md), 관련 요구사항, ID에 연결된 테스트, 실제 구현과 역할 지침을 대조한다.
+
+1. 변경 목적과 기대하는 동작을 먼저 확인한다. 기존 약속을 지키지 못한 버그라면 그 약속을 기준으로 구현을 고친다.
+2. 합의한 동작이 바뀌면 영향받는 명세·테스트·구현·지침을 함께 갱신한다. 철학은 원칙 자체의 변경에 합의했을 때만 고친다. 명세를 변경하면 결정 이력을 남기고 관련 색인과 미결 항목도 정리한다.
+3. 요구사항의 중복과 충돌, 중복 ID, 빠진 결정, 깨진 링크를 확인한다. 관련 테스트가 기대한 동작을 실제로 검증하는지 읽고 실행한다. 미실행과 실패를 통과로 처리하지 않는다.
+
+합의 단위로 커밋한다. 허용된 범위에서 푸시한 뒤 원격 판본을 대조한다.
 
 [^okf]: [Open Knowledge Format v0.3](https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md) §4–8.
 [^ears]: [Alistair Mavin의 EARS 가이드](https://alistairmavin.com/ears/).

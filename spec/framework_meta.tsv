@@ -33,3 +33,5 @@ D-0301	ARC-FRAME-025,ARC-FRAME-026	PI	제정·변경 · D-0242의 단서와 D-02
 D-0302	ARC-FRAME-024	PI	→ selection_meta.tsv
 D-0312	SYS-FRAME-011,SYS-FRAME-012,SYS-FRAME-027,ARC-FRAME-013,ARC-FRAME-014	PI	변경·제정 · D-0163의 조회·편집 범위를 지침 전체로 넓히고 D-0164의 권한 분리를 유지한다. "그냥 지침 풀버전으로 볼 수 있게 해주고 HAI에서 사람이 알아서 고칠수 있게 해줘  API, CLI로도 CRUD 할 수 있게 해주고"
 D-0317	ARC-FRAME-025	PI	→ mandate_meta.tsv
+D-0318	ARC-FRAME-001,ARC-FRAME-006,ARC-FRAME-025	PI	변경 · D-0301을 저장·조회와 역할 지침에 적용하고 설계 철학을 명세 위에 둔다. "progressive disclosure 방식으로 정보를 저장해야 해." "그 결정에 대한 디버깅을 할 수 있도록 로그가 잘 남아야 한다"
+D-0319	ARC-FRAME-021	Codex	정정 · D-0306에서 폐기한 순위 예시를 판본 대조와 근거 판단으로 교체.

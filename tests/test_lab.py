@@ -19,15 +19,23 @@ class Opening(Lab):
             finally:
                 p.kill()
 
-    @case("1.01", "ARC-FRAME-001 ARC-FRAME-007 ARC-FRAME-003")
+    @case("1.01", "ARC-FRAME-001 ARC-FRAME-007 ARC-FRAME-003 ARC-FRAME-006")
     def test_layout(self):
         from lab import ROOT
         for directory in ('src','content','spec','tests','web'):
             self.assertTrue((ROOT/directory).is_dir())
+        self.assertTrue((ROOT/'FRAMEWORK_PHILOSOPHY.md').read_text().strip())
         self.assertIn('Open Research Factory',self.web())
-        for role in ['researcher','research-reviewer']:
-            self.assertEqual(self.cli('show','instructions',role)['common'],
-                             (ROOT/'content/prompts'/f'{role}.md').read_text())
+        for role in ['director','researcher','research-reviewer']:
+            with self.subTest(role=role):
+                parts=self.cli('show','instructions',role)
+                guide=parts['common']
+                self.assertEqual(guide,(ROOT/'content/prompts'/f'{role}.md').read_text())
+                # 시작 안내와 공통 지침을 함께 읽는 에이전트가 실제 조회 명령을 찾을 수 있어야 한다.
+                self.assertRegex(guide,r'research_goal\.md[\s\S]*?(?:show index|index\.md)[^\n]*(?:요약|개요)')
+                commands=parts['startup']+'\n'+guide
+                self.assertRegex(commands,r'orf show T-\S+ --history\b')
+                self.assertRegex(commands,r'orf show \S+ --at \S+')
         self.assertTrue(self.server.poll() is None)
 
     @case("1.03", "ARC-FRAME-005 SYS-GOAL-019 ARC-GOAL-020 SYS-STORE-013")

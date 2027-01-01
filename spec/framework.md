@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T19:45:38Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -20,14 +20,16 @@ sources:
 
 연구 결과를 검토할 때 시스템은 문구 일치나 설명 분량을 과학적 타당성의 자동 승인·반려 조건으로 사용하지 않아야 한다.
 
-실행기는 권한·판본·필수 기록·참조·순서처럼 재현 가능한 사실을 검사한다. [방법 선택](selection.md#arc-pick-005)은 Researcher가 맡는다. 예를 들어 실행기는 두 가설의 기록된 순서를 확인하고, 검토자는 그 순서를 뒷받침하는 근거를 [독립적으로 판단한다](evidence.md#arc-evid-004).
+실행기는 권한·판본·필수 기록·참조·순서처럼 재현 가능한 사실을 검사한다. [방법 선택](selection.md#arc-pick-005)은 Researcher가 맡는다. 예를 들어 실행기는 검토한 판본과 반영할 판본이 일치하는지 확인하고, 검토자는 해당 판본의 근거가 가설 판정을 뒷받침하는지 [독립적으로 판단한다](evidence.md#arc-evid-004).
 
 ## 개발 저장소
 
 ```text
 open-research-factory/
 ├── README.md
+├── FRAMEWORK_PHILOSOPHY.md   시스템 명세의 바탕이 되는 최상위 설계 원칙
 ├── AGENTS.md
+├── DEVELOPMENT.md            개발과 검증 방법
 ├── LICENSE
 ├── spec/                     시스템 요구사항과 핵심 아키텍처
 ├── content/                  배포할 설치 지시서와 에이전트 지침
@@ -101,6 +103,8 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 
 ID를 알면 바로 연다. 연결된 기록은 [같은 판본](records.md#arc-store-017)에서 확인한다.
 
+저장할 때도 이 순서로 다시 찾을 수 있게 한다. 예를 들어 [배정 이유와 당시 전략](selection.md#sys-pick-064), [중간 관측과 출처](cycle.md#sys-cycle-026), [보완 사유와 판본](cycle.md#arc-cycle-035)은 해당 과제에서 찾아간다. 실행 순서는 [과제 이력](cycle.md#sys-cycle-021)에서 확인한다.
+
 ```text
 질문을 찾을 때     제목과 한 줄 설명
 질문을 고르면      현재 답과 아직 풀리지 않은 의문
@@ -147,7 +151,7 @@ Director는 과제를 점유하지 않는다. 실행기의 [확정 절차](selec
 
 ### ARC-FRAME-006
 
-시스템은 세 연구 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거를 찾고 CLI에서 관련 [과제 이력](cycle.md#sys-cycle-021)을 찾는 방법을 역할 지침으로 제공해야 한다.
+시스템은 세 연구 역할에 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`와 요약에서 시작해 질문·가설, CLI의 [과제 이력](cycle.md#sys-cycle-021)과 판단에 필요한 원자료를 해당 판본에서 찾는 방법을 지침으로 제공해야 한다.
 
 연구실에서 도구를 제공하면 연구자는 [조사 범위](methods.md#arc-method-006)에 맞춰 검색과 원문 열람을 직접 수행할 수 있다. 실행 방식은 [역할 실행 안내](../DEVELOPMENT.md#역할-실행)를 따른다.
 
