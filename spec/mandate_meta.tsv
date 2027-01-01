@@ -28,3 +28,4 @@ D-0280	SYS-GOAL-024,SYS-GOAL-002,SYS-GOAL-017	PI	변경 · D-0184·D-0186의 가
 D-0281	ARC-GOAL-018	PI	→ selection_meta.tsv
 D-0301	ARC-GOAL-021	PI	→ framework_meta.tsv
 D-0302	SYS-GOAL-016,ARC-GOAL-025	PI	→ selection_meta.tsv
+D-0305	SYS-GOAL-024	PI	변경 · D-0280의 현재 방향은 연구 목적과 별개인 추가 요청에만 쓴다. D-0294의 배정 현황을 과제 이력에 통합하고 현재 추가 요청은 설정에서만 관리한다. "정보가 중복되는건 원치않아"

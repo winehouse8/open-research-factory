@@ -345,7 +345,7 @@ fn view(
                     ("question", "풀려던 의문"),
                     ("reason", "지금 고른 이유"),
                     ("observation", "판단을 바꿀 관측"),
-                    ("direction", "당시 PI 방향"),
+                    ("direction", "당시 PI의 추가 요청"),
                 ] {
                     if !text(choice, key).is_empty() {
                         write!(
@@ -505,7 +505,18 @@ fn view(
         }
         None | Some("questions" | "tasks") => {
             if id == Some("tasks") {
-                assignments(&mut html, &name, &read(&["show", "assignments"])?)?;
+                html.push_str("<section><h2>과제 이력</h2>");
+                let v = read(&["show", "assignments"])?;
+                let recent = if let Some(p) = v["percent"].as_f64() {
+                    format!("최근 {}건 중 {}건 ({p:.1}%)", v["total"], v["explored"])
+                } else {
+                    "배정 기록 없음".into()
+                };
+                write!(
+                    html,
+                    r#"<p class="meta">Exploration 목표 {}% · {recent}</p>"#,
+                    v["goal"]
+                )?;
                 let refused = read(&["list", "rejected"])?;
                 if refused["total"] != 0 {
                     html.push_str("<details><summary>배정하지 못한 이유</summary>");
@@ -520,7 +531,6 @@ fn view(
                     }
                     html.push_str("</details>");
                 }
-                html.push_str("<section><h2>과제 이력</h2>");
                 let tasks = read(&["list", "tasks", "--limit", "1000000"])?;
                 if tasks["total"] == 0 {
                     html.push_str("<p>첫 과제를 기다리고 있습니다.</p>")
@@ -965,6 +975,15 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
     Ok(())
 }
 
+fn pi_request(v: &Value) -> String {
+    let direction = text(v, "direction");
+    if direction.trim().is_empty() {
+        String::new()
+    } else {
+        format!("<p><b>PI의 추가 요청</b> {direction}</p>")
+    }
+}
+
 fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
     let version = &c["version"];
     write!(
@@ -982,9 +1001,9 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
     if !owner {
         write!(
             html,
-            "<section>읽기 전용 · 연구 모델 {model}<p>연구 범위 {}</p><p>PI의 현재 연구 방향 {}</p><p>Exploration 목표 {}%</p></section>",
+            "<section>읽기 전용 · 연구 모델 {model}<p>연구 범위 {}</p>{}<p>Exploration 목표 {}%</p></section>",
             text(c, "scope"),
-            text(c, "direction"),
+            pi_request(c),
             c["exploration"]
         )?;
         return Ok(());
@@ -1009,7 +1028,9 @@ fn settings(html: &mut String, c: &Value, owner: bool) -> Result<()> {
     <form data-cmd="set limits" data-version="{version}"><h2>연구자</h2>
     <label>동시에 실행할 연구자 수<input type="number" name="researchers" min="1" required value="{}"></label>
     <button>연구자 수 저장</button></form>
-    <form data-cmd="set direction" data-version="{version}"><label>PI의 현재 연구 방향<textarea name="text" required>{}</textarea></label><button>방향 저장</button><button value="clear" formnovalidate>방향 지우기</button></form>
+    <form data-cmd="set direction" data-version="{version}"><label>PI의 추가 요청 (선택)<textarea name="text" required>{}</textarea></label>
+    <small>연구 목적에 없는 요청만 적어 주세요. 지울 때까지 유지됩니다.</small>
+    <div><button>요청 저장</button><button value="clear" formnovalidate>요청 지우기</button></div></form>
     <form data-cmd="set exploration" data-version="{version}"><label>Exploration 목표 (%)<input type="number" min="0" step="any" max="100" name="positional" value="{}" required></label><small>Director가 연구를 고를 때 참고합니다. 멈추려면 일시정지를 사용하세요.</small><button>목표 저장</button></form>"#,
         text(c, "scope"),
         c["researchers"],
@@ -1058,42 +1079,6 @@ fn strategy(html: &mut String, value: &Value) -> Result<()> {
     } else {
         html.push_str(r#"<p class="meta">Director가 아직 전략을 작성하지 않았습니다.</p>"#);
     }
-    Ok(())
-}
-
-fn assignments(html: &mut String, name: &str, v: &Value) -> Result<()> {
-    let direction = text(v, "direction");
-    let ratio = if let Some(p) = v["percent"].as_f64() {
-        format!("{}/{}건 ({p:.1}%)", v["explored"], v["total"])
-    } else {
-        "배정 기록 없음".into()
-    };
-    write!(
-        html,
-        r#"<section class="assignments"><h2>연구 배정</h2><p><b>PI의 현재 연구 방향</b> {}</p><p>Exploration 목표 {}% · 최근 {ratio}</p>"#,
-        if direction.is_empty() {
-            "지정하지 않음"
-        } else {
-            &direction
-        },
-        v["goal"]
-    )?;
-    if v["total"] != 0 {
-        html.push_str("<details><summary>최근 선택과 이유</summary>");
-        for item in v["items"].as_array().into_iter().flatten() {
-            let id = text(item, "task");
-            write!(
-                html,
-                r#"<div class="entry"><a href="/?lab={name}&amp;id={id}">{id} · {} {}</a><p>{}</p><small>{}</small></div>"#,
-                label(&item["action"]),
-                text(item, "target"),
-                text(item, "question"),
-                text(item, "reason")
-            )?;
-        }
-        html.push_str("</details>");
-    }
-    html.push_str("</section>");
     Ok(())
 }
 

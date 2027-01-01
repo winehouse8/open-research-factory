@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T10:39:38Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T12:59:33Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -47,7 +47,7 @@ PI는 [HAI에서 원문과 위치](hai.md#sys-hai-025)를 확인하고 서버에
 
 시스템은 PI가 [정한 연구 범위](#sys-goal-017) 안에서 지금 집중할 방향을 글로 전달하고 변경하거나 지울 수 있게 해야 한다.
 
-[연구실 설정](cli.md#arc-cli-001)에 쓴 방향은 다음 연구를 고를 때 참고한다. 방향을 적지 않아도 `intent.md`에서 시작할 수 있다. 가설별 우선순위 값은 두지 않는다.
+연구 목적은 [`intent.md`](#sys-goal-019)에 한 번만 적는다. [연구실 설정](cli.md#arc-cli-001)의 현재 방향은 PI가 추가로 요청할 일이 있을 때만 쓴다. 비워 두어도 연구를 진행한다. 가설별 우선순위 값은 두지 않는다.
 
 ```text
 최종 목적    적은 관측으로도 새로운 환경에 적응하는 학습 방법을 찾는다.

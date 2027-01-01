@@ -47,3 +47,4 @@ D-0300	SYS-HAI-035,SYS-HAI-040,SYS-HAI-033,SYS-HAI-045,SYS-HAI-046,SYS-HAI-047,S
 D-0302	SYS-HAI-015,SYS-HAI-016,SYS-HAI-018	PI	→ selection_meta.tsv
 D-0303	SYS-HAI-044	PI	변경 · D-0291의 전략을 연구 현황에서 바로 읽도록 첫 작성과 표시 방식을 보완한다. "그리고 HAI 페이지에서 디렉터의 스트레티지를 볼 수 있으면 좋겠는데?"
 D-0304	SYS-HAI-007	PI	→ selection_meta.tsv
+D-0305	SYS-HAI-043,SYS-HAI-044,SYS-HAI-007,SYS-HAI-046	PI	→ mandate_meta.tsv

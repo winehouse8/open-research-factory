@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T12:47:27Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T12:59:33Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -181,7 +181,7 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 과제 탭을 열면 시스템은 각 과제의 연구 대상과 [담당자의 실행 상태](cycle.md#sys-cycle-003)를 이력을 펼치기 전에 표시해야 한다.
 
-진행 중인 일과 완료된 이력을 구분한다. 질문과 가설의 Revisit은 대상의 종류로 구별한다. 같은 질문을 맡은 두 사람은 [각자 확인할 의문](selection.md#arc-pick-068)으로 구분한다. 막힌 일은 [원인과 재개 조건](cycle.md#sys-cycle-019)을 보여 준다. [배정 현황](#sys-hai-043)에서 각 과제를 선택한 이유를 확인한다.
+진행 중인 일과 완료된 이력을 구분한다. 질문과 가설의 Revisit은 대상의 종류로 구별한다. 같은 질문을 맡은 두 사람은 [각자 확인할 의문](selection.md#arc-pick-068)으로 구분한다. 막힌 일은 [원인과 재개 조건](cycle.md#sys-cycle-019)을 보여 준다. [선택 이유](#sys-hai-007)는 해당 과제를 열어 확인한다.
 
 ### SYS-HAI-006
 
@@ -191,7 +191,7 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 검토 판정과 반영 상태를 표시해야 한다.
 
-Director가 제안한 과제에서는 [배정 당시의 전략과 PI 방향, 선택 이유](selection.md#sys-pick-064)를 확인한다. 당시 전략이 기록되지 않았으면 그 사실을 표시한다. 배정과 [실제 실행](cycle.md#sys-cycle-003)을 구분한다. 검토 인계마다 [검토 대기 시간](cycle.md#sys-cycle-043)과 보완 사유를 확인한다.
+Director가 제안한 과제에서는 [배정 당시의 전략과 PI의 추가 요청, 선택 이유](selection.md#sys-pick-064)를 확인한다. 당시 전략이 기록되지 않았으면 그 사실을 표시한다. 배정과 [실제 실행](cycle.md#sys-cycle-003)을 구분한다. 검토 인계마다 [검토 대기 시간](cycle.md#sys-cycle-043)과 보완 사유를 확인한다.
 
 ### SYS-HAI-023
 
@@ -199,13 +199,15 @@ Director가 제안한 과제에서는 [배정 당시의 전략과 PI 방향, 선
 
 ### SYS-HAI-043
 
-연구실의 배정 현황을 열면 시스템은 [현재 연구 방향](mandate.md#sys-goal-024), Exploration 목표, [최근 10건의 탐험 비율](selection.md#sys-pick-067)과 [선택한 연구와 이유](selection.md#sys-pick-059)를 함께 표시해야 한다.
+과제 이력을 열면 시스템은 Exploration 목표와 [최근 10건의 탐험 비율](selection.md#sys-pick-067)을 목록 위에 한 번만 표시해야 한다.
+
+최근 배정을 별도 목록으로 반복하지 않는다.
 
 ### SYS-HAI-044
 
 연구 현황을 열면 시스템은 [Director의 현재 전략](records.md#arc-store-027)의 첫 부분을 미리 보여 주고 그 자리에서 전문을 펼쳐 볼 수 있게 해야 한다.
 
-가설·연구 질문·과제 이력에서 같은 전략을 읽는다. [PI가 정한 방향](#sys-hai-043)과 구분한다. 전략이 없으면 아직 작성되지 않았다고 표시한다.
+가설·연구 질문·과제 이력에서 같은 전략을 읽는다. [PI의 추가 요청](mandate.md#sys-goal-024)은 [설정](#sys-hai-049)에서 관리한다. 전략이 없으면 아직 작성되지 않았다고 표시한다.
 
 ## 사람의 결정과 알림
 
