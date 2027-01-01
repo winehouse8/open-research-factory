@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T07:58:40Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T01:56:24Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -36,6 +36,12 @@ sources:
 개인 AI의 대화는 연구실에 저장하지 않는다. 운영에 필요한 것은 [공용 API](framework.md#arc-frame-009)로 제출된 내용이다.
 
 [과제 이력](cycle.md#arc-cycle-037)은 실행 과정을 남긴다. 예를 들어 검토자가 중복 표본을 지적한 과정은 과제에, 바로잡은 표본 수와 그에 따른 판단 근거는 연구 문서에 남긴다. 화면에 순위나 판정을 표시할 때도 [검토된 원본](#arc-store-001)이 기준이다.
+
+### ARC-STORE-026
+
+시스템은 과제 이력과 인계 내용에서 과거 검토의 변경 원문을 분리하고, 요청한 판정의 원문만 불러와야 한다.
+
+판정마다 이유와 순서는 남긴다. 예전 검토에서 큰 CSV가 바뀌었더라도 이후 과제에 그 내용을 다시 전달할 필요는 없다. [판정 당시의 변경](hai.md#sys-hai-023)은 과제와 이력 번호로 연다.
 
 ## 연구 중 최신 기록을 읽는 법
 

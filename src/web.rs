@@ -94,12 +94,13 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
     <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
     <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
             );
-            content = view(&s, route.as_deref(), get("at"), &mut read).unwrap_or_else(|e| {
-                format!(
-                    "<h1>조회 보류</h1><p class=\"warn\">{}</p>",
-                    esc(&e.to_string())
-                )
-            });
+            content =
+                view(&s, route.as_deref(), get("at"), get("diff"), &mut read).unwrap_or_else(|e| {
+                    format!(
+                        "<h1>조회 보류</h1><p class=\"warn\">{}</p>",
+                        esc(&e.to_string())
+                    )
+                });
             content.insert_str(0, &nav);
             let _ = write!(
                 content,
@@ -114,6 +115,7 @@ fn view(
     s: &Value,
     id: Option<&str>,
     at: Option<&str>,
+    diff: Option<&str>,
     read: &mut impl FnMut(&[&str]) -> Result<Value>,
 ) -> Result<String> {
     let name = text(s, "lab");
@@ -239,6 +241,15 @@ fn view(
             }
         }
         Some(task) if task.starts_with("T-") => {
+            if let Some(seq) = diff {
+                let d = read(&["show", task, "--diff", seq])?;
+                return Ok(format!(
+                    r#"<h1>{} · 검토한 변경</h1><a href="/?lab={name}&amp;id={}">과제 이력으로 돌아가기</a><pre>{}</pre>"#,
+                    text(&d, "task"),
+                    text(&d, "task"),
+                    text(&d, "diff")
+                ));
+            }
             let t = read(&["show", task, "--history", "--limit", "1000000"])?;
             let action = label(&t["action"]);
             let target = text(&t, "target");
@@ -339,11 +350,12 @@ fn view(
                     }
                     html.push_str("</details>");
                 }
-                if e["diff"].is_string() {
+                if e["has_diff"] == true {
                     write!(
                         html,
-                        "<details><summary>검토한 변경</summary><pre>{}</pre></details>",
-                        text(e, "diff")
+                        r#"<p><a href="/?lab={name}&amp;id={}&amp;diff={}">검토한 변경</a></p>"#,
+                        text(&t, "id"),
+                        e["seq"]
                     )?;
                 }
                 html.push_str("<div class=\"links\">");

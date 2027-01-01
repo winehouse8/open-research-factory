@@ -360,3 +360,149 @@ else:
         self.assertNotIn('두 번째부터',self.cli('show','EXP-1-1','--at',original)['text'])
         self.assertIn('두 번째부터',self.cli('show','EXP-1-1')['text'])
         self.assertEqual(proof[-1]['detail']['source_commit'],t['candidate'])
+
+    @case('2.23','ARC-FRAME-015 ARC-FRAME-023 ARC-REVIEW-014')
+    def test_preview_and_correct(self):
+        self.seed()
+        self.worker(r"""
+def check(*args):
+    before=call('show',task['id'],'--history')
+    v=call('agent',*args,'--preview')
+    assert v==dict(preview=True,task=task['id'],action=args[0])
+    assert call('show',task['id'],'--history')==before
+check('request','--text','조건 확인','--reason','테스트','--resume','재개 조건')
+if author:
+    path=Path('research/index.md')
+    path.write_text(path.read_text()+'\n새 관측\n')
+    git('add',path)
+    git('commit','-qm','관측')
+    submit_args=['submit','HEAD','--text','재계산','--study']
+    bad=[*submit_args,'{}']
+    assert call('agent',*bad,'--preview',fail=True)==call('agent',*bad,fail=True)
+    good=[*submit_args,json.dumps(synthetic_study('재계산'))]
+    check(*good)
+    call('agent','approve','--current','--preview','--checked','--text','불가',fail=True)
+    call('agent',*good)
+else:
+    check('revise','--current','--reason','보완 근거','--text','확인')
+    approval=['approve','--current','--text','직접 대조']
+    call('agent',*approval,'--preview',fail=True)
+    check(*approval,'--checked')
+    call('agent',*approval,'--checked')
+""")
+        self.study()
+        self.run_agent('draft','assigned')
+        t=self.run_agent('verify','done')
+        self.assertFalse(any(e['event']=='request' for e in t['history']))
+        self.assertEqual([e['event'] for e in t['history']].count('report'),2)
+        self.assertEqual(self.cli('status')['waiting'],0)
+
+    @case('2.24','ARC-STORE-011 ARC-STORE-026 ARC-CYCLE-037 SYS-HAI-023')
+    def test_diff_only_on_request(self):
+        import json, sqlite3
+        from lab import READ
+        self.seed()
+        self.worker(r"""
+if author:
+    assert all('diff' not in e for e in task['history'])
+    if task['submitted']:
+        seq=next(e['seq'] for e in task['history'] if e.get('has_diff'))
+        assert '수정 전' in call('show',task['id'],'--diff',seq)['diff']
+    submit('수정 후' if task['submitted'] else '수정 전')
+else:
+    if '수정 후' in ctx['diff']:
+        call('agent','approve',*pair,'--checked','--text','검토 대조')
+    else:
+        revise()
+""")
+        self.study()
+        self.run_agent('draft','assigned')
+        t=self.run_agent('revise','assigned')
+        seq=t['history'][-2]['seq']
+        self.assertNotIn('diff',t['history'][-2])
+        self.assertTrue(t['history'][-2]['has_diff'])
+        old=self.cli('show','T-1','--diff',seq)['diff']
+        self.assertIn('+수정 전',old)
+        # 기존 서버에서 작성한 DB를 같은 내용으로 구성한 뒤 두 차례 재시작한다.
+        self.stop()
+        con=sqlite3.connect(self.base/'state/lab.db')
+        data=json.loads(con.execute("SELECT data FROM lab WHERE name='demo'").fetchone()[0])
+        event=data['tasks'][0]['history'][seq-1]
+        event.pop('has_diff')
+        event['diff']=old
+        con.execute("UPDATE lab SET data=? WHERE name='demo'",(json.dumps(data),))
+        con.execute("DROP TABLE review_diff")
+        con.commit()
+        con.close()
+        self.start()
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.run_agent('amend','assigned')
+        current=self.run_agent('check','done')
+        self.assertEqual(old,self.cli('show','T-1','--diff',seq,token=READ)['diff'])
+        self.assertNotIn('수정 후',old)
+        latest=next(e['seq'] for e in current['history'] if e['detail'].get('decision')=='approve')
+        self.assertIn('+수정 후',self.cli('show','T-1','--diff',latest)['diff'])
+        self.assertNotIn('diff',self.task()['history'][seq-1])
+        for bad in ('0','1','-1','abc','9999'):
+            self.cli('show','T-1','--diff',bad,fail=True)
+        self.cli('show','T-1','--diff',seq,token='invalid',fail=True)
+        con=sqlite3.connect(self.base/'state/lab.db')
+        self.assertNotIn('+수정 전',con.execute("SELECT data FROM lab").fetchone()[0])
+        self.assertEqual(con.execute("SELECT COUNT(*) FROM review_diff").fetchone()[0],2)
+        con.close()
+
+    @case('2.25','ARC-FRAME-015 ARC-STORE-020 ARC-REVIEW-013 ARC-REVIEW-022')
+    def test_review_without_dirty_files(self):
+        self.seed()
+        self.worker(STUDY+r"""
+if author:
+    d=Path('research/experiments/EXP-1-1')
+    d.mkdir()
+    with (d.parent/'index.md').open('a') as f:
+        f.write('- [EXP-1-1](EXP-1-1/experiment.md)\n')
+    (d/'experiment.md').write_text('---\ntype: Experiment\nx-rf-id: EXP-1-1\nx-rf-rev: 1\ntitle: 입력 확인\ndescription: 조건 변경\n---\n실제 비교\n')
+    git('add','research')
+    git('commit','-qm','시험 커밋')
+    sha=git('rev-parse','HEAD')
+    Path('research/experiments/EXP-1-1/experiment.md').write_text('수정 중인 내용')
+    call('agent','submit',sha,'--study',json.dumps(draft()),'--text','실제 비교')
+else:
+    info=call('agent','context','--summary')
+    assert 'diff' not in info and info['pending_checks']==['EXP-1-1']
+    assert git('rev-parse','refs/orf/base')==task['base']
+    assert git('rev-parse','refs/orf/candidate')==task['candidate']
+    path='research/experiments/EXP-1-1/experiment.md'
+    assert '수정 중인 내용' in Path(path).read_text()
+    assert '실제 비교' in git('show','refs/orf/candidate:'+path)
+    assert '수정 중인 내용' not in git('diff','refs/orf/base','refs/orf/candidate')
+    assert '동시 변경' in git('show','refs/orf/candidate:research/index.md')
+    call('agent','observe','--test','실제 커밋 대조','--text','동시 변경과 원본 일치','--source','EXP-1-1')
+    info=call('agent','context','--summary')
+    assert not info['pending_checks'] and info['task']['history'][-1]['event']=='observation'
+    approve()
+""")
+        self.study()
+        self.run_agent('draft','assigned')
+        with (self.root/'research/index.md').open('a') as f:
+            f.write('\n동시 변경\n')
+        self.commit()
+        self.run_agent('check','done')
+
+    @case('2.26','SYS-CYCLE-019 ARC-CYCLE-020 ARC-CYCLE-032 ARC-RUN-002')
+    def test_broken_workspace(self):
+        self.seed(2)
+        self.study()
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.worker("submit() if author else revise()")
+        obstacle=self.base/'state/copies/demo/T-1'
+        obstacle.parent.mkdir(parents=True,exist_ok=True)
+        obstacle.write_text('보존할 자료')
+        self.run_agent('other','assigned','T-2')
+        self.assertIn('작업 사본',self.task()['problem'])
+        self.assertEqual(obstacle.read_text(),'보존할 자료')
+        self.assertIsNone(self.task()['run'])
+        obstacle.rename(obstacle.with_suffix('.saved'))
+        t=self.run_agent('resume','assigned')
+        self.assertIsNone(t['problem'])
+        for action in ('blocked','resumed','started'):
+            self.assertEqual(sum(e['event']==action for e in t['history']),1)

@@ -54,6 +54,11 @@ impl ServerState {
         fs2::FileExt::try_lock_exclusive(&lock).context("이미 실행 중")?;
         let db = Connection::open(state.join("lab.db"))?;
         db.execute_batch("PRAGMA synchronous=FULL; CREATE TABLE IF NOT EXISTS lab(name TEXT PRIMARY KEY, root TEXT UNIQUE, data TEXT NOT NULL);")?;
+        db.execute_batch(
+            "CREATE TABLE IF NOT EXISTS review_diff(
+            lab TEXT NOT NULL, task TEXT NOT NULL, seq INTEGER NOT NULL,
+            body TEXT NOT NULL, PRIMARY KEY(lab, task, seq))",
+        )?;
         let mut labs = BTreeMap::new();
         let mut locks = vec![lock];
         for item in items {
@@ -142,11 +147,12 @@ impl ServerState {
     }
 
     // 화면 하나에 쓰는 조회는 한 시점의 운영 상태와 같은 main을 공유한다.
-    pub fn page_data(&self, token: &str, lab: Option<String>) -> Result<PageData> {
+    pub fn page_data(&self, token: &str, lab: Option<String>) -> Result<PageData<'_>> {
         let owner = self.account(token).context("인증 실패")?;
         let (name, root) = self.lab(lab)?;
         let lab = read(&self.db, &name)?;
         Ok(PageData {
+            db: &self.db,
             lab,
             name,
             commit: head(&root)?,
@@ -195,17 +201,27 @@ impl ServerState {
             }
             lab.apply(&name, root, &input.args, owner)?
         } else {
-            self.runtime
-                .access(&name, token, &mut lab, root, &input.args)?
+            let result = self
+                .runtime
+                .access(&name, token, &mut lab, root, &input.args)?;
+            // 같은 권한과 입력 검사를 마쳤다. 미리보기는 DB 저장과 인계 전에 끝낸다.
+            if let [agent, action, rest @ ..] = input.args.as_slice()
+                && agent == "agent"
+                && matches!(action.as_str(), "submit" | "revise" | "approve" | "request")
+                && rest.iter().any(|a| a == "--preview")
+            {
+                return Ok(json!({"preview":true, "task":result["task"], "action":action}));
+            }
+            result
         };
         if !matches!(
             input.args.first().map(String::as_str),
             Some("status" | "show" | "list")
         ) {
-            save(&tx, &name, &lab)?;
+            save(&tx, &name, &mut lab)?;
         }
         tx.commit()?;
-        Ok(result)
+        with_diff(&self.db, &name, result)
     }
     pub fn maintain(&mut self, auto: bool) -> Result<()> {
         for (name, root) in &self.labs {
@@ -227,7 +243,7 @@ impl ServerState {
                 // 생성 중인 실행이나 단서 이전이 부분 저장되지 않도록 한다.
                 continue;
             }
-            save(&tx, name, &lab)?;
+            save(&tx, name, &mut lab)?;
             tx.commit()?;
             self.runtime.clean_finished(name, root, &lab);
             if hand {
@@ -243,7 +259,21 @@ fn read(db: &Connection, name: &str) -> Result<Lab> {
     })?;
     Ok(serde_json::from_str(&raw)?)
 }
-fn save(db: &Connection, name: &str, lab: &Lab) -> Result<()> {
+// 원문과 이력의 연결은 같은 트랜잭션에 저장한다. 기존 이력도 첫 저장 때 분리된다.
+fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
+    for task in &mut lab.tasks {
+        for event in &mut task.history {
+            if let Some(diff) = event.get("diff").and_then(Value::as_str) {
+                let seq = event["seq"].as_u64().context("변경 이력 번호 없음")?;
+                db.execute(
+                    "INSERT INTO review_diff(lab,task,seq,body) VALUES(?,?,?,?)",
+                    params![name, task.id, seq, diff],
+                )?;
+                event.as_object_mut().unwrap().remove("diff");
+                event["has_diff"] = json!(true);
+            }
+        }
+    }
     let raw = serde_json::to_string(lab)?;
     db.execute(
         "UPDATE lab SET data=?1 WHERE name=?2 AND data<>?1",
@@ -251,14 +281,29 @@ fn save(db: &Connection, name: &str, lab: &Lab) -> Result<()> {
     )?;
     Ok(())
 }
-pub struct PageData {
+fn with_diff(db: &Connection, lab: &str, mut result: Value) -> Result<Value> {
+    if let (Some(task), Some(seq)) = (result["task"].as_str(), result["diff_seq"].as_u64()) {
+        let diff: String = db
+            .query_row(
+                "SELECT body FROM review_diff WHERE lab=? AND task=? AND seq=?",
+                params![lab, task, seq],
+                |r| r.get(0),
+            )
+            .context("검토한 변경 원문 없음")?;
+        result["diff"] = Value::String(diff);
+    }
+    Ok(result)
+}
+
+pub struct PageData<'a> {
+    db: &'a Connection,
     lab: Lab,
     name: String,
     root: PathBuf,
     owner: bool,
     commit: String,
 }
-impl PageData {
+impl PageData<'_> {
     pub fn info(&self) -> Value {
         json!({"lab":self.name,"root":self.root,"account":if self.owner{"operator"}else{"reader"}})
     }
@@ -268,13 +313,14 @@ impl PageData {
             "조회만 가능"
         );
         let args: Vec<_> = words.iter().map(|s| s.to_string()).collect();
-        self.lab.apply_at(
+        let value = self.lab.apply_at(
             &self.name,
             &self.root,
             &args,
             self.owner,
             self.commit.clone(),
-        )
+        )?;
+        with_diff(self.db, &self.name, value)
     }
 }
 
@@ -345,12 +391,22 @@ impl Lab {
                 self.plan(store::load(root, &commit)?.as_ref(), &commit)
             )),
             ["show", id, tail @ ..] if id.starts_with("T-") => {
-                let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
                 let task = self
                     .tasks
                     .iter()
                     .find(|t| t.id == *id)
                     .context("과제 없음")?;
+                if let ["--diff", seq] = tail {
+                    let seq = seq.parse::<u64>()?;
+                    ensure!(
+                        task.history
+                            .iter()
+                            .any(|e| e["seq"] == seq && e["has_diff"] == true),
+                        "검토한 변경이 있는 이력 번호 필요"
+                    );
+                    return Ok(json!({"task":id,"diff_seq":seq}));
+                }
+                let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
                 let mut v = task.view(false);
                 if opts.contains_key("history") {
                     let page = crate::control::page(task.history.clone(), &opts)?;

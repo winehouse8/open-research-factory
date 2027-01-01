@@ -43,6 +43,8 @@ pub struct Task {
     pub base: String,
     pub related: Vec<String>,
 }
+pub const WORKSPACE_BLOCKED: &str =
+    "작업 사본을 열 수 없습니다 · 해당 과제의 Git 작업 폴더를 복원하면 자동으로 재개합니다";
 impl Task {
     pub fn done(&self) -> bool {
         self.stage == Stage::Done
@@ -54,6 +56,23 @@ impl Task {
         let n = self.history.len() + 1;
         self.history
             .push(json!({"seq":n,"event":kind,"role":self.role,"run":self.run,"detail":detail}));
+    }
+    // 이번 실행에서 아직 대조하지 않은 출처를 안내와 승인 검사에 함께 쓴다.
+    fn pending_checks<'a>(&self, ctx: &'a Value) -> Result<Vec<&'a str>> {
+        let mut pending = Vec::new();
+        for source in ctx["review_checks"].as_array().context("검토 목록 없음")? {
+            let id = source.as_str().context("검토 출처 필요")?;
+            if !self.history.iter().any(|e| {
+                e["run"].as_u64() == self.run
+                    && e["event"] == "observation"
+                    && e["detail"]["test"].is_string()
+                    && e["detail"]["source"] == id
+                    && e["detail"]["review_commit"] == ctx["task"]["candidate"]
+            }) {
+                pending.push(id);
+            }
+        }
+        Ok(pending)
     }
     pub fn view(&self, history: bool) -> Value {
         let mut v = json!(self);
@@ -285,6 +304,11 @@ impl Lab {
     }
     pub fn notices(&self, root: &Path, commit: &str) -> Vec<Value> {
         let mut notes: Vec<_> = self.notice.iter().cloned().collect();
+        for task in &self.tasks {
+            if task.problem.as_deref() == Some(WORKSPACE_BLOCKED) {
+                notes.push(json!({"id":task.id,"task":task.id,"text":"작업 사본 확인 필요","reason":WORKSPACE_BLOCKED}));
+            }
+        }
         if store::intent(root, commit).is_err() {
             notes.push(json!({"id":"intent.md","text":"연구 목적을 확인할 수 없어 새 실행이 보류됐습니다.","reason":"로컬 main의 intent.md 본문을 복원하세요."}));
         }
@@ -400,7 +424,20 @@ impl Lab {
         let words: Vec<_> = args.iter().map(String::as_str).collect();
         let mut finish = None;
         match words.as_slice() {
-            ["agent", "context"] => return Ok(ctx.clone()),
+            ["agent", "context"] | ["agent", "context", "--summary"] => {
+                let mut data = ctx
+                    .as_object()
+                    .context("실행 문맥 없음")?
+                    .iter()
+                    .filter(|(k, _)| {
+                        k.as_str() != "task" && (k.as_str() != "diff" || words.len() == 2)
+                    })
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect::<serde_json::Map<_, _>>();
+                data.insert("task".into(), task.view(true));
+                data.insert("pending_checks".into(), json!(task.pending_checks(ctx)?));
+                return Ok(Value::Object(data));
+            }
             [
                 "agent",
                 "record-id",
@@ -450,7 +487,7 @@ impl Lab {
                 task.event("observation", note);
             }
             ["agent", "request", rest @ ..] => {
-                let o = options(rest, &["text", "reason", "resume"])?;
+                let o = options(rest, &["text", "reason", "resume", "preview"])?;
                 let id = format!("R-{}", self.requests.len() + 1);
                 let r = Request {
                     id: id.clone(),
@@ -512,7 +549,7 @@ impl Lab {
                 finish = Some((Stage::Assigned, json!({"text":need(&o,"text")?})));
             }
             ["agent", "submit", sha, rest @ ..] if author => {
-                let o = options(rest, &["text", "study"])?;
+                let o = options(rest, &["text", "study", "preview"])?;
                 let mut study: Value = o
                     .get("study")
                     .map(|s| serde_json::from_str(s))
@@ -555,7 +592,14 @@ impl Lab {
                 };
                 let o = options(
                     rest,
-                    &["text", "reason", "checked", "rank-checked", "advice"],
+                    &[
+                        "text",
+                        "reason",
+                        "checked",
+                        "rank-checked",
+                        "advice",
+                        "preview",
+                    ],
                 )?;
                 ensure!(
                     base == task.base && Some(sha) == task.submitted.as_deref(),
@@ -570,17 +614,9 @@ impl Lab {
                         );
                     }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
-                    for id in ctx["review_checks"].as_array().context("검토 목록 없음")? {
-                        let id = id.as_str().context("검토 출처 필요")?;
-                        ensure!(
-                            task.history.iter().any(|e| e["run"] == run
-                                && e["event"] == "observation"
-                                && e["detail"]["test"].is_string()
-                                && e["detail"]["source"] == id
-                                && e["detail"]["review_commit"] == ctx["task"]["candidate"]),
-                            "{} 검증 필요 · agent observe --source {} --test 검사방법 --text 직접확인한결과",
-                            id,
-                            id
+                    if let Some(id) = task.pending_checks(ctx)?.first() {
+                        bail!(
+                            "{id} 검증 필요 · agent observe --source {id} --test 검사방법 --text 직접확인한결과"
                         );
                     }
                 } else {

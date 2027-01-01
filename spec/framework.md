@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T14:42:57Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T01:56:24Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -95,6 +95,12 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 ### ARC-FRAME-015
 
 연구 에이전트가 과제를 수행할 때 시스템은 기존 CLI와 Rust 서버 API를 통해 과제 이력 조회, 관측·요청·보고와 검토 판정 제출을 처리해야 한다.
+
+### ARC-FRAME-023
+
+연구 에이전트가 결과 제출, 검토 판정 또는 도움 요청을 미리 보면 시스템은 상태를 바꾸지 않고 실행할 때와 같은 검사를 해야 한다.
+
+미리 보기에 성공해도 인계나 승인은 일어나지 않는다. 실제 실행할 때는 그 시점의 권한과 판본을 다시 확인한다.
 
 ### ARC-FRAME-016
 

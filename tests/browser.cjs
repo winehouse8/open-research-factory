@@ -172,8 +172,11 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await text(p,'판정 사유');
     await text(p,x.base);
     await text(p,x.submitted);
-    await p.locator('summary').filter({hasText:'검토한 변경'}).click();
+    assert(!(await p.content()).includes('+연구자 변경 부분'));
+    await link(p,'검토한 변경');
     await text(p,'+연구자 변경 부분');
+    await link(p,'과제 이력으로 돌아가기');
+    await text(p,'판정 사유');
     await fit(p);
  }else if(x.scenario==='settings'){
     const reader=await open(1280,x.read);

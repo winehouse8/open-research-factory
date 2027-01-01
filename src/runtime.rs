@@ -2,7 +2,7 @@
 use crate::{
     api::{Lab, RESEARCHER, REVIEWER},
     store::{self, git},
-    task::{Stage, Task},
+    task::{Stage, Task, WORKSPACE_BLOCKED},
 };
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
@@ -155,6 +155,30 @@ impl Runtime {
             return Ok(None);
         }
         if self.worker.is_some() {
+            // 과제 하나의 손상된 사본이 다음 과제 배정과 앞선 인계를 막지 않게 한다.
+            for t in &mut lab.tasks {
+                let blocked = t.problem.as_deref() == Some(WORKSPACE_BLOCKED);
+                if t.stage != Stage::Assigned || (t.problem.is_some() && !blocked) {
+                    continue;
+                }
+                let work = self.workspace(name).join(&t.id);
+                let usable = if work.is_symlink() {
+                    false
+                } else if !work.exists() {
+                    true
+                } else {
+                    work.canonicalize().is_ok_and(|p| p == work)
+                        && work.join(".git").is_dir()
+                        && git(&work, &["rev-parse", "--verify", "HEAD^{commit}"]).is_ok()
+                };
+                if usable && blocked {
+                    t.problem = None;
+                    t.event("resumed", json!({"reason":"작업 사본 사용 가능"}));
+                } else if !usable && !blocked {
+                    t.problem = Some(WORKSPACE_BLOCKED.into());
+                    t.event("blocked", json!({"reason":WORKSPACE_BLOCKED}));
+                }
+            }
             lab.refresh_targets(store::load(root, &store::head(root)?)?.as_ref());
             let mut chosen = None;
             for (idx, t) in lab.tasks.iter().enumerate() {
@@ -258,7 +282,23 @@ impl Runtime {
         }
         let (diff, rank_changed) = if !author {
             match t.prepare(root, &rev, &records) {
-                Ok((diff, changed)) => (Some(diff), changed),
+                Ok((diff, changed)) => {
+                    let candidate = t.candidate.as_deref().context("검토할 커밋 없음")?;
+                    // 파일을 덮어쓰지 않고 기준과 실제 병합 후보를 읽을 이름만 고정한다.
+                    git(
+                        &work,
+                        &[
+                            "fetch",
+                            "-q",
+                            "--no-tags",
+                            "--no-write-fetch-head",
+                            root.to_str().unwrap(),
+                            &format!("+{rev}:refs/orf/base"),
+                            &format!("+{candidate}:refs/orf/candidate"),
+                        ],
+                    )?;
+                    (Some(diff), changed)
+                }
                 Err(e) => {
                     t.handoff(RESEARCHER, &e.to_string());
                     return Ok(());
