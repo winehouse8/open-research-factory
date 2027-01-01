@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:11:08Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -22,8 +22,8 @@ sources:
 
 | 설정 | 결정하는 내용 |
 |---|---|
-| 활용 우선순위 | [활용할 가설](selection.md#arc-pick-048)을 Minimax로 비교하기 전에 적용하는 정수 |
-| 연구 선택 비율 | [네 가지 일의 기본 확률](selection.md#sys-pick-027) |
+| 현재 연구 방향 | [PI가 지금 집중하고 싶은 문제를 적은 글](mandate.md#sys-goal-024) |
+| Exploration 목표 | [Director가 참고할 탐험 비율](selection.md#sys-pick-057) |
 | 연구자 수 | [동시에 실행할 연구자 수](execution.md#arc-run-010) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
 | 역할별 추가 지침 | [지정한 역할의 다음 실행](framework.md#arc-frame-013)에 제공할 안내 |
@@ -62,15 +62,21 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 
 검토된 연구 기록을 조회하면 시스템은 해당 커밋에 있는 [연구 문서 원본](records.md#arc-store-001)을 HAI에서 열 수 있는 링크를 제공해야 한다.
 
-### SYS-CLI-006
+### SYS-CLI-032
 
-다음 연구의 선택 확률을 조회하면 시스템은 [기본 확률](selection.md#sys-pick-027)과 현재 조건을 반영한 선택지별 확률 및 제외 사유를 표시해야 한다.
+다음 배정 조건을 조회하면 시스템은 현재 가능한 일과 지금 선택할 수 없는 일의 사유를 보여 줘야 한다.
 
-선택지는 [연구할 일과 그에 필요한 질문이나 가설](selection.md#arc-pick-009)의 조합이다. 같은 가설이 활용과 재검토 양쪽에 있다면 두 기회를 따로 표시한다.
+### SYS-CLI-033
+
+배정 기록을 조회하면 시스템은 [최근 선택한 연구와 이유](selection.md#sys-pick-059), [최근 10건의 탐험 비율](selection.md#sys-pick-067)을 표시해야 한다.
+
+### SYS-CLI-034
+
+현재 전략을 조회하면 시스템은 해당 연구실의 [Director 전략](records.md#arc-store-027) 또는 아직 작성되지 않았다는 사실을 알려야 한다.
 
 ### ARC-CLI-007
 
-조회나 미리보기를 요청하면 시스템은 그 요청을 계기로 연구를 추첨하거나 과제를 배정하지 않아야 한다.
+조회나 미리보기를 요청하면 시스템은 그 요청을 계기로 Director를 호출하거나 과제를 배정하지 않아야 한다.
 
 ## 연구 단서 제출
 
@@ -141,10 +147,6 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 ### SYS-CLI-010
 
 설정 변경을 미리 보면 시스템은 값을 저장하지 않고 변경 전후의 차이와 예상 적용 시점을 표시해야 한다.
-
-### SYS-CLI-019
-
-활용 우선순위 변경을 미리 보면 시스템은 해당 가설이 [활용으로 선택될 확률](selection.md#arc-pick-047)을 변경 전후로 나눠 표시해야 한다.
 
 ### SYS-CLI-011
 

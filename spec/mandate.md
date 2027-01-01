@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 목적과 결정권"
 description: "PI가 정하는 범위, 연구자의 자율성과 사람의 결정이 필요한 지점을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:03:54Z"}
 sources:
   - id: decisions
     resource: "mandate_meta.tsv"
@@ -12,21 +12,24 @@ sources:
 
 # 연구 목적과 결정권
 
-**연구실 운영자(PI)가 직접 쓴 `intent.md`가 연구실의 최종 목적이다.** 그 목적 안에서 실행기는 다음 연구를 고르고, Researcher는 방법을 정한다.
+**연구실 운영자(PI)가 직접 쓴 `intent.md`가 연구실의 최종 목적이다.** PI는 지금 집중할 방향을 글로 알린다. Director는 다음 연구를 고르고 Researcher는 방법을 정한다.
 
 | 주체 | 맡은 일 |
 |---|---|
 | PI | 연구할 문제, 중요한 가치 판단과 연구자 수 |
 | [개인 AI](../content/personal-ai.md) | PI가 필요할 때 부르는 조력자. 연구 현황 설명과 위임받은 조작 |
+| Director | [지금 연구할 의문과 선택 이유](selection.md#arc-pick-062) 제안 |
 | Researcher | [연구 방법 선택](methods.md), 조사·실험·분석과 보완 |
 | Research Reviewer | [연구 변경의 독립 판정](review.md) |
-| 실행기 | [다음 연구 선택](selection.md), [과제 인계](cycle.md), 자원 관리, [제출과 병합](review.md#arc-review-018) |
+| 실행기 | [배정 확정](selection.md#arc-pick-051), [과제 인계](cycle.md), 자원 관리, [제출과 병합](review.md#arc-review-018) |
 
 ## 목적과 범위
 
-### ARC-GOAL-014
+### ARC-GOAL-023
 
-시스템은 연구 에이전트의 역할을 Researcher와 Research Reviewer 두 가지로 한정해야 한다.
+시스템은 자율 연구 역할을 Director, Researcher, Research Reviewer로 구분해야 한다.
+
+Director는 빈 연구자 자리에 할 일을 제안한다. PI의 개인 AI가 대신하는 [사용자 조작](#arc-goal-018)이나 검토 승인은 맡지 않는다.
 
 PI는 [웹 화면](hai.md)에서 직접 운영할 수 있다. [개인 AI와의 대화](hai.md#arc-hai-020)는 사용자가 선택한 도구에서 이뤄진다.
 
@@ -40,11 +43,22 @@ PI는 [웹 화면](hai.md)에서 직접 운영할 수 있다. [개인 AI와의 �
 
 PI는 [HAI에서 원문과 위치](hai.md#sys-hai-025)를 확인하고 서버에서 `intent.md`를 수정해 `main`에 커밋한다. 원문을 확인할 수 없으면 [Inbox](hai.md#sys-hai-019)에 이유와 재개 방법을 알린다. [연구 범위 설정](#sys-goal-017)은 그 목적 안에서 지금 다룰 문제를 정한다. 목적 변경은 [연구 자동 병합](review.md#arc-merge-005) 범위 밖이다.
 
+### SYS-GOAL-024
+
+시스템은 PI가 [정한 연구 범위](#sys-goal-017) 안에서 지금 집중할 방향을 글로 전달하고 변경하거나 지울 수 있게 해야 한다.
+
+[연구실 설정](cli.md#arc-cli-001)에 쓴 방향은 다음 연구를 고를 때 참고한다. 방향을 적지 않아도 `intent.md`에서 시작할 수 있다. 가설별 우선순위 값은 두지 않는다.
+
+```text
+최종 목적    적은 관측으로도 새로운 환경에 적응하는 학습 방법을 찾는다.
+현재 방향    정확도가 왜 올랐는지부터 확인하자. 학습 데이터가 늘어서 생긴 효과일 수 있다.
+```
+
 ### SYS-GOAL-002
 
 PI가 질문, 가설 또는 선행연구를 제시하면 시스템은 첫 가동 전과 [일시정지 중](execution.md#arc-run-007)에도 이를 연구 단서로 접수해야 한다.
 
-기존 질문이나 가설 ID는 없어도 된다. 단서는 [운영 DB](records.md#arc-store-011)에 남는다. 접수로 가동 상태, 추첨 확률이나 검토된 기록이 바뀌지 않는다.
+기존 질문이나 가설 ID는 없어도 된다. 단서는 [운영 DB](records.md#arc-store-011)에 남는다. 접수로 가동 상태, 연구 방향이나 검토된 기록이 바뀌지 않는다.
 
 ### ARC-GOAL-021
 
@@ -92,4 +106,4 @@ Researcher가 단서를 검토하면 시스템은 해당 접수 ID에서 검토�
 
 개인 AI가 [조작](cli.md#arc-cli-001)을 요청하면 시스템은 [공용 API](framework.md#arc-frame-009)에서 PI가 위임한 범위에 속하는 변경만 허용해야 한다.
 
-[연구 선택 비율](selection.md#sys-pick-027)을 바꿔도 이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).
+[연구 방향](#sys-goal-024)이나 [탐험 목표](selection.md#sys-pick-057)를 바꿔도 이미 선택한 과제는 [기존 선택을 유지한다](selection.md#arc-pick-012).

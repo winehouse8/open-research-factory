@@ -18,3 +18,9 @@ D-0236	SYS-CLI-030	Codex	→ records_meta.tsv
 D-0240	ARC-CLI-001	PI	→ execution_meta.tsv
 D-0246	SYS-CLI-020	Codex	변경 · D-0220의 접수 대상을 제목과 식별자로 넓힌다. 근거로 인정할 때 원문을 대조한다.
 D-0267	ARC-CLI-001,SYS-CLI-031	Codex	→ review_meta.tsv
+D-0280	ARC-CLI-001,SYS-CLI-019	PI	→ mandate_meta.tsv
+D-0281	ARC-CLI-001	PI	→ selection_meta.tsv
+D-0285	SYS-CLI-006,SYS-CLI-032,SYS-CLI-033,ARC-CLI-007	Codex	변경 · D-0166의 SYS-CLI-006을 SYS-CLI-032·033으로 대체한다. D-0277의 SYS-HAI-037을 SYS-HAI-040으로 대체해 순위별 정렬을 유지한다.
+D-0291	SYS-CLI-034	PI	→ records_meta.tsv
+D-0293	SYS-CLI-033	PI	→ selection_meta.tsv
+D-0294	SYS-CLI-033	PI	→ selection_meta.tsv

@@ -32,3 +32,12 @@ D-0272	SYS-HAI-002	PI	변경 · 두 순위의 표기를 통일한다. "Importanc
 D-0276	SYS-HAI-033,SYS-HAI-034	PI	→ cycle_meta.tsv
 D-0277	SYS-HAI-001,SYS-HAI-026,SYS-HAI-035,SYS-HAI-036,SYS-HAI-037,SYS-HAI-038	PI	변경 · D-0253의 질문별 반복 표시를 세 탭으로 분리하고 가설을 전체 순위로 비교한다. "가설들만 랭킹순위로 메기고 태그로 연구질문을 박자" "연구질문 가설 Taskhistory 가 따로 있는게 좋아보야 탭자체가 한페이지에있으면 너무 스크롤이 많아"
 D-0278	SYS-HAI-001,SYS-HAI-036,SYS-HAI-039	PI	변경 · D-0277의 목록에서 설명을 펼쳐 두고 제목·설명과 질문 태그의 이동 목적지를 구분한다. "가설제목과 설명이 눌르지않고도" "그리고 클릭하면 연구질문으로 혹은 가설상세로 이동할수 있어야하고"
+D-0279	ARC-HAI-020	PI	→ mandate_meta.tsv
+D-0284	SYS-HAI-007	Codex	→ selection_meta.tsv
+D-0285	SYS-HAI-037,SYS-HAI-040	Codex	→ cli_meta.tsv
+D-0288	SYS-HAI-042	PI	→ evidence_meta.tsv
+D-0289	SYS-HAI-041	PI	→ evidence_meta.tsv
+D-0291	SYS-HAI-044	PI	→ records_meta.tsv
+D-0293	SYS-HAI-043	PI	→ selection_meta.tsv
+D-0294	SYS-HAI-043	PI	→ selection_meta.tsv
+D-0295	SYS-HAI-042	Codex	→ evidence_meta.tsv

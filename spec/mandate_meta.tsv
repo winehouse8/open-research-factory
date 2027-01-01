@@ -23,3 +23,6 @@ D-0220	SYS-GOAL-002	PI	변경 · D-0033·D-0167의 단서 접수를 첫 가동 �
 D-0221	ARC-GOAL-021,SYS-GOAL-022	Codex	제정 · D-0220의 미검토 단서를 첫 연구부터 전달하고 접수 ID로 사용 근거를 찾게 한다.
 D-0240	SYS-GOAL-017,ARC-GOAL-003	PI	→ execution_meta.tsv
 D-0242	ARC-GOAL-021,SYS-GOAL-022	Codex	변경 · D-0221의 전달과 검토를 구분해 이전 과제에서 읽지 못한 자료도 다음 과제에서 검토할 수 있게 한다.
+D-0279	ARC-GOAL-014,ARC-GOAL-023,ARC-GOAL-018	PI	변경 · D-0152의 ARC-GOAL-014를 ARC-GOAL-023으로 대체한다. Director는 새 연구만 제안하고 개인 AI와 Inbox는 유지한다. "그러니까 연구 감독 에이전트가 있는 거야."
+D-0280	SYS-GOAL-024,SYS-GOAL-002,SYS-GOAL-017	PI	변경 · D-0184·D-0186의 가설별 정수와 선택 제한 및 미리보기를 폐기하고 SYS-GOAL-024로 대체한다. "priority를 없애고 PI가 연구 방향을 글로 전달한다"
+D-0281	ARC-GOAL-018	PI	→ selection_meta.tsv

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T01:56:24Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:13:28Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -17,6 +17,8 @@ sources:
 | 무엇을 찾나 | 출발점 |
 |---|---|
 | 연구 목적 | [PI가 작성한 `intent.md`](mandate.md#sys-goal-019) |
+| Director가 이어갈 큰 흐름 | [연구실별 `strategy.md`](#arc-store-027) |
+| 어떤 연구를 왜 골랐나 | [배정 당시의 판단과 설정](selection.md#sys-pick-064) |
 | 진행 중인 작업과 담당자 | [과제 이력](cycle.md) |
 | 한 사이클의 실행 순서와 최종 판정 | [같은 과제의 이력](cycle.md#sys-cycle-021) |
 | 답을 바꾼 근거 | [질문과 가설](questions.md), [문헌과 실험](methods.md) |
@@ -31,7 +33,7 @@ sources:
 
 ### ARC-STORE-011
 
-시스템은 과제와 실행 이력, [접수한 연구 단서](cli.md#sys-cli-008), Inbox 요청과 답변, 알림 및 연구실 설정을 서버의 로컬 DB에서 관리해야 한다.
+시스템은 Director의 제안과 처리 결과, 과제와 실행 이력, [접수한 연구 단서](cli.md#sys-cli-008), Inbox 요청과 답변, 알림 및 연구실 설정을 서버의 로컬 DB에서 관리해야 한다.
 
 개인 AI의 대화는 연구실에 저장하지 않는다. 운영에 필요한 것은 [공용 API](framework.md#arc-frame-009)로 제출된 내용이다.
 
@@ -43,11 +45,35 @@ sources:
 
 판정마다 이유와 순서는 남긴다. 예전 검토에서 큰 CSV가 바뀌었더라도 이후 과제에 그 내용을 다시 전달할 필요는 없다. [판정 당시의 변경](hai.md#sys-hai-023)은 과제와 이력 번호로 연다.
 
+## Director가 다음 실행에 남기는 내용
+
+### ARC-STORE-027
+
+시스템은 Director가 연구실마다 현재 연구의 큰 흐름을 하나의 `strategy.md` 파일에 1,000자 이내로 갱신할 수 있게 해야 한다.
+
+[PI의 의도](mandate.md#sys-goal-019)와 [현재 방향](mandate.md#sys-goal-024)을 우선한다. 전략은 운영 메모다. 검토된 연구 지식과 분리하고 [과제별 이력](cycle.md#sys-cycle-021)은 원문에서 찾는다.
+
+### ARC-STORE-028
+
+전략이 길이 제한을 넘으면 시스템은 이전 파일을 보존하고 Director에게 줄여야 하는 이유를 알려야 한다.
+
+### ARC-STORE-029
+
+새 배정 판단을 시작하면 시스템은 현재 전략이 있을 때에만 그 내용을 Director에게 제공해야 한다.
+
+첫 배정은 파일 없이도 가능하다. 전략과 최신 연구 결과가 다르면 [현재 근거](#arc-store-001)에서 다시 판단한다.
+
+```text
+여러 가설이 같은 전제에 기대고 있다. 입력을 다시 보지 못해도 값을 읽을 수 있다는 전제다.
+T-12에서는 입력을 숨긴 뒤에 정확도가 낮아졌다. 단서가 어디에 남았는지 아직 모른다.
+다음에는 모델 내부의 기억과 입력을 다시 읽은 효과를 구분하는 일이 중요하다.
+```
+
 ## 연구 중 최신 기록을 읽는 법
 
 ### ARC-STORE-020
 
-시스템은 두 연구 역할이 실행 중 언제든 ORF CLI로 해당 연구실의 기준 `main`과 [과제 제출본](review.md#arc-review-018)을 커밋 단위로 조회할 수 있게 해야 한다.
+시스템은 세 연구 역할이 실행 중 언제든 ORF CLI로 해당 연구실의 기준 `main`과 [과제 제출본](review.md#arc-review-018)을 커밋 단위로 조회할 수 있게 해야 한다.
 
 실행기가 확인한 커밋 ID로 원문과 변경 내용을 읽는다. 같은 판본이 작업 사본에 있으면 로컬 Git으로도 살펴볼 수 있다.
 
@@ -59,11 +85,13 @@ sources:
 
 연구 에이전트가 실행을 시작할 때마다 시스템은 [최신 `main`](#arc-store-002)의 [`intent.md`](mandate.md#sys-goal-019) 전문을 먼저 읽도록 실행 문맥에 제공해야 한다.
 
-이 규칙은 Researcher와 Research Reviewer의 첫 실행, 인계, 보완과 재시작에 모두 적용한다. [루트 색인](framework.md#arc-frame-006)에서 이어서 연구 기록을 찾는다.
+Director의 배정 제안부터 Researcher와 Research Reviewer의 첫 실행, 인계, 보완과 재시작까지 모두 적용한다. [루트 색인](framework.md#arc-frame-006)에서 이어서 연구 기록을 찾는다.
 
 ### ARC-STORE-016
 
-연구 에이전트가 실행을 시작할 때 시스템은 그 실행이 확인한 기준 `main`의 커밋 ID를 과제 이력에 남겨야 한다.
+과제 담당자가 실행을 시작할 때 시스템은 그 실행이 확인한 기준 `main`의 커밋 ID를 과제 이력에 남겨야 한다.
+
+Director가 확인한 판본은 [배정 기록](selection.md#sys-pick-064)에서 찾는다. 같은 실행에서 여러 과제를 제안해도 각 과제에서 그 결정으로 돌아갈 수 있다.
 
 ### ARC-STORE-017
 
@@ -103,7 +131,7 @@ sources:
 
 ### ARC-STORE-012
 
-연구 기록에서 추첨과 근거 연결에 쓸 값을 읽을 때 시스템은 [설치 지시서](../content/install.md)에 정의된 YAML 머리말만 사용해야 한다.
+연구 기록에서 배정 조건과 [질문의 답](questions.md#sys-question-006)이나 [가설의 논증](evidence.md#arc-evid-018)에 쓰인 근거 연결을 기계적으로 읽을 때 시스템은 해당 문서의 YAML 머리말만 사용해야 한다.
 
 ### SYS-STORE-013
 
@@ -111,7 +139,7 @@ sources:
 
 같은 오류가 기준 판본부터 있던 독립 문서는 다른 연구의 반영을 막지 않는다. 새 오류, 바뀐 오류, 수정한 기록이나 그 근거의 오류, 전체 순위표 오류는 반영 전에 해결한다.
 
-본문은 자유로운 Markdown이다. 실행기는 같은 커밋의 머리말에서 순위와 연결을 재구성한다. [운영 설정과 과제](#arc-store-011)는 DB에서 읽고 [사이클 수](cycle.md#sys-cycle-012)는 완료된 과제로 센다.
+본문은 자유로운 Markdown이다. [설치 지시서](../content/install.md)는 연구실에서 사용할 실제 문서 형식을 안내한다. 실행기는 같은 커밋의 머리말에서 순위와 연결을 재구성한다. [운영 설정과 과제](#arc-store-011)는 DB에서 읽고 [사이클 수](cycle.md#sys-cycle-012)는 완료된 과제로 센다.
 
 ## 비활성 기록과 그 기록을 인용한 결론
 

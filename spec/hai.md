@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설 순위, 연구 질문과 과제 이력을 따로 살피고 Inbox에서 연구에 필요한 결정을 내린다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T06:38:49Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:13:20Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -78,11 +78,11 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 질문에는 순위를 매기지 않는다. [상세 화면](#sys-hai-027)에서 각 가설을 연다.
 
-### SYS-HAI-037
+### SYS-HAI-040
 
-가설 목록을 열면 시스템은 [Minimax](selection.md#arc-pick-033) 순으로 보여 주고 사용자가 Importance 또는 Novelty 순으로 바꿀 수 있게 해야 한다.
+가설 목록을 볼 때 시스템은 사용자가 Importance와 Novelty 중 한 축을 골라 정렬할 수 있게 해야 한다.
 
-같은 값은 공동 순위로 표시한다. 순위를 확인할 수 없으면 등수를 붙이지 않는다. 화면 정렬은 연구 가능 여부나 우선순위로 가설을 거르지 않으며 [다음 연구 선택](selection.md#arc-pick-009)에 영향을 주지 않는다.
+공동 순위는 그대로 표시한다. 순위를 확인할 수 없으면 등수를 붙이지 않는다. 정렬을 바꿔도 어떤 가설도 숨기지 않으며 [다음 연구 선택](selection.md#arc-pick-062)은 그대로다.
 
 ### SYS-HAI-028
 
@@ -106,6 +106,16 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 가설을 열면 시스템은 그 가설의 설명에 앞서 [연결된 연구 질문](#sys-hai-027)의 배경을 같은 판본에서 보여 줘야 한다.
 
 질문 문서의 설명을 그대로 사용한다. 가설로 바로 들어온 독자도 질문을 따로 열거나 이전 대화를 기억할 필요가 없다.
+
+### SYS-HAI-041
+
+가설 상세 화면을 열면 시스템은 [현재 판단](evidence.md#sys-evid-017)을 그 가설의 예측과 구분해 표시해야 한다.
+
+### SYS-HAI-042
+
+사용자가 가설의 관계를 펼치면 시스템은 [논증별 연결](evidence.md#sys-evid-019)을 도식으로 보여 주고 각 연결에서 해당 판본의 원문을 열 수 있게 해야 한다.
+
+예를 들어 어느 두 전제를 함께 썼는지와 어느 설명이 별도의 자료에 의존하는지 구별한다. 아직 확인할 전제가 있는지 판단할 수 있도록 [판정](evidence.md#sys-evid-001)과 함께 [전제가 반증된 경우](evidence.md#sys-evid-020)와 [원자료 문제로 재검토 중인 경우](evidence.md#sys-evid-010)를 구분해 보여 준다.
 
 ### SYS-HAI-002
 
@@ -151,11 +161,19 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 과제의 경과를 열면 시스템은 [과제 이력](cycle.md#arc-cycle-004)의 순서를 따라 선택 이유, 실행별 보고, 검토 판정과 반영 상태를 표시해야 한다.
 
-배정 및 실제 실행 여부는 [SYS-CYCLE-003](cycle.md#sys-cycle-003)에서 구분한다.
+Director가 제안한 과제에서는 [당시의 연구 방향과 선택 이유](selection.md#sys-pick-064)를 확인한다. 배정 및 실제 실행 여부는 [SYS-CYCLE-003](cycle.md#sys-cycle-003)에서 구분한다.
 
 ### SYS-HAI-023
 
 과제 이력에서 보완 요청이나 판정을 열면 시스템은 [당시 검토한 두 커밋](review.md#arc-review-013)의 변경 내용을 표시해야 한다.
+
+### SYS-HAI-043
+
+연구실의 배정 현황을 열면 시스템은 [현재 연구 방향](mandate.md#sys-goal-024), Exploration 목표, [최근 10건의 탐험 비율](selection.md#sys-pick-067)과 [선택한 연구와 이유](selection.md#sys-pick-059)를 함께 표시해야 한다.
+
+### SYS-HAI-044
+
+배정 현황에서 사용자가 [Director의 현재 전략](records.md#arc-store-027)을 열면 시스템은 그 내용을 PI가 작성한 방향과 구분해 보여 줘야 한다.
 
 ## 사람의 결정과 알림
 

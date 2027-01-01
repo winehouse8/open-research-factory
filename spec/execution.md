@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "연구실을 멈추고 다시 가동하는 방법과 제한된 자원에서 과제를 이어 가는 순서를 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2026-12-31T11:26:12Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:03:54Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -38,7 +38,7 @@ sources:
 
 ### ARC-RUN-012
 
-연구실이 일시정지된 동안 시스템은 [새 연구 추첨](selection.md#arc-pick-009)을 보류해야 한다.
+연구실이 일시정지된 동안 시스템은 [새 과제 확정](selection.md#arc-pick-051)을 보류해야 한다.
 
 가동 상태는 [연구실 설정](records.md#arc-store-011)이다. 일시정지 중에도 조회, [단서 제출](mandate.md#sys-goal-002)과 [Inbox 답변](hai.md#sys-hai-017)은 가능하다. 외부에서 이미 시작한 실험은 계속될 수 있다.
 
@@ -46,7 +46,7 @@ sources:
 과제 A를 수행하는 중 일시정지
 1. Researcher가 결과를 보고한다. 검토 인계는 대기한다.
 2. 연구실을 다시 가동한다. 검토 자리가 비면 같은 과제 A를 넘긴다.
-3. Research Reviewer가 기존 기록을 읽고 검토한다. A를 다시 추첨하지 않는다.
+3. Research Reviewer가 기존 기록을 읽고 검토한다. A를 다시 선택하지 않는다.
 ```
 
 ## 실행 기회
@@ -59,11 +59,27 @@ sources:
 
 ### ARC-RUN-016
 
-가동 중인 연구실의 빈 연구자 자리에 이어 갈 과제가 없고 [추첨할 일](selection.md#arc-pick-008)이 있으면 시스템은 직전 성과와 관계없이 다음 연구를 자동으로 선택해야 한다.
+가동 중인 연구실에서 기존 과제를 배정하고도 연구자 자리가 남고 [가능한 일](selection.md#arc-pick-008)이 있으면 시스템은 직전 성과와 관계없이 Director를 자동으로 호출해야 한다.
 
 모든 가설이 [반증되거나 보류](selection.md#arc-pick-049)돼도 가능한 발굴을 이어 간다. 이번에 새 질문을 찾지 못하면 [조사한 범위와 한계](cycle.md#arc-cycle-010)를 검토·반영하고 다음 기회에 다시 선택한다. [선택지가 없는 경우](selection.md#arc-pick-023)는 조건이 달라질 때 다시 판단한다.
 
 답이 와도 진행 중인 다른 실행을 중단하지 않는다. 검토는 [검토자](review.md#arc-review-004)가 맡는다. 실험에 필요한 자원은 [실제 점유 상태](#arc-run-003)를 따른다.
+
+### ARC-RUN-017
+
+여러 자리가 동시에 비어도 시스템은 한 연구실에서 한 번에 하나의 Director만 실행해야 한다.
+
+### ARC-RUN-018
+
+새 배정을 시작할 때 시스템은 Director가 새 세션에서 현재 빈자리에 함께 맡길 수 있는 독립적인 연구를 한 번에 제안하고 종료하도록 해야 한다.
+
+현재 빈자리보다 제안할 수 있는 일이 적으면 가능한 만큼만 제안한다. 앞으로 생길 자리에 미리 과제를 만들거나 연구가 끝날 때까지 Director를 켜 두지 않는다. [연구자 수](#arc-run-010)는 Director를 포함하지 않는다.
+
+### ARC-RUN-019
+
+Director의 실행이 중단되면 시스템은 [이미 확정한 과제](selection.md#arc-pick-051)를 유지하고 아직 배정하지 못한 자리만 다음 판단에 포함해야 한다.
+
+실패한 이유와 다음 조치는 [Inbox](hai.md#sys-hai-019)에서 확인한다. 진행 중인 연구, 검토, 보완과 근거 변경 확인은 계속할 수 있다.
 
 ## 연구자 수와 전용 자원
 

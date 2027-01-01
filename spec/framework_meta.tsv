@@ -26,3 +26,6 @@ D-0243	ARC-FRAME-003	PI	변경 · D-0108의 공통 지침에 직접 조사할 �
 D-0244	ARC-FRAME-021	PI	제정 · 실행기가 연구 방법과 과학적 설명을 대신 결정하지 않도록 한다. "최대한 에이전트에 맡기면 알아서 PDF도 읽고 적절히 비교도하고 가능해"
 D-0254	ARC-FRAME-022	PI	제정 · 개인용 지시가 연구와 검토에 섞이지 않게 한다. "이런 노이즈에 방해안받게 안전장치 필요하겠네"
 D-0269	ARC-FRAME-023	Codex	제정 · 에이전트가 과제를 멈추지 않고 제출 오류를 직접 확인하고 수정할 수 있게 한다.
+D-0279	ARC-FRAME-006,ARC-FRAME-020	PI	→ mandate_meta.tsv
+D-0284	ARC-FRAME-024	Codex	→ selection_meta.tsv
+D-0291	ARC-FRAME-024	PI	→ records_meta.tsv

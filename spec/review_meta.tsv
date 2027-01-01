@@ -42,3 +42,5 @@ D-0273	ARC-REVIEW-022	PI	→ methods_meta.tsv
 D-0274	ARC-REVIEW-010	PI	→ selection_meta.tsv
 D-0275	ARC-REVIEW-022,ARC-REVIEW-010	PI	→ methods_meta.tsv
 D-0276	ARC-REVIEW-023	PI	→ cycle_meta.tsv
+D-0286	ARC-REVIEW-025	PI	→ methods_meta.tsv
+D-0287	ARC-REVIEW-025	PI	→ questions_meta.tsv

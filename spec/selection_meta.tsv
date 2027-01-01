@@ -49,3 +49,14 @@ D-0247	ARC-PICK-001,SYS-PICK-035,SYS-PICK-056	PI	변경 · D-0141과 D-0237의 �
 D-0272	ARC-PICK-001,ARC-PICK-034,ARC-PICK-049,ARC-PICK-033	PI	→ hai_meta.tsv
 D-0274	ARC-PICK-002,SYS-PICK-035,SYS-PICK-056	PI	변경 · D-0072와 D-0247을 보완해 기존 순위를 유지할 때도 두 축의 비교 근거를 남긴다. "재평가해야해 그렇게 해줘"
 D-0275	ARC-PICK-005,SYS-PICK-035	PI	→ methods_meta.tsv
+D-0280	SYS-PICK-038,SYS-PICK-039,ARC-PICK-040,ARC-PICK-047,ARC-PICK-048	PI	→ mandate_meta.tsv
+D-0281	SYS-PICK-027,ARC-PICK-053,ARC-PICK-021,ARC-PICK-022,ARC-PICK-030,SYS-PICK-057,ARC-PICK-058,ARC-PICK-023,SYS-PICK-043,ARC-PICK-008	PI	변경 · D-0219·D-0130·D-0161의 네 확률, 재분배와 균등 추첨을 폐기하고 SYS-PICK-057·ARC-PICK-058로 대체한다. "탐험 목표 비율 하나만 둔다. 0%도 목표이고, 멈추려면 일시정지한다"
+D-0282	ARC-PICK-009,ARC-PICK-026,ARC-PICK-033,ARC-PICK-060,ARC-PICK-062,ARC-PICK-063,ARC-PICK-049,ARC-PICK-050,ARC-PICK-037,ARC-PICK-005	PI	변경 · D-0134·D-0137·D-0184·D-0185·D-0272의 추첨과 Minimax 계산을 폐기하고 ARC-PICK-060·062·063으로 대체한다. 두 순위는 비교 자료로 쓴다. "실제 리서처들에게 일을 어떻게 나눠주고 현재 나와 있는 가설 중에 뭐가 중요하며 어떤 거는 어떤 이유로 나중에 연구해야 되고 이건 먼저 연구해야 되고"
+D-0283	ARC-PICK-062	PI	→ execution_meta.tsv
+D-0284	ARC-PICK-051,ARC-PICK-065,ARC-PICK-066,SYS-PICK-052,SYS-PICK-064	Codex	변경 · D-0223의 점유 규칙을 제안별로 적용한다. D-0224의 SYS-PICK-052를 SYS-PICK-064로 대체해 배정 당시 판본과 이유를 보존한다.
+D-0289	SYS-PICK-061	PI	→ evidence_meta.tsv
+D-0290	ARC-PICK-050	PI	→ evidence_meta.tsv
+D-0291	ARC-PICK-060	PI	→ records_meta.tsv
+D-0293	SYS-PICK-059,ARC-PICK-060	PI	제정 · D-0281의 목표는 참고로 보이고 실제 배정은 과제 이력에서 확인한다. "비율을 계산하지 말고 최근 어떤 연구를 골랐는지만 보여준다"
+D-0294	SYS-PICK-059,SYS-PICK-067,ARC-PICK-060	PI	변경 · D-0293의 최근 과제와 선택 이유에 실제 탐험 건수와 비율을 함께 표시한다. "최근 10건의 비율을 보여주는게 좋을듯"
+D-0295	ARC-PICK-002	Codex	→ evidence_meta.tsv

@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T06:26:47Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:05:52Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -22,7 +22,7 @@ sources:
 
 ### SYS-METHOD-008
 
-새 가설 발굴(Discover Hypothesis)이 선택되면 시스템은 Researcher가 뽑힌 질문에 답하면서 [연구실 목적](mandate.md#sys-goal-019)에 기여할 [새 예측](questions.md#sys-hyp-001)이 있는지 보고하도록 해야 한다.
+새 가설 발굴(Discover Hypothesis)이 선택되면 시스템은 Researcher가 배정된 질문에 답하면서 [연구실 목적](mandate.md#sys-goal-019)에 기여할 [새 예측](questions.md#sys-hyp-001)이 있는지 보고하도록 해야 한다.
 
 ### SYS-METHOD-009
 
@@ -37,6 +37,19 @@ sources:
 연구를 시작하면 시스템은 이전 문헌·실험 기록과 과제에서 미해결로 남긴 질문 및 제안한 실험을 먼저 확인하라는 지침을 Researcher에게 제공해야 한다.
 
 기존 가설을 다시 연구할 때는 [방법 선택](selection.md#arc-pick-005)에서 예상 비용과 정보 가치를 함께 비교한다. 같은 의문이 반복된다면 무엇을 더 확인해야 판단이 달라질지 살핀다. 같은 자료를 재분석했다면 새로 확인한 점과 독립된 자료가 있어야 확인할 수 있는 점을 구분한다.
+
+### ARC-METHOD-010
+
+연구를 진행하다가 과제가 가정한 전제가 의심되면 시스템은 Researcher가 재배정을 기다리지 않고 같은 과제에서 그 전제를 확인하거나 반례를 조사할 수 있게 해야 한다.
+
+기대한 원인이 없어도 같은 관측이 나오는지 살핀다. [다른 가설을 직접 연구](cycle.md#arc-cycle-011)하는 일까지 임의로 맡지 않는다. 별도로 검증할 가치가 있는 예측은 [같은 제출본에 제안](cycle.md#sys-cycle-041)할 수 있다.
+
+```text
+의문   모델이 처음 본 정보를 나중에도 기억하는가?
+반론   정답에 필요한 정보가 두 번째 입력에도 남아 있지 않은가?
+확인   두 번째 입력에서 그 단서를 제거해도 정답을 맞히는지 비교한다.
+해석   단서를 지우자 차이가 사라졌다면 이전 결과만으로 기억을 입증할 수 없다.
+```
 
 ### ARC-METHOD-006
 

@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T01:56:24Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T09:08:57Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -12,7 +12,7 @@ sources:
 
 # 프레임워크 구성과 설치
 
-**프레임워크는 연구를 선택하고 과제를 인계하며 기록을 관리한다. 실험 환경은 각 연구실에서 준비한다.** 아래는 Open Research Factory를 개발할 때의 목표 구조다. 아직 구현하지 않은 경로도 포함한다.
+**Director가 제안한 과제를 실행기가 확정하고 담당자 간 인계와 기록을 관리한다. 실험 환경은 각 연구실에서 준비한다.** 아래는 Open Research Factory를 개발할 때의 목표 구조다. 아직 구현하지 않은 경로도 포함한다.
 
 ## 판단의 경계
 
@@ -68,6 +68,7 @@ flowchart TD
     API <--> Lab["서버와 연구 실행기 · ARC-FRAME-007"]
     Lab <-->|운영 상태 · ARC-STORE-011| DB[("로컬 DB")]
     Lab <-->|판본 조회 · 제출 · 병합| Git["서버의 로컬 Git · ARC-STORE-001"]
+    Director["Director"] <-->|연구 현황 · 전략 · 배정 제안 · ARC-FRAME-024| CLI
     Roles["Researcher · Research Reviewer"] <-->|현재 과제 · ARC-FRAME-015| CLI
     Roles <-->|편집 · 로컬 커밋| Work["과제별 Git 작업 사본 · ARC-CYCLE-032"]
     Work -->|제출한 커밋 · ARC-REVIEW-018| Lab
@@ -86,11 +87,17 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 
 ### ARC-FRAME-020
 
-시스템은 연구 에이전트가 [과제별 작업 공간](cycle.md#arc-cycle-032)에서 기준 저장소와 운영 DB를 직접 변경하지 못하게 해야 한다.
+시스템은 모든 연구 에이전트가 기준 저장소와 운영 DB를 직접 변경하지 못하게 해야 한다.
 
-연구자는 작업 사본에 커밋한다. 두 역할은 [ORF CLI](records.md#arc-store-020)로 기준 판본을 조회한다. 기준 저장소에 연결한 작업 트리만으로는 쓰기 권한이 분리되지 않는다.
+연구자는 [과제별 작업 사본](cycle.md#arc-cycle-032)에 커밋한다. 세 역할은 [ORF CLI](records.md#arc-store-020)로 기준 판본을 조회한다. 기준 저장소에 연결한 작업 트리만으로는 쓰기 권한이 분리되지 않는다.
 
 ## 실행기와 담당자의 통신
+
+### ARC-FRAME-024
+
+Director가 CLI와 [공용 API](#arc-frame-009)를 사용할 때 시스템은 현재 연구실의 자료 조회, [전략 파일 갱신](records.md#arc-store-027)과 해당 실행의 [배정 제안](selection.md#arc-pick-062)만 허용해야 한다.
+
+Director는 과제를 점유하지 않는다. 실행기의 [확정 절차](selection.md#arc-pick-051)를 거쳐야 과제가 생긴다. Director에게 연구 기록이나 PI 설정을 수정하거나 병합을 승인할 권한은 없다.
 
 ### ARC-FRAME-015
 
@@ -108,7 +115,7 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 
 | 실행 주체 | 과제에 제출하는 내용 |
 |---|---|
-| 두 역할 공통 | [관측과 출처](cycle.md#sys-cycle-026), [Inbox 요청](hai.md#sys-hai-015), [실행 보고](cycle.md#arc-cycle-004) |
+| Researcher와 Research Reviewer 공통 | [관측과 출처](cycle.md#sys-cycle-026), [Inbox 요청](hai.md#sys-hai-015), [실행 보고](cycle.md#arc-cycle-004) |
 | Researcher | [실험 시도와 자원 점유 상태](execution.md#arc-run-014), [최초 제출과 보완](review.md#arc-review-018)에 쓸 로컬 커밋 ID |
 | Research Reviewer | 보완 요청 또는 [해당 판본의 병합 판정](review.md#sys-review-007) |
 
@@ -122,7 +129,7 @@ GitHub 로그인, 토큰과 풀 리퀘스트(PR)는 필요 없다. 외부 공유
 
 ### ARC-FRAME-006
 
-시스템은 두 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거를 찾고 CLI에서 관련 [과제 이력](cycle.md#sys-cycle-021)을 찾는 방법을 역할 지침으로 제공해야 한다.
+시스템은 세 연구 역할이 [연구 목적을 읽은 뒤](records.md#arc-store-014) 루트 `index.md`에서 질문·가설·근거를 찾고 CLI에서 관련 [과제 이력](cycle.md#sys-cycle-021)을 찾는 방법을 역할 지침으로 제공해야 한다.
 
 연구실에서 도구를 제공하면 연구자는 [조사 범위](methods.md#arc-method-006)에 맞춰 검색과 원문 열람을 직접 수행할 수 있다. 실행 방식은 [역할 실행 안내](../DEVELOPMENT.md#역할-실행)를 따른다.
 
