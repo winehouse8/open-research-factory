@@ -128,12 +128,16 @@ pub fn check_records(
     for (old, new) in before.order.iter().zip(&docs.order) {
         let prior: BTreeSet<_> = old.iter().collect();
         let current: BTreeSet<_> = new.iter().collect();
-        if !new
-            .iter()
-            .filter(|k| prior.contains(*k))
-            .eq(old.iter().filter(|k| current.contains(*k)))
-        {
+        let previous = old.iter().filter(|k| current.contains(*k));
+        let proposed = new.iter().filter(|k| prior.contains(*k));
+        if !previous.clone().eq(proposed.clone()) {
             require(study, "rank_reason")?;
+            // 재평가한 가설을 빼면 나머지끼리의 순서는 보존되어야 한다.
+            let untouched = |id: &&String| study["pairs"][*id].is_null();
+            ensure!(
+                previous.filter(untouched).eq(proposed.filter(untouched)),
+                "순서를 바꾼 기존 가설의 pairs에 Importance와 Novelty 비교 근거가 필요합니다"
+            );
         }
     }
     Ok(())
@@ -143,17 +147,70 @@ fn no_peers() -> Value {
     json!({"importance":"비교 상대 없음","novelty":"비교 상대 없음"})
 }
 
-pub fn compare(settings: &Settings, docs: &Records, id: &str, log: &Value) -> Result<bool> {
-    let blocked = crate::selection::restricted(docs, settings);
-    let alone = !docs
-        .iter()
-        .any(|(k, r)| r.kind() == "Hypothesis" && k != id && !blocked.contains_key(k));
-    if alone {
-        ensure!(
-            log.is_null() || *log == no_peers(),
-            "비교할 상대가 없습니다 · 해당 가설의 pairs를 생략하세요"
-        );
+// 과제가 직접 연구한 가설은 문헌·실험만 제출해도 다시 비교한다.
+// 발굴 중 갱신한 기존 가설과 새 가설에도 같은 비교 형식을 쓴다.
+pub fn check_ranks(
+    task: &Task,
+    settings: &Settings,
+    before: &Records,
+    docs: &Records,
+    files: &[String],
+    study: &Value,
+) -> Result<Option<String>> {
+    let mut ids: BTreeSet<_> = task.focus.iter().collect();
+    ids.extend(
+        docs.iter().filter_map(|(id, r)| {
+            (r.kind() == "Hypothesis" && files.contains(&r.path)).then_some(id)
+        }),
+    );
+    if let Some(pairs) = study["pairs"].as_object() {
+        ids.extend(pairs.keys());
     }
+    if ids.is_empty() {
+        return Ok(None);
+    }
+    let blocked = crate::selection::restricted(docs, settings);
+    let available = |id: &String| {
+        docs.get(id).is_some_and(|r| r.kind() == "Hypothesis") && !blocked.contains_key(id)
+    };
+    let has_peers = docs.keys().filter(|id| available(id)).take(2).count() == 2;
+    for id in &ids {
+        ensure!(available(id), "비교 대상 제한 · {id}");
+    }
+    for id in ids {
+        let log = &study["pairs"][id];
+        if !has_peers {
+            ensure!(
+                log.is_null() || *log == no_peers(),
+                "비교할 상대가 없습니다 · 해당 가설의 pairs를 생략하세요"
+            );
+            let r = &docs[id];
+            ensure!(
+                before
+                    .get(id)
+                    .map_or((1, 1), |old| (old.importance, old.novelty))
+                    == (r.importance, r.novelty),
+                "비교 상대가 없으면 기존 순위 유지, 새 가설은 두 목록 맨 앞에 삽입"
+            );
+            return Ok(Some(id.clone()));
+        }
+        compare(&blocked, docs, id, log)?;
+    }
+    Ok(None)
+}
+
+pub fn needs_rank_check(task: &Task) -> bool {
+    latest(task)
+        .and_then(|s| s["pairs"].as_object())
+        .is_some_and(|p| p.values().any(|v| *v != no_peers()))
+}
+
+fn compare(
+    blocked: &std::collections::BTreeMap<String, String>,
+    docs: &Records,
+    id: &str,
+    log: &Value,
+) -> Result<()> {
     for axis in ["importance", "novelty"] {
         let rank = |h: &str| -> Result<usize> {
             let r = docs.get(h).context("비교할 가설 없음")?;
@@ -167,15 +224,11 @@ pub fn compare(settings: &Settings, docs: &Records, id: &str, log: &Value) -> Re
                 r.novelty
             })
         };
-        if alone {
-            ensure!(rank(id)? == 1, "비교 상대가 없으면 두 목록 맨 앞에 삽입");
-            continue;
-        }
         let pairs = log[axis]
             .as_array()
             .map(Vec::as_slice)
             .unwrap_or_else(|| std::slice::from_ref(&log[axis]));
-        ensure!(!pairs.is_empty(), "축별 비교 필요");
+        ensure!(!pairs.is_empty(), "pairs[{id}].{axis} 비교 필요");
         for entry in pairs {
             let (pair, why) = entry
                 .as_str()
@@ -190,7 +243,7 @@ pub fn compare(settings: &Settings, docs: &Records, id: &str, log: &Value) -> Re
             );
         }
     }
-    Ok(alone)
+    Ok(())
 }
 
 fn discovery(d: &mut Value) -> Result<()> {
@@ -349,13 +402,13 @@ pub fn inspect(
                 require(study, "resume")?;
             }
         }
-        if old.is_none() && compare(settings, &docs, id, &study["pairs"][id])? {
-            ensure!(
-                study["pairs"].is_null() || study["pairs"].is_object(),
-                "가설 ID별 비교 기록 필요"
-            );
-            study["pairs"][id] = no_peers();
-        }
+    }
+    if let Some(id) = check_ranks(t, settings, &before, &docs, &files, study)? {
+        ensure!(
+            study["pairs"].is_null() || study["pairs"].is_object(),
+            "가설 ID별 비교 기록 필요"
+        );
+        study["pairs"][id] = no_peers();
     }
     Ok(record_ids(&files))
 }

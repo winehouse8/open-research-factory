@@ -19,7 +19,7 @@ class Web(Lab):
         self.seed(2,questions=2,multi=True,order=[2,1],hold=(1,),evidence={1:'근거 상충',2:'조건부 지지'})
         self.worker("""
 if author:submit()
-else:call('agent','approve',*pair,'--checked','--text','판정 유지')
+else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 유지')
 """)
         self.study()
         self.run_agent('write','assigned')
@@ -132,16 +132,17 @@ call('agent','report','--text','대기')
     @case("6.02b","SYS-HAI-007 SYS-CYCLE-007 SYS-CYCLE-014")
     def test_full_report(self):
         from urllib.request import Request,urlopen
-        self.seed()
+        self.seed(2)
         self.worker((ROOT/'tests/study.py').read_text()+"""
 with open('research/index.md','a') as f:f.write('보고')
-offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요'))
+pairs={'H-001':dict(importance=['H-001 > H-002 | 적용 범위 <동일>'],novelty='H-001 > H-002 | 선행 결과가 일부 조건만 설명')}
+offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요',pairs=pairs))
 """)
         self.study()
         self.run_agent('report','assigned')
         req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
         html=urlopen(req).read().decode()
-        for phrase in ['표본 대조','단일 연도','새 측정 필요']:
+        for phrase in ['표본 대조','단일 연도','새 측정 필요','H-001 · Importance','H-001 · Novelty','적용 범위 &lt;동일&gt;','선행 결과가 일부 조건만 설명']:
             self.assertIn(phrase,html)
 
     @case("6.03b","SYS-CLI-009 ARC-FRAME-009 SYS-HAI-013")

@@ -39,3 +39,4 @@ D-0267	ARC-REVIEW-022	Codex	제정 · 실험 조건을 구현하지 않아도 �
 D-0270	ARC-REVIEW-023	PI	→ cycle_meta.tsv
 D-0271	ARC-REVIEW-024,ARC-REVIEW-021,ARC-MERGE-008,ARC-MERGE-014	PI	변경 · D-0256과 D-0257의 충돌 처리를 제출 전후로 구분한다. "submit할 때 최신 main과 충돌하는지 확인하고 리서처가 같은 세션에서 알아서 해결하게 해줘."
 D-0273	ARC-REVIEW-022	PI	→ methods_meta.tsv
+D-0274	ARC-REVIEW-010	PI	→ selection_meta.tsv

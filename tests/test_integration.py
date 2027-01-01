@@ -153,7 +153,8 @@ else:
 assert author
 add_doc('LIT-1-1','뒤늦은 결과','x-rf-results: [R1]\n','새 결과')
 ranking(['H-003','H-001','H-002'],['H-001','H-002','H-003'])
-offer(draft(rank_reason='H-003의 새 적용 범위 확인'))
+comparison=dict(importance='H-003 > H-001 | 적용 범위 비교',novelty='H-001 > H-003 | 선행 관측 범위 비교')
+offer(draft(rank_reason='H-003의 새 적용 범위 확인',pairs={'H-001':comparison,'H-003':comparison}))
 """)
         self.study()
         self.run_agent('write','assigned')
@@ -215,7 +216,8 @@ def concurrent_commit(study):
 if author:
     order=['H-001','H-002','H-003']
     ranking(order,['H-003','H-002','H-001'])
-    args,main=concurrent_commit(draft(rank_reason='새 대조군 반영'))
+    comparison=dict(importance='H-001 > H-003 | 적용 범위 비교',novelty='H-003 > H-001 | 선행 관측 범위 비교')
+    args,main=concurrent_commit(draft(rank_reason='새 대조군 반영',pairs={'H-001':comparison,'H-003':comparison}))
     before=git('show-ref')
     for option in (['--preview'],[]):
         error=call(*args,*option,fail=True)
@@ -230,7 +232,7 @@ if author:
     p=Path('research/ranking.md')
     p.write_text(git('show',main+':'+str(p))+'\n')
     ranking(order,['H-002','H-003','H-001'])
-    offer(draft(rank_reason='기존 선두를 유지하고 새 대조군에 따라 나머지 순서 수정'))
+    offer(draft(rank_reason='기존 선두를 유지하고 새 대조군에 따라 나머지 순서 수정',pairs={'H-001':comparison,'H-003':comparison}))
 else:
     assert '다른 과제의 새 문헌' not in ctx['diff']
     assert 'research/ranking.md' in ctx['diff']
@@ -765,7 +767,7 @@ else:
         self.worker("""if author:
     submit(path='research/index.md' if task['id']=='T-1' else 'research/questions/index.md')
 else:
-    call('agent','approve','--current','--text','대조','--checked')
+    call('agent','approve','--current','--text','대조','--checked','--rank-checked')
 """)
         self.run_agent('prepare','assigned')
         copy=self.base/'state/copies/demo/T-1'

@@ -334,10 +334,29 @@ fn view(
                             write!(html, "<dt>{name}</dt><dd>{}</dd>", text(study, key))?;
                         }
                     }
+                    if let Some(pairs) = study["pairs"].as_object() {
+                        for (id, axes) in pairs {
+                            for (key, label) in
+                                [("importance", "Importance"), ("novelty", "Novelty")]
+                            {
+                                let reasons = &axes[key];
+                                if reasons.is_null() {
+                                    continue;
+                                }
+                                write!(html, "<dt>{} · {label}</dt>", esc(id))?;
+                                for item in reasons
+                                    .as_array()
+                                    .map(Vec::as_slice)
+                                    .unwrap_or_else(|| std::slice::from_ref(reasons))
+                                {
+                                    write!(html, "<dd>{}</dd>", val(item))?;
+                                }
+                            }
+                        }
+                    }
                     html.push_str("</dl>");
                     for (k, name) in [
                         ("discovery", "발굴 조사"),
-                        ("pairs", "비교 기록"),
                         ("literature", "문헌별 확인 범위"),
                     ] {
                         if !study[k].is_null() {

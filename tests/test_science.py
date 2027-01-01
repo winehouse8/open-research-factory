@@ -181,7 +181,7 @@ if author:
         create_hyp(uid,direction='상위 집단의 평균 감소',parent='H-1-1')
     ranking(['H-1-1',uid],['H-1-1',uid])
     pairs={'importance':'H-1-1 > H-2-1 | 더 포괄적','novelty':'H-1-1 > H-2-1 | 일부 관측'}
-    offer(draft(pairs={uid:pairs}))
+    offer(draft(pairs={uid:pairs,'H-1-1':pairs}))
 else:
     before=call('show','H-1-1','--at',task['base'])['text']
     assert '평균 증가' in before
@@ -247,12 +247,14 @@ if author:
     why='관측 소실로 적용 범위가 줄어 중요도 하락'
     if not reports:
         p.write_text(p.read_text().replace('rev: 1','rev: 2')+'\n긍정 근거만 제출')
-        offer(draft(counter='알려진 반례 없음'))
+        offer(draft(counter='알려진 반례 없음',pairs={'H-001':dict(
+            importance='H-001 > H-002 | 더 넓은 범위',novelty='H-001 > H-002 | 새 조건')}))
     else:
         assert reports[-1]['decision']=='revise' and 'EXP-001' in reports[-1]['reason']
         p.write_text(p.read_text().replace('미판별','근거 상충').replace('긍정 근거만 제출',why+' [반례](../experiments/EXP-001/experiment.md)'))
         ranking(['H-002','H-001'],['H-001','H-002'])
-        offer(draft(counter='EXP-001에서 효과 소실',rank_reason=why))
+        offer(draft(counter='EXP-001에서 효과 소실',rank_reason=why,pairs={'H-001':dict(
+            importance='H-002 > H-001 | 적용 범위가 좁아짐',novelty='H-001 > H-002 | 새 조건은 여전히 미연구')}))
 else:
     assert '효과 소실' in call('show','EXP-001')['text']
     if '근거 상충' not in ctx['diff']:
@@ -478,8 +480,8 @@ if author:
     ranking(['H-001',h,'H-002'],['H-001',h,'H-002'])
     axis=['H-001 > H-1-1 | 보다 일반적','H-1-1 > H-002 | 더 넓은 범위']
     novelty=['H-001 > H-1-1 | 새 기전','H-1-1 > H-002 | 관측되지 않은 경계']
-    offer(draft(pairs={h:{'importance':axis,'novelty':novelty+['H-002 > H-1-1 | 모순']}}),fail=True)
-    offer(draft(pairs={h:{'importance':axis,'novelty':novelty}}))
+    offer(draft(pairs={'H-001':dict(importance=axis[0],novelty=novelty[0]),h:{'importance':axis,'novelty':novelty+['H-002 > H-1-1 | 모순']}}),fail=True)
+    offer(draft(pairs={'H-001':dict(importance=axis[0],novelty=novelty[0]),h:{'importance':axis,'novelty':novelty}}))
 else:
     assert '더 넓은 범위' in str(task['history']) and '모순' not in str(task['history'])
     approve(fail=True)
@@ -489,8 +491,10 @@ else:
         self.worker(STUDY+"""
 if author:
     ranking(['H-002','H-1-1','H-001'],['H-001','H-1-1','H-002'])
-    offer(draft(),fail=True)
-    offer(draft(rank_reason='기존 표본 재분석에서 H-002의 적용 범위가 넓어짐'))
+    comparison=dict(importance='H-002 > H-001 | 적용 범위가 더 넓음',novelty='H-001 > H-002 | 새 기전 유지')
+    d=draft(pairs={'H-001':comparison,'H-002':comparison})
+    offer(d,fail=True)
+    offer(d|dict(rank_reason='기존 표본 재분석에서 H-002의 적용 범위가 넓어짐'))
 else:
     assert '넓어짐' in str(task['history'])
     approve(fail=True)
@@ -777,3 +781,83 @@ else:
             self.assertEqual(reviews,['revise','approve'])
             self.assertEqual(self.cli('list','questions')['total'],i)
             self.assertEqual(self.cli('list','hypotheses')['total'],1)
+
+    @case("3.21e","ARC-PICK-002 SYS-PICK-056 ARC-REVIEW-010 ARC-PICK-033")
+    def test_reassess_even_when_ranking_stays(self):
+        self.seed(2)
+        t=self.one(r"""
+if author:
+    assert task['focus']=='H-001'
+    add_doc('LIT-1-1','더 작은 표본에서 동일한 경향','x-rf-results: [R1]\n','관측 범위가 더 좁다')
+    # 가설과 순위표 파일을 건드리지 않은 조사도 두 축을 다시 본다.
+    p=dict(importance='H-001 > H-002 | LIT-1-1의 좁은 조건에서도 설계 변경의 범위는 그대로',
+           novelty='H-001 > H-002 | LIT-1-1은 평균만 제시해 조건별 차이 예측은 여전히 새롭다')
+    for invalid in [{},dict(importance=p['importance']),dict(p,novelty='H-002 > H-001 | 역순')]:
+        error=offer(draft(pairs={'H-001':invalid}),fail=True)
+        assert 'H-001' in error or '순위' in error,error
+    offer(draft(pairs={'H-001':p}))
+else:
+    assert not ctx['rank_changed'] and ctx['rank_check_required']
+    assert '조건별 차이 예측' in str(task['history'])
+    assert 'rank-checked' in approve(fail=True)
+    approve('논문의 범위와 두 가설의 상대적 기여를 확인했다','--rank-checked')
+""")
+        self.assertEqual(self.cli('show','H-001')['novelty'],1)
+        self.assertTrue([e['detail'] for e in t['history'] if e['event']=='report'][-1]['rank_checked'])
+        self.assertIn(('exploit','H-001'),self.probabilities())
+
+    @case("3.21f","ARC-PICK-002 ARC-REVIEW-010 SYS-PICK-056 ARC-PICK-033")
+    def test_evidence_in_discovery_changes_next_pick(self):
+        self.seed(2)
+        self.one(r"""
+if author:
+    assert not task['focus']
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('rev: 1','rev: 2')+'새 논문이 같은 조건에서 같은 효과를 보고했다.\n')
+    ranking(['H-001','H-002'],['H-002','H-001'])
+    d=draft(rank_reason='H-001의 예측을 선행연구가 이미 확인')
+    assert 'pairs' in offer(d,fail=True)
+    offer(d|dict(pairs={'H-001':dict(importance='H-001 > H-002 | 적용 범위 유지',
+        novelty='H-002 > H-001 | 같은 효과가 이미 알려져 H-002의 독립적 예측만 남음')}))
+else:
+    assert ctx['rank_changed'] and ctx['rank_check_required']
+    assert '독립적 예측만 남음' in str(task['history'])
+    approve('보고 범위와 새로운 예측을 대조했다','--rank-checked')
+""",(0,0,100,0))
+        self.weights(100,0,0,0)
+        self.assertEqual(self.cli('show','H-001')['novelty'],2)
+        self.assertEqual(set(self.probabilities()),{('exploit','H-001'),('exploit','H-002')})
+
+    @case("3.21g","ARC-PICK-002 SYS-PICK-035 SYS-PICK-056 ARC-REVIEW-010")
+    def test_rank_only_change_requires_real_comparisons(self):
+        self.seed(3)
+        self.one(r"""
+if author:
+    ranking(['H-002','H-001','H-003'],['H-001','H-002','H-003'])
+    d=draft(rank_reason='H-002의 조건이 더 일반적임을 확인')
+    offer(d,fail=True)
+    p=dict(importance='H-002 > H-001 | 조건 제약이 적음',novelty='H-001 > H-002 | 새 예측은 더 제한적')
+    offer(d|dict(pairs={'H-002':dict(p,novelty='H-002 > H-001 | 역순')}),fail=True)
+    offer(d|dict(pairs={'H-002':p}))
+else:
+    assert '조건 제약이 적음' in str(task['history']) and '역순' not in str(task['history'])
+    approve('선행연구가 확인한 적용 범위 대조','--rank-checked')
+""",(0,100,0,0))
+        self.assertEqual(self.cli('show','H-002')['importance'],1)
+
+    @case("3.21h","ARC-PICK-002 SYS-PICK-035 ARC-REVIEW-010 ARC-STORE-022")
+    def test_existing_hypothesis_without_usable_peer(self):
+        self.seed(2)
+        self.cli('set','active','H-001','false')
+        t=self.one(r"""
+if author:
+    assert task['focus']=='H-002'
+    with open('research/index.md','a') as f:f.write('새 실험으로도 판단하기 어려움')
+    offer(draft())
+else:
+    assert not ctx['rank_changed'] and not ctx['rank_check_required']
+    approve('비교 상대가 없어 기존 등수 유지')
+""")
+        study=next(e['detail']['study'] for e in t['history'] if e['event']=='report')
+        self.assertEqual(study['pairs']['H-002']['novelty'],'비교 상대 없음')
+        self.assertEqual(self.cli('show','H-002')['importance'],2)

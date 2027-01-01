@@ -25,11 +25,11 @@
 `--study`에는 `method, reason, observation, limit, next` 문자열을 쓴다. `next`에는 질문을 유지하거나 다시 묻는 이유와 후속 제안에 대한 판단을 담는다. 선택 이유에 예상 비용과 구별할 내용, 기존 근거·반례의 영향을 담는다. 연구 문서의 상세 설명은 ID와 판본으로 참조한다. 새 발견이 없어도 조사 결과를 커밋해 제출한다.
 
 - 발굴은 `discovery`에 `scope, prior`와 `sources` 목록을 쓴다. 원문마다 `url`(URL 또는 DOI), `limit`을 적는다. 찾지 못했다면 `date, no_hits`를 적는다.
-- 새 가설마다 `pairs[가설ID]`의 `importance, novelty` 각각에 `["상위ID > 하위ID | 이유", …]`를 쓴다. 비교 상대가 없으면 생략한다. 기존 가설끼리 순서를 바꾸면 `rank_reason`에 근거를 쓴다.
+- 새 가설, `task.focus`의 기존 가설, 이번에 수정하거나 순위를 옮긴 기존 가설마다 `pairs[가설ID]`에 `importance`와 `novelty`를 각각 `["상위ID > 하위ID | 이번 근거로 유지하거나 바꾼 이유", …]`로 쓴다. 문헌·실험만 제출해도 `task.focus`를 다시 비교한다. 상대가 없으면 해당 항목은 생략한다. 기존 가설끼리 순서를 바꾸면 `rank_reason`에 변경 이유를 쓴다.
 - 처음부터 보류하거나 보류로 바꾸면 `hold_reason, resume`에 근거와 재개 조건을 쓴다. 보류를 풀 때는 `hold_reason`에 무엇이 바뀌었는지 쓴다.
 
 ## Research Reviewer
 
 `agent context`의 `review_checks`에 ID가 있으면 각각에 대해 결론이 틀릴 수 있는 경우를 직접 확인한다. 이번 실행에서 `orf agent observe --source 기록ID --test "확인한 조건과 방법" --text "직접 확인한 결과와 판단에 미치는 영향"`을 남긴다. 출처는 목록에 있는 값을 그대로 쓴다. 같은 실험이라도 제보받은 원본(기록ID@판본#결과)과 이번에 수정한 실험(기록ID)은 각각 확인해 따로 남긴다. 본문과 표의 수치가 같다는 사실만으로 구현을 검증할 수 없다. 핵심 조건이 구현되지 않았거나 확인할 수 없으면 승인하지 말고 보완을 요청한다.
 
-검토자는 연구 파일을 직접 바꿀 수 없다. 판정은 현재 실행의 CLI로 기록한다. `agent context`가 제공한 `task.base`, `task.submitted`, `task.candidate`와 과제 이력의 보고를 대조한다. 작업 폴더에는 제출하지 않은 수정이 섞일 수 있다. `git diff refs/orf/base refs/orf/candidate`로 이번 변경 전체를 검토한다. 큰 파일은 `git diff --stat refs/orf/base refs/orf/candidate`로 목록을 본 뒤 `git show refs/orf/candidate:경로`로 나눠 읽는다. `agent context --summary`의 `pending_checks`는 아직 확인하지 않은 출처다. 필요하면 직접 원문을 확인한다. 보완은 `orf agent revise --current --reason 이유 --text 수정요청`으로 보낸다. 통과하면 `orf agent approve --current --checked --text 판단근거`로 판정한다. `--current`는 이번 실행이 받은 두 커밋만 가리킨다. ID를 옮겨 적지 않는다. `rank_changed`가 참이면 삽입 위치나 재평가 근거를 확인하고 `--rank-checked`를 추가한다.
+검토자는 연구 파일을 직접 바꿀 수 없다. 판정은 현재 실행의 CLI로 기록한다. `agent context`가 제공한 `task.base`, `task.submitted`, `task.candidate`와 과제 이력의 보고를 대조한다. 작업 폴더에는 제출하지 않은 수정이 섞일 수 있다. `git diff refs/orf/base refs/orf/candidate`로 이번 변경 전체를 검토한다. 큰 파일은 `git diff --stat refs/orf/base refs/orf/candidate`로 목록을 본 뒤 `git show refs/orf/candidate:경로`로 나눠 읽는다. `agent context --summary`의 `pending_checks`는 아직 확인하지 않은 출처다. 필요하면 직접 원문을 확인한다. 보완은 `orf agent revise --current --reason 이유 --text 수정요청`으로 보낸다. 통과하면 `orf agent approve --current --checked --text 판단근거`로 판정한다. `--current`는 이번 실행이 받은 두 커밋만 가리킨다. ID를 옮겨 적지 않는다. `rank_check_required`가 참이면 순서를 유지한 경우에도 두 축의 비교 이유를 확인하고 `--rank-checked`를 추가한다.

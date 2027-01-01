@@ -130,6 +130,7 @@ impl Task {
         crate::submission::check_paths(root, candidate, &docs, &paths, settings)?;
         let study = crate::submission::latest(self).context("연구 보고 필요")?;
         crate::submission::check_records(self, &old, &docs, &paths, study)?;
+        crate::submission::check_ranks(self, settings, &old, &docs, &paths, study)?;
         let denied = restricted(&docs, settings);
         if self.action == "verify" {
             for id in self.history[0]["detail"]["records"]
@@ -169,9 +170,6 @@ impl Task {
                             || old.get(id).is_some_and(|r| r.questions().any(|v| v == q)),
                         "비활성 질문에 새 연결 · {q}"
                     );
-                }
-                if !old.contains_key(id) {
-                    crate::submission::compare(settings, &docs, id, &study["pairs"][id])?;
                 }
             }
             for u in r.meta["x-rf-uses"].as_array().into_iter().flatten() {

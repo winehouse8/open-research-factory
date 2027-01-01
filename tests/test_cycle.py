@@ -6,7 +6,8 @@ if author:
     submit()
 else:
     assert task['submitted'] and '분석 결과' in ctx['diff']
-    call('agent','approve',*pair,'--checked','--text','검토 완료')
+    checks=['--rank-checked'] if ctx['rank_check_required'] else []
+    call('agent','approve',*pair,'--checked','--text','검토 완료',*checks)
 """
 
 CORRECT="""

@@ -312,7 +312,9 @@ impl Runtime {
         } else {
             t.review_checks(root)?
         };
-        let context = json!({"review_checks":checks,"rank_changed":rank_changed,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let rank_check_required =
+            !author && (rank_changed || crate::submission::needs_rank_check(t));
+        let context = json!({"review_checks":checks,"rank_changed":rank_changed,"rank_check_required":rank_check_required,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         let token = format!(

@@ -605,10 +605,10 @@ impl Lab {
                 );
                 let approved = *op == "approve";
                 if approved {
-                    if ctx["rank_changed"] == true {
+                    if ctx["rank_check_required"] == true {
                         ensure!(
                             o.contains_key("rank-checked"),
-                            "두 순위표와 쌍대비교 확인 필요"
+                            "두 순위표와 쌍대비교 확인 후 --rank-checked 필요"
                         );
                     }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
