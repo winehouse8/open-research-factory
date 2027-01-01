@@ -236,6 +236,10 @@ impl Lab {
         args: &[String],
     ) -> Result<Value> {
         let words: Vec<_> = args.iter().map(String::as_str).collect();
+        // 명령이 불완전해도 이 초안으로 배정만 다시 시도할 수 있다.
+        if matches!(words.as_slice(), ["agent", "assign", ..]) {
+            ctx["assignment_only"] = json!(true);
+        }
         let basis = &ctx["basis"];
         match words.as_slice() {
             ["agent", "context"] | ["agent", "context", "--summary"] => Ok(ctx["summary"].clone()),
@@ -278,9 +282,7 @@ impl Lab {
                         Ok(json!({"accepted":true,"task":id}))
                     }
                     Err(e) => {
-                        // 거절한 배정의 초안은 같은 실행에서 배정을 고칠 때만 재사용한다.
                         self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));
-                        ctx["assignment_only"] = json!(true);
                         Err(e)
                     }
                 }

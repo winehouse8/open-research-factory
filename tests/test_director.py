@@ -139,6 +139,9 @@ wait_for_input('입력 대기')
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text('예전 실행이 남긴 미확정 초안')
         self.assertIsNone(self.cli('show','strategy')['text'])
+        self.start()
+        self.assertFalse(path.exists())
+        self.assertEqual(next(path.parent.glob('strategy.unconfirmed-*.md')).read_text(),'예전 실행이 남긴 미확정 초안')
         self.run_lab("""
 assert 'strategy' not in ctx
 call('agent','strategy','--text','첫 과제를 진행한다')
@@ -158,6 +161,17 @@ wait_for_input('자료 요청')
         self.start()
         self.assertEqual(path.read_text(),'첫 과제를 진행한다')
         self.assertEqual(self.cli('show','strategy')['text'],'첫 과제를 진행한다')
+
+    @case('7.02d','ARC-STORE-027 ARC-PICK-065')
+    def test_invalid_assignment_then_defer(self):
+        self.run_lab("""
+call('agent','strategy','--text','필수 항목을 빠뜨린 제안')
+call('agent','assign','discover-question','--reason','의문 누락',fail=True)
+defer()
+""")
+        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        self.assertIsNone(self.cli('show','strategy')['text'])
+        self.assertFalse((self.base/'state/strategies/demo/strategy.md').exists())
 
     @case('7.02b','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
     def test_observation_during_assignment(self):

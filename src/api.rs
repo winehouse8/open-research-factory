@@ -295,10 +295,18 @@ impl Lab {
 
     // DB 확정 뒤에만 파일을 갱신한다. 그 사이에 중단되면 서버를 다시 열 때 복원한다.
     fn export_strategy(&self, state: &Path, name: &str) {
+        let path = strategy_path(state, name);
         let Some(text) = self.current_strategy() else {
+            if path.is_file()
+                && let Err(e) = fs::rename(
+                    &path,
+                    path.with_extension(format!("unconfirmed-{}.md", crate::task::now())),
+                )
+            {
+                eprintln!("{name} 미확정 전략 파일 분리 실패 · {e}");
+            }
             return;
         };
-        let path = strategy_path(state, name);
         if fs::read_to_string(&path).as_deref().ok() == Some(text) {
             return;
         }
