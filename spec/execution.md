@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "연구실을 멈추고 다시 가동하는 방법과 제한된 자원에서 과제를 이어 가는 순서를 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T09:48:16Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T21:51:27Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -75,7 +75,7 @@ sources:
 
 새 배정을 시작할 때 시스템은 Director가 새 세션에서 [현재 가능한 연구](selection.md#arc-pick-008)로 채울 수 있는 모든 자리에 서로 독립적인 과제를 한 번에 제안하고 종료하도록 해야 한다.
 
-다른 과제의 결과가 있어야 다음 실험을 할 수 있다면 그 자리에는 별개로 진행할 수 있는 연구를 제안한다. 병행할 연구는 [Director가 진행 중인 일과 비교](selection.md#arc-pick-068)한다. 실행기의 [배정 조건](selection.md#arc-pick-008)은 그대로 적용한다. 가능한 일이 소진되면 [조건이 바뀔 때까지](selection.md#arc-pick-023) 기다린다. 미래의 자리를 미리 예약하지 않는다.
+다른 과제의 결과가 있어야 다음 실험을 할 수 있다면 그 자리에는 별개로 진행할 수 있는 연구를 제안한다. 병행할 연구는 [Director가 진행 중인 일과 비교](selection.md#arc-pick-068)한다. 실행기의 [배정 조건](selection.md#arc-pick-008)은 그대로 적용한다. 가능한 일이 소진되면 [조건이 바뀔 때까지](selection.md#arc-pick-023) 기다린다. 배정할 때마다 Director에게 이번 실행에서 더 채울 수 있는 자리 수를 알린다. 미래의 자리를 미리 예약하지 않는다.
 
 ```text
 연구자 두 자리가 비고 보완할 과제가 한 건 있다.
@@ -87,7 +87,7 @@ sources:
 
 Director의 실행이 중단되면 시스템은 [이미 확정한 과제](selection.md#arc-pick-051)를 유지하고 아직 배정하지 못한 자리만 다음 판단에 포함해야 한다.
 
-실패한 이유와 다음 조치는 [Inbox](hai.md#sys-hai-019)에서 확인한다. 진행 중인 연구, 검토, 보완과 근거 변경 확인은 계속할 수 있다.
+실행기가 확인한 마지막 단계와 남은 자리 수를 기록한다. 실패한 이유와 다음 조치는 [Inbox](hai.md#sys-hai-019)에서 확인한다. 진행 중인 연구, 검토, 보완과 근거 변경 확인은 계속할 수 있다.
 
 ## 연구자 수와 전용 자원
 

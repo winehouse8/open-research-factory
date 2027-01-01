@@ -175,6 +175,11 @@ impl Lab {
         }
         Ok(summary)
     }
+    // 처음 맡은 자리까지만 채운다. 보완 중인 과제가 자리를 되찾으면 그만큼 줄어든다.
+    pub fn remaining_slots(&self, basis: &Value, accepted: usize) -> usize {
+        let slots = basis["slots"].as_u64().unwrap_or(0) as usize;
+        self.vacancies().min(slots.saturating_sub(accepted))
+    }
     // 제안 하나마다 API의 쓰기 트랜잭션 안에서 재검사한다.
     pub fn accept(
         &mut self,
@@ -183,7 +188,7 @@ impl Lab {
         action: &str,
         target: Option<String>,
         mut decision: Value,
-    ) -> Result<String> {
+    ) -> Result<(String, usize)> {
         let commit = store::head(root)?;
         ensure!(
             self.settings.mode == "running" && self.vacancies() > 0,
@@ -202,10 +207,8 @@ impl Lab {
                 .all(|t| t.choice["round"] == basis["round"]),
             "함께 검토하지 않은 새 과제 발생"
         );
-        ensure!(
-            self.tasks.len() - count < basis["slots"].as_u64().unwrap_or(0) as usize,
-            "제안할 자리 소진"
-        );
+        let open = self.remaining_slots(basis, self.tasks.len() - count);
+        ensure!(open > 0, "제안할 자리 소진");
         let plan = self.plan(store::load(root, &commit)?.as_ref(), &commit);
         ensure!(
             plan.choices
@@ -226,7 +229,7 @@ impl Lab {
         self.notice = None;
         let id = self.assign(action, target, decision)?;
         self.deferred_strategy = None;
-        Ok(id)
+        Ok((id, open - 1))
     }
     pub fn direct(
         &mut self,
@@ -277,9 +280,10 @@ impl Lab {
                 });
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
-                    Ok(id) => {
+                    Ok((id, remaining)) => {
                         ctx["pending_strategy"].take();
-                        Ok(json!({"accepted":true,"task":id}))
+                        ctx["assignment_only"] = json!(false);
+                        Ok(json!({"accepted":true,"task":id,"remaining":remaining}))
                     }
                     Err(e) => {
                         self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));

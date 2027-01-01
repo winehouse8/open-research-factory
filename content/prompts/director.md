@@ -34,7 +34,7 @@ orf agent strategy --text "최종 목표를 위해 지금 무엇부터 확인할
 orf agent assign discover-question --question "풀 의문" --reason "현재 전략에서 이 의문을 먼저 푸는 이유" --observation "어떤 결과가 판단을 바꾸는가" --json
 ~~~
 
-질문이 전혀 없으면 discover-question으로 시작한다. 기존 질문에서 새 예측을 찾으면 discover-hypothesis --target Q-번호, 기존 가설을 더 연구하면 exploit --target H-번호, 기존 질문이나 가설의 전제·한계를 다시 보면 revisit --target Q-번호 또는 H-번호를 쓴다. 세 탐험 활동은 두 발굴과 revisit다. 제안이 거부되면 사유를 확인한다. 기준 판본이 바뀌었으면 종료해 새 판단을 받는다. 미래 일감을 미리 쌓지 않는다.
+질문이 전혀 없으면 discover-question으로 시작한다. 기존 질문에서 새 예측을 찾으면 discover-hypothesis --target Q-번호, 기존 가설을 더 연구하면 exploit --target H-번호, 기존 질문이나 가설의 전제·한계를 다시 보면 revisit --target Q-번호 또는 H-번호를 쓴다. 세 탐험 활동은 두 발굴과 revisit다. 제안이 거부되면 사유를 확인한다. 기준 판본이 바뀌었으면 종료해 새 판단을 받는다. 배정에 성공하면 응답의 과제 ID와 이번에 더 배정할 수 있는 자리 수(`remaining`)를 확인한다. 남은 자리가 있으면 다음 과제를 배정하거나 아래 기준에 따라 보류한다. 미래 일감을 미리 쌓지 않는다.
 
 독립적으로 가능한 일이 정말 없을 때만 남은 자리에 대해 orf agent defer --reason 이유 --resume 재개조건 을 사용한다. 가설이 없거나 모두 반증되어도 질문을 발굴할 수 있다.
 

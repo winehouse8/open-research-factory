@@ -64,11 +64,11 @@ else:
     call('agent','assign','revisit','--target','Q-001','--reason','의문 누락',fail=True)
     assign('exploit','Q-001',fail=True)
     time.sleep(.4)
-    assign('revisit','Q-001','평균이 같은가?','다른 질문보다 표본 의존성이 결론을 바꾼다')
+    assert assign('revisit','Q-001','평균이 같은가?','다른 질문보다 표본 의존성이 결론을 바꾼다')['remaining']==1
     assert 'agent strategy' in assign('discover-hypothesis','Q-001',fail=True)
     assert call('show','strategy')['task']=='T-1'
     call('agent','strategy','--text','가'*1000)
-    assign('discover-hypothesis','Q-001','편향이 생기는가?','평균과 독립적으로 분포 변화의 영향을 확인')
+    assert assign('discover-hypothesis','Q-001','편향이 생기는가?','평균과 독립적으로 분포 변화의 영향을 확인')['remaining']==0
     assign(fail=True)
 """)
         rows=self.tasks(2)
@@ -131,6 +131,31 @@ wait_for_input('입력 대기')
         self.assertEqual(rejected[0]['target'],'H-002')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+
+    @case('7.02e','ARC-RUN-018 ARC-RUN-019 SYS-HAI-019 ARC-STORE-011')
+    def test_interrupt_after_slot_filled(self):
+        self.seed()
+        self.run_lab("""
+if not ctx['recent']['total']:
+    call('agent','strategy','--text','먼저 관측을 구분한다')
+    assign('exploit','H-001')
+    call('agent','strategy','--text','확정하지 않은 두 번째 초안')
+else:
+    while call('show','settings')['researchers']==2: time.sleep(.05)
+""",worker="""
+while call('show','settings')['researchers']==2: time.sleep(.05)
+time.sleep(1)
+""")
+        notice=self.until(lambda:self.cli('status')['inbox'],lambda r:bool(r))
+        self.assertEqual(notice[0]['id'],'director')
+        self.cli('set','limits','--researchers',1)
+        self.assertFalse(self.cli('status')['inbox'])
+        row=self.cli('list','rejected')['items'][0]
+        self.assertEqual(row['accepted'],1)
+        self.assertIn('초안',row['reason'])
+        self.assertNotIn('확정하지 않은 두 번째 초안',str(row))
+        self.assertIn('1',notice[0]['reason'])
+        self.assertEqual(self.cli('show','strategy')['task'],'T-1')
 
     @case('7.02a','ARC-STORE-011 ARC-STORE-027 ARC-STORE-029 ARC-PICK-065 ARC-PICK-066')
     def test_rejection_then_defer(self):

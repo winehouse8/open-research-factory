@@ -104,20 +104,30 @@ impl Runtime {
                         .iter()
                         .filter(|t| t.choice["round"] == s.run)
                         .count();
+                    let remaining = lab.remaining_slots(basis, accepted);
                     if lab.notice.is_none()
-                        && accepted < basis["slots"].as_u64().unwrap_or(0) as usize
+                        && remaining > 0
                         && lab.decision_current(basis, &store::head(root)?)?
                     {
-                        let error = s
+                        let step = if s.context["assignment_only"] == true {
+                            "배정 요청이 확정되지 않음"
+                        } else if s.context["pending_strategy"].is_string() {
+                            "전략 초안만 접수됨"
+                        } else {
+                            "다음 전략 초안이나 보류 요청이 접수되지 않음"
+                        };
+                        let mut error = format!(
+                            "Director가 {accepted}건을 확정하고 {remaining}자리를 남김 · {step}"
+                        );
+                        if let Some(detail) = s
                             .diagnostic
                             .and_then(|rx| {
                                 rx.recv_timeout(std::time::Duration::from_millis(100)).ok()
                             })
-                            .unwrap_or_else(|| {
-                                format!(
-                                    "Director가 남은 자리의 배정이나 보류 이유를 남기지 않고 종료됨 · {status}"
-                                )
-                            });
+                            .or_else(|| (!status.success()).then(|| status.to_string()))
+                        {
+                            error.push_str(&format!(" · {detail}"));
+                        }
                         lab.rejected
                             .push(json!({"round":s.run,"reason":error,"interrupted":true,"accepted":accepted}));
                         if accepted == 0
@@ -319,7 +329,7 @@ impl Runtime {
                 hit = Some(lab.accept(
                     root, &lab.basis(&rev), action, target,
                     json!({"strategy":"합성 표본의 대조 조건을 확인한다","question":"합성 실험의 결과","reason":"대조 조건 조사","observation":"가정과 다른 결과"}),
-                )?);
+                )?.0);
             }
         }
         let result = json!({"task":hit});

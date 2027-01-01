@@ -55,7 +55,7 @@ if author:
         rows[uid]=[dict(ref='R1',edition='v1',position=pos,scope='선택한 쪽',claim='실험 조건',limits='도표 제외')]
         sources.append(dict(url=url,limit='도표 제외'))
         add_doc(uid,'자료 '+str(n),'x-rf-results: [R1]\n',url+' · '+pos)
-    offer(draft(literature=rows,discovery=dict(scope='선택한 접근 비교',prior='기존 질문 대조',sources=sources)))
+    offer(draft(literature=rows,discovery=dict(scope='선택한 접근 비교',prior='기존 질문 대조',implementation='본문에 기재된 표본 수만 비교한다',sources=sources)))
 else:
     assert 'PDF 39쪽' in ctx['diff']
     approve()
@@ -118,11 +118,14 @@ if author:
                  sources=[dict(url='https://example.invalid/model/tree/revision/sample.py')])
     assert 'limit' in offer(draft(discovery=partial),fail=True)
     partial['sources'][0]['limit']='sample.py 12행 · 중복 추출, 수정본은 미확인'
+    assert 'implementation' in offer(draft(discovery=partial),fail=True)
+    partial['implementation']='저자 코드에서 같은 표본이 두 번 뽑힐 수 있음을 확인했다.'
     offer(draft(discovery=partial))
 else:
     summary=call('agent','context','--summary')['task']['discovery']
     assert summary['scope']=='표본 추출 논문과 저자 구현'
     assert '추출 방법' in summary['prior']
+    assert '두 번' in summary['implementation']
     report=next(e['detail'] for e in task['history'] if e['event']=='report' and e['detail'].get('commit')==task['submitted'])
     assert '12행' in report['study']['discovery']['sources'][0]['limit']
     approve('기존 구현이 같은 표본을 중복 추출하는 점을 확인했다')

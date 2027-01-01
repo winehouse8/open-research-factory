@@ -312,11 +312,9 @@ impl Lab {
                 json!({"id":"R-0","text":v["text"],"reason":v["reason"],"resume":v["resume"]}),
             );
         }
-        if let Some(v) = self
-            .rejected
-            .iter()
-            .rev()
-            .find(|v| v["interrupted"] == true)
+        if self.vacancies() > 0
+            && let Some(v) = self.rejected.last()
+            && v["interrupted"] == true
             && !self
                 .tasks
                 .iter()
@@ -512,7 +510,8 @@ impl Lab {
                     {
                         view["discovery"] = json!({
                             "scope":crate::director::brief(&d["scope"]),
-                            "prior":crate::director::brief(&d["prior"])
+                            "prior":crate::director::brief(&d["prior"]),
+                            "implementation":crate::director::brief(&d["implementation"])
                         });
                     }
                     if task.action == "verify" {

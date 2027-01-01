@@ -18,7 +18,7 @@ def git(*args):
 
 
 def prior_work():
-    return dict(scope='합성 자료 목록',prior='과제 기록과 비교',
+    return dict(scope='합성 자료 목록',prior='과제 기록과 비교',implementation='합성 입력만 비교한다',
                 sources=[dict(url='https://example.invalid/sample',limit='합성 자료')])
 
 def synthetic_study(message):

@@ -128,6 +128,7 @@ fn discovery(d: &mut Value) -> Result<()> {
                 );
             }
         }
+        require(d, "implementation")?;
     } else {
         require(d, "date no_hits")?;
     }
@@ -263,7 +264,7 @@ pub fn inspect(
     });
     if t.action.starts_with("discover-") || new_idea || study.get("discovery").is_some() {
         discovery(&mut study["discovery"]).map_err(|e| anyhow::anyhow!(
-            "선행연구 대조 · study.discovery에 scope, prior와 sources(원문 url, 확인 범위 limit)를 기록하세요. 검색 결과가 없으면 date, no_hits를 남기세요 · {e}"
+            "선행연구 대조 · study.discovery에 scope, prior, sources(원문 url, 확인 범위 limit)와 implementation(구현 대조 결과 또는 생략 이유)을 기록하세요. 검색 결과가 없으면 date, no_hits를 남기세요 · {e}"
         ))?;
     }
     check_attempts(t, work, sha, &files, &docs, study)?;
