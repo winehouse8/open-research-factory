@@ -27,7 +27,7 @@ else:call('agent','approve',*pair,'--checked','--rank-checked','--text','판정 
         self.cli('set','active','H-002','false')
         browser(self,'dashboard',cause=self.cli('show','H-002')['restricted_by'])
 
-    @case("6.01b", "SYS-HAI-001 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
+    @case("6.01b", "SYS-HAI-001 SYS-HAI-035 SYS-HAI-036 SYS-HAI-038 SYS-HAI-039 SYS-HAI-026 SYS-HAI-027 SYS-HAI-030 SYS-HAI-014 ARC-HYP-008")
     def test_question_map(self):
         self.descriptions={
             'Q-001':('표현은 언제 전이될까?', '관측이 바뀌는 조건을 살핀다.'),
@@ -124,7 +124,15 @@ else:
         self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1'))
         browser(self,'origins',pending=False)
 
-    @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
+    @case("6.01f", "SYS-HAI-001 SYS-HAI-002 SYS-HAI-014 SYS-HAI-035 SYS-HAI-037")
+    def test_ranked_tabs(self):
+        # 4위·1위와 1위·4위는 동점이다. 2위·2위가 앞선다.
+        self.seed(4,order=[4,2,3,1])
+        before=self.cli('show','settings')['selection']
+        browser(self,'ranked')
+        self.assertEqual(before,self.cli('show','settings')['selection'])
+
+    @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008")
     def test_sources(self):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1]\n','문헌 원본 판본')

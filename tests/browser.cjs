@@ -24,6 +24,12 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(!await p.locator('main').innerText().then(s=>s.includes(x.pi)||s.includes(x.read)));
     assert.equal(await p.locator('[name=chat]').count(),0);
  }
+ async function switchTo(p,name){
+    const tab=p.getByRole('navigation',{name:'연구 현황 보기'});
+    const target=tab.getByRole('link',{name,exact:true});
+    await target.click();
+    await target.and(p.locator('[aria-current=page]')).waitFor();
+ }
  if(x.scenario==='origins'){
     for(const [width,key] of [[375,x.read],[1160,x.pi]]){
        const p=await open(width,key);
@@ -36,8 +42,9 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        await fit(p);
        if(!x.pending){
           const h=p.locator('[data-hypothesis="H-2-1"]');
-          assert.equal(await h.count(),2);
-          await h.first().getByRole('link').first().click();
+          assert.equal(await h.count(),1);
+          assert.equal(await h.locator('.tags a').count(),2);
+          await h.getByRole('link',{name:'노출 순서를 바꾸면 잊는 양이 달라진다'}).click();
           await link(p,'처음 등록한 과제 · T-2 · 활용');
           await p.getByText('연구 보고',{exact:true}).first().click();
           await text(p,'노출 순서의 영향을 구별한다');
@@ -100,33 +107,85 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
  const p=await open(390);
  if(x.scenario==='dashboard'){
     for(const v of [p,await open(1280,x.read)]){
-       for(const q of ['Q-001','Q-002']){
-          const card=v.locator('[data-question="'+q+'"]');
-          const a=await card.locator('[data-hypothesis="H-001"]').innerText();
-          const h=await card.locator('[data-hypothesis="H-002"]').innerText();
-          for(const s of ['근거 상충','보류','완료 0회','Novelty 2위','Importance 1위'])assert(a.includes(s),s);
-          for(const s of ['관측 H-002','조건부 지지','완료 1회','Importance 2위','Novelty 1위','제한',x.cause])assert(h.includes(s),s);
+       for(const id of ['H-001','H-002']){
+          const h=v.locator('[data-hypothesis="'+id+'"]');
+          assert.equal(await h.count(),1);
+          assert.equal(await h.locator('.tags a').count(),2);
+          assert(await h.getByText('관측 '+id,{exact:true}).isVisible());
+          const info=await h.innerText();
+          for(const s of id==='H-001'?['근거 상충','보류','완료 0회','Novelty 2위','Importance 1위']:
+                 ['관측 H-002','조건부 지지','완료 1회','Importance 2위','Novelty 1위','제한',x.cause])assert(info.includes(s),s);
        }
+       await fit(v);
+    }
+ }else if(x.scenario==='ranked'){
+    for(const v of [p,await open(1280,x.read)]){
+       const items=v.locator('[data-hypothesis]');
+       async function order(name,ids,positions){
+          await v.locator('a[aria-current=page]').filter({hasText:name}).waitFor();
+          assert.deepEqual(await items.evaluateAll(es=>es.map(e=>e.dataset.hypothesis)),ids.map(i=>'H-00'+i));
+          assert.deepEqual(await items.locator('.rank').allTextContents(),positions);
+          assert.equal(await v.locator('[data-question],.entry').count(),0);
+          await fit(v);
+       }
+       await order('Minimax',[2,3,1,4],['1','2','3','3']);
+       await link(v,'Importance');
+       await order('Importance',[1,2,3,4],['1','2','3','4']);
+       await link(v,'Novelty');
+       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       await v.getByRole('button',{name:'새로고침'}).click();
+       await v.locator('main:not([aria-busy])').waitFor();
+       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       const y=await v.evaluate(()=>{scrollTo(0,document.documentElement.scrollHeight);return scrollY});
+       assert(y>0);
+       await link(v,'H-001');
+       await text(v,'이 가설이 답하는 질문');
+       await v.goBack();
+       await order('Novelty',[4,2,3,1],['1','2','3','4']);
+       assert(Math.abs(await v.evaluate(()=>scrollY)-y)<=1);
+       await switchTo(v,'과제 이력');
+       await text(v,'첫 과제를 기다리고 있습니다');
+       assert.equal(await v.locator('[data-question],[data-hypothesis]').count(),0);
        await fit(v);
     }
  }else if(x.scenario==='question-map'){
     for(const v of [p,await open(1280,x.read)]){
-       const group=q=>v.locator('[data-question="'+q+'"]');
-       const a=group('Q-001'), b=group('Q-002'), c=group('Q-003');
-       for(const [card,ids] of [[a,['H-001']],[b,['H-001','H-002']],[c,[]]]){
-          await card.getByRole('heading',{name:/연구 질문/}).waitFor();
-          const hs=card.locator('[data-hypothesis]');
-          assert.deepEqual(await hs.evaluateAll(x=>x.map(el=>el.dataset.hypothesis)),ids);
-          for(const id of ids){
-             const h=card.locator('[data-hypothesis="'+id+'"]');
-             await h.getByRole('heading',{name:/가설/}).waitFor();
-             assert((await h.innerText()).includes(id));
-             assert((await h.boundingBox()).y>(await card.getByRole('heading',{name:/연구 질문/}).boundingBox()).y);
-          }
+       const a=v.locator('[data-hypothesis="H-001"]'), b=v.locator('[data-hypothesis="H-002"]');
+       for(const [h,ids] of [[a,['Q-001','Q-002']],[b,['Q-002']]]){
+          await h.getByRole('heading',{name:/가설/}).waitFor();
+          assert.deepEqual(await h.locator('.tags code').allTextContents(),ids);
        }
-       await text(c,'연결된 가설이 없습니다');
+       const long=b.getByText('긴 용어 '+'LongTermMemory'.repeat(7),{exact:true});
+       assert(await long.isVisible());
+       assert(await long.evaluate(e=>e.scrollHeight<=e.clientHeight+1&&e.scrollWidth<=e.clientWidth+1));
+       const version=new URL(await a.getByRole('link',{name:'행동 비용이 거리 순서를 결정한다'}).getAttribute('href'),x.url).searchParams.get('at');
+       assert(version);
+       await a.getByText('조건과 비교 대상이 같다.',{exact:true}).click();
+       await v.getByRole('heading',{level:1,name:/행동 비용이 거리 순서를 결정한다/}).waitFor();
+       assert.equal(new URL(v.url()).searchParams.get('at'),version);
+       await v.goBack();
+       await a.waitFor();
+       assert.equal(await v.locator('[data-question]').count(),0);
+       await a.locator('.tags').getByRole('link',{name:/새 제목으로 바뀐 질문/}).click();
+       await text(v,'이 질문에 대한 가설');
+       assert.equal(new URL(v.url()).searchParams.get('at'),version);
+       assert.equal(await v.locator('.connected a').count(),2);
+       await v.goBack();
+       await switchTo(v,'연구 질문');
+       assert.equal(await v.locator('[data-hypothesis],.entry').count(),0);
+       assert.equal(await v.locator('[data-question]').count(),3);
+       for(const [id,label] of [['Q-001','가설 1개'],['Q-002','가설 2개'],['Q-003','연결된 가설이 없습니다']]){
+          const q=v.locator('[data-question="'+id+'"]');
+          await q.getByRole('heading',{name:/연구 질문/}).waitFor();
+          await text(q,label);
+       }
        await fit(v);
-       await a.getByRole('link',{name:'행동 비용이 거리 순서를 결정한다'}).click();
+       await link(v,'학습 속도를 높일 수 있을까?');
+       await v.getByRole('heading',{level:1,name:/학습 속도를 높일 수 있을까/}).waitFor();
+       await v.goBack();
+       await v.locator('[data-question]').first().waitFor();
+       await switchTo(v,'가설');
+       await link(v,'행동 비용이 거리 순서를 결정한다');
        await v.getByRole('heading',{level:1,name:/가설/}).waitFor();
        await text(v,'이 가설이 답하는 질문');
        const context=await v.locator('.record').innerText();
@@ -192,6 +251,9 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        await fit(p);
     }
     await link(p,'demo 연구실');
+    assert.equal(await p.getByRole('link',{name:/^T-1 ·/}).count(),0);
+    await switchTo(p,'과제 이력');
+    assert.equal(await p.locator('[data-question],[data-hypothesis]').count(),0);
     await p.getByRole('link',{name:/^T-1 ·/}).first().click();
     await text(p,'판정 사유');
     await text(p,x.base);
@@ -246,12 +308,14 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await text(p,x.connected);
     await fit(p);
  }else if(x.scenario==='live'){
-    await text(p,x.question);
     await text(p,x.hypothesis);
-    await text(p,x.background);
     await text(p,x.comparison);
     await text(p,'완료 '+x.cycles+'회');
     await text(p,'누적 과제 '+x.tasks);
+    await link(p,x.hypothesis);
+    await text(p,x.question);
+    await text(p,x.background);
+    await text(p,x.comparison);
     await fit(p);
  }else throw Error('알 수 없는 시험');
  assert.deepEqual(errors,[]);
