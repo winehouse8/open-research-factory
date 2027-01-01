@@ -305,6 +305,24 @@ impl Lab {
             .filter(|t| t.run.is_some() && t.role == role)
             .count()
     }
+    fn open_interruption(&self) -> Option<usize> {
+        self.rejected
+            .iter()
+            .rposition(|v| v["interrupted"] == true)
+            .filter(|&i| self.rejected[i]["resolved"] != true)
+    }
+    pub fn resolve_interruption(&mut self) {
+        if let Some(i) = self.open_interruption()
+            && (self.notice.is_some()
+                || self.vacancies() == 0
+                || self
+                    .tasks
+                    .iter()
+                    .any(|t| t.choice["round"].as_u64() > self.rejected[i]["round"].as_u64()))
+        {
+            self.rejected[i]["resolved"] = json!(true);
+        }
+    }
     pub fn notices(&self, root: &Path, commit: &str) -> Vec<Value> {
         let mut notes = Vec::new();
         if let Some(v) = &self.notice {
@@ -312,15 +330,8 @@ impl Lab {
                 json!({"id":"R-0","text":v["text"],"reason":v["reason"],"resume":v["resume"]}),
             );
         }
-        if self.vacancies() > 0
-            && let Some(v) = self.rejected.last()
-            && v["interrupted"] == true
-            && !self
-                .tasks
-                .iter()
-                .any(|t| t.choice["round"].as_u64() > v["round"].as_u64())
-            && self.notice.is_none()
-        {
+        if let Some(i) = self.open_interruption() {
+            let v = &self.rejected[i];
             notes.push(
                 json!({"id":"director","text":"Director 배정 중단","reason":v["reason"],
               "resume":"확정한 과제는 그대로 진행하고 남은 자리만 다시 검토합니다."}),

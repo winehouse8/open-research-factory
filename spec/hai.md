@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T21:51:27Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T21:54:12Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -250,7 +250,7 @@ Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [Dir
 
 답을 요구하지 않는 중요한 변화나 장애가 생기면 시스템은 Inbox에 현재 상황과 다음 행동을 알림으로 표시해야 한다.
 
-[사람의 답이 꼭 필요한 경우](cycle.md#arc-cycle-028)에만 그 답을 기다린다. 단순 알림은 연구를 멈추지 않는다. [Director 배정 중단](execution.md#arc-run-019) 뒤 빈자리가 모두 채워지면 그 알림을 숨긴다. 당시 기록은 유지한다.
+[사람의 답이 꼭 필요한 경우](cycle.md#arc-cycle-028)에만 그 답을 기다린다. 단순 알림은 연구를 멈추지 않는다. [Director 배정 중단](execution.md#arc-run-019) 뒤 빈자리가 모두 채워지거나 새 배정 또는 보류가 확정되면 그 알림을 닫는다. 다음에 자리가 비어도 닫은 알림을 다시 띄우지 않는다. 당시 기록은 유지한다.
 
 ### ARC-HAI-020
 

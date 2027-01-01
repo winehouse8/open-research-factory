@@ -133,6 +133,7 @@ impl Runtime {
                         if accepted == 0
                             && lab.rejected.iter().any(|v| {
                                 v["interrupted"] == true
+                                    && v["resolved"] != true
                                     && v["accepted"] == 0
                                     && v["round"] == s.run - 1
                             })

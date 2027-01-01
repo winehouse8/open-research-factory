@@ -321,6 +321,7 @@ impl Lab {
 }
 // 원문과 이력의 연결은 같은 트랜잭션에 저장한다. 기존 이력도 첫 저장 때 분리된다.
 fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
+    lab.resolve_interruption();
     for task in &mut lab.tasks {
         for event in &mut task.history {
             if let Some(diff) = event.get("diff").and_then(Value::as_str) {

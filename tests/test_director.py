@@ -102,6 +102,7 @@ elif n==1 and ctx['recent']['goal']!=19:
     assert '중단' in str(call('list','inbox'))
     call('agent','strategy','--text','다른 가설 검토 중')
     assign('exploit','H-001',fail=True)  # 중복 제안 거절 뒤에도 이전 전략을 유지한다.
+    assert '중단' in str(call('list','inbox'))
     while call('show','settings')['exploration']!=19: time.sleep(.05)
     assign('exploit','H-002',fail=True)
 elif n==1:
@@ -141,14 +142,15 @@ if not ctx['recent']['total']:
     assign('exploit','H-001')
     call('agent','strategy','--text','확정하지 않은 두 번째 초안')
 else:
-    while call('show','settings')['researchers']==2: time.sleep(.05)
+    time.sleep(3)
 """,worker="""
-while call('show','settings')['researchers']==2: time.sleep(.05)
-time.sleep(1)
+time.sleep(3)
 """)
         notice=self.until(lambda:self.cli('status')['inbox'],lambda r:bool(r))
         self.assertEqual(notice[0]['id'],'director')
         self.cli('set','limits','--researchers',1)
+        self.assertFalse(self.cli('status')['inbox'])
+        self.cli('set','limits','--researchers',2)
         self.assertFalse(self.cli('status')['inbox'])
         row=self.cli('list','rejected')['items'][0]
         self.assertEqual(row['accepted'],1)
