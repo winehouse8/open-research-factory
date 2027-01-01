@@ -282,6 +282,12 @@ else:
         self.wait_log('종료 후 판정 차단 '+first)
         self.doc('Q-002')
         base=self.commit()
+        # 이전 실행이 사본을 반환한 뒤 서버가 인계를 유지하는지 확인한다.
+        import fcntl
+        with (self.base/'state/demo-T-1.lock').open('r+b') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+        after=self.task()
+        self.assertEqual((after['stage'],after['role'],after['run']),('assigned','researcher',None))
         final=self.run_agent('correct','assigned')['submitted']
         self.assertNotEqual(first,final)
         t=self.run_agent('review','done')
