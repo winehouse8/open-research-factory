@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T16:55:32Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -173,7 +173,7 @@ B의 과제에서 두 결과를 대조해 판단을 갱신 → 검토자가 최�
 
 시스템은 병합 시점의 `main`과 과제의 최신 제출본이 [승인한 두 커밋](#arc-review-014)과 각각 일치하고 필수 검사를 통과했을 때만 병합을 집행해야 한다.
 
-둘 중 하나라도 바뀌면 새 판본을 다시 검토한다. 파일 충돌 없이 PI가 `intent.md`만 고쳤을 때도 같다.
+둘 중 하나라도 바뀌면 새 판본을 다시 검토한다. 파일 충돌 없이 PI가 `research_goal.md`만 고쳤을 때도 같다.
 
 ### ARC-MERGE-009
 
@@ -211,7 +211,7 @@ PI가 직접 작성한 [연구 목적](mandate.md#sys-goal-019)은 연구 자동
 
 기준 저장소에 `main`을 열어 둔 경우 시스템은 병합 후 작업 폴더와 다음 커밋에 들어갈 파일 상태까지 병합 결과와 일치하는지 확인해야 한다.
 
-브랜치만 옮기면 PI가 다음에 `intent.md`를 커밋할 때 앞서 반영한 연구 기록이 삭제될 수 있다. 상태가 다르면 [반영 확인](#arc-review-017)을 마칠 때까지 완료를 보고하지 않는다.
+브랜치만 옮기면 PI가 다음에 `research_goal.md`를 커밋할 때 앞서 반영한 연구 기록이 삭제될 수 있다. 상태가 다르면 [반영 확인](#arc-review-017)을 마칠 때까지 완료를 보고하지 않는다.
 
 ### SYS-MERGE-004
 

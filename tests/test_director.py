@@ -32,6 +32,8 @@ class Director(Lab):
     @case('7.01','ARC-PICK-065 ARC-PICK-066 SYS-PICK-064 ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
     def test_parallel(self):
         self.seed(0,12)
+        self.cli('propose','question','--text','처음 제시한 질문')
+        self.cli('propose','literature','--source','문헌')
         self.cli('set','direction','--text','분포가 바뀌어도 성립하는지 확인')
         self.cli('set','exploration',0)
         self.cli('agent','assign','discover-question',fail=True)
@@ -41,8 +43,11 @@ if ctx['recent']['total']:
     defer()
 else:
     assert 'strategy' not in ctx and ctx['slots']==2 and ctx['questions']==12
+    assert ctx['leads']['by_kind']=={'question':1,'literature':1}
+    assert [item['id'] for item in ctx['leads']['items']]==['P-2','P-1']
+    assert call('list','proposals','--kind','question')['items'][0]['id']=='P-1'
     assert ctx['recent']['percent'] is None and ctx['recent']['goal']==0 and '분포' in ctx['recent']['direction']
-    assert '독립성' in str(ctx['intent']) and 'intent' in str(ctx['instructions'])
+    assert '독립성' in str(ctx['research_goal']) and 'research_goal' in str(ctx['instructions'])
     for op in [('set','mode','paused'), ('agent','approve','--current'), ('agent','record-id','Q',1)]:
         call(*op,fail=True)
     q=call('list','questions','--limit',3)
@@ -203,7 +208,7 @@ if not ctx['recent']['total']:
     p=call(*proposal,'H-001')
     assert p==call(*proposal,'H-001')
     guide=ctx['instructions']['common']
-    for cue in ('`intent.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면',
+    for cue in ('`research_goal.md`의 최종 목표','중간 목표','진행 중인 연구','방향을 바꿀지','배정 한 건마다','어느 단계','무엇을 알게 되면',
                 '옳은 질문','선행연구와 우리 결과','다른 설명, 반례','같은 측정법','능력 없이도','전제부터 확인','다음 결정','실제 선택에 영향을 준 이유만'):
         assert cue in guide,cue
     call('agent','strategy','--text','먼저 표본 수에 따른 편향을 확인한다.')

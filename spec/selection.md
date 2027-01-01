@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T15:57:28Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -59,7 +59,7 @@ sources:
 
 Director가 새로 실행되면 시스템은 [PI의 현재 방향](mandate.md#sys-goal-024), 진행 중인 과제와 [최근 선택](#sys-pick-059)의 요점, [최근 탐험 비율](#sys-pick-067)을 함께 제공해야 한다.
 
-[짧은 전략](records.md#arc-store-029)은 연구의 큰 흐름을 담는다. 최근에 다루지 않았거나 가설이 없는 질문도 [전체 색인](framework.md#arc-frame-006)에서 찾을 수 있다. [이전 과제](cycle.md#sys-cycle-021)와 [PI가 보낸 미검토 단서](mandate.md#arc-goal-021)는 [필요한 항목만 펼쳐 본다](framework.md#arc-frame-025). 배정을 위한 조회는 단서 사용이나 과제 전달로 세지 않는다.
+[짧은 전략](records.md#arc-store-029)은 연구의 큰 흐름을 담는다. 최근에 다루지 않았거나 가설이 없는 질문도 [전체 색인](framework.md#arc-frame-006)에서 찾을 수 있다. [이전 과제](cycle.md#sys-cycle-021)와 [다른 과제에서 검토한 항목을 포함한 PI의 단서](mandate.md#arc-goal-021)는 [필요한 항목만 펼쳐 본다](framework.md#arc-frame-025). 배정을 위한 조회는 단서 사용이나 과제 전달로 세지 않는다.
 
 ### ARC-PICK-069
 

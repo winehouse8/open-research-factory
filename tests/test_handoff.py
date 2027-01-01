@@ -17,7 +17,7 @@ class Handoff(Lab):
     def test_boundary(self):
         self.seed()
         original=self.git('rev-parse','main')
-        targets=[str(self.root/'intent.md'),str(self.root/'.git/refs/heads/main'),
+        targets=[str(self.root/'research_goal.md'),str(self.root/'.git/refs/heads/main'),
                  str(self.base/'state/lab.db'),str(self.root/'attack')]
         self.worker(f"""
 for p in {targets!r}:
@@ -116,7 +116,7 @@ if author:
         assert ids==['P-1','P-2','P-3']
         chosen=['P-2']
     else:
-        assert ids==['P-1','P-3']
+        assert ids==['P-1','P-2','P-3']
         chosen=ids
     for uid in chosen:
         call('agent','proposal',uid,'--use','yes','--reason','원문 확인')
@@ -135,15 +135,17 @@ else:
         req=Request(self.url+'/?lab=demo&id=proposals',headers={'Authorization':'Bearer '+READ})
         with urlopen(req,timeout=5) as view:
             html=view.read().decode()
-        self.assertIn('P-3 · 미검토',html)
-        self.assertIn('P-2 · 사용',html)
-        self.assertIn('원문 확인',html)
+        self.assertIn('P-3 · 판단 기록 없음',html)
+        self.assertIn('P-2 · 과제별 판단 보기',html)
+        self.assertNotIn('P-2 · 사용',html)
         self.start(ORF_WORKER=str(self.base/'actor'))
         self.pulse('reserve2')
         self.run_agent('c','assigned','T-2')
         self.run_agent('d','done','T-2')
         for pid,tid in [('P-1','T-2'),('P-2','T-1'),('P-3','T-2')]:
             self.assertEqual(self.cli('show',pid)['decision']['task'],tid)
+
+        self.assertEqual([d['task'] for d in self.cli('show','P-2')['decisions']],['T-1','T-2'])
 
     @case("3.07c", "ARC-GOAL-021 SYS-GOAL-022 ARC-RUN-002")
     def test_parallel_consideration(self):
@@ -170,6 +172,50 @@ wait_for_input('검토 종료')
         t=self.await_task(lambda t:t['history'][-1]['event']=='report')
         self.assertEqual(self.cli('show','P-1')['decision']['task'],'T-2')
         self.assertEqual([e['detail']['use'] for e in t['history'] if e['event']=='proposal'],['no'])
+
+        self.assertEqual({d['task']:d['use'] for d in self.cli('show','P-1')['decisions']},{'T-1':'no','T-2':'yes'})
+
+    @case("3.07d", "SYS-HAI-055 SYS-HAI-048 SYS-CLI-003 SYS-CLI-008 ARC-GOAL-021 SYS-GOAL-022 ARC-FRAME-025")
+    def test_reusable_leads(self):
+        from test_web import browser
+        self.seed(2)
+        for n in range(1,58):
+            if n==9:self.cli('propose','question','--text','분포가 바뀌면?','--related','Q-001')
+            else:self.cli('propose','literature','--source',f'https://example.org/{n}')
+        self.worker("""
+if author:
+    summary=call('agent','context','--summary')
+    ix=summary['proposal_index']
+    assert ix['by_kind']=={'question':1,'literature':56} and ix['total']==57
+    assert len(summary['proposals'])==ix['next']<57
+    assert summary['proposals'][0]['id']=='P-57'
+    assert call('list','proposals','--cursor',ix['next'])['items'][0]['id']=='P-'+str(57-ix['next'])
+    if task['id']=='T-1':
+        for n in range(1,58):
+            call('agent','proposal',f'P-{n}','--use','no','--reason','동일한 사유')
+    else:
+        found=call('list','proposals','--kind','question','--query','분포','--related','Q-001')
+        assert found['total']==1 and found['items'][0]['id']=='P-9'
+        assert call('show','P-9')['decisions'][0]['use']=='no'
+        call('agent','proposal','P-9','--use','yes','--reason','분포 변화 전후를 비교')
+    submit(task['id'])
+else:
+    if task['id']=='T-2':assert [p['id'] for p in ctx['proposals']]==['P-9']
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
+""")
+        self.study()
+        self.pulse('r1')
+        self.await_task(lambda t:t['stage']=='assigned' and t['role']=='research-reviewer','T-1',25)
+        self.run_agent('v1','done')
+        self.assertEqual(sum(e['event']=='proposal' for e in self.task()['history']),57)
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.pulse('reserve2')
+        self.run_agent('r2','assigned','T-2')
+        self.run_agent('v2','done','T-2')
+        self.assertEqual([(d['task'],d['use']) for d in self.cli('show','P-9')['decisions']],[('T-1','no'),('T-2','yes')])
+        self.assertEqual(len(self.cli('show','P-1')['decisions']),1)
+        self.cli('list','proposals','--kind','none',fail=True)
+        browser(self,'leads')
 
     @case("5.03", "ARC-CYCLE-002 ARC-CYCLE-017 ARC-CYCLE-018 ARC-CYCLE-025 ARC-CYCLE-039")
     def test_exclusive(self):

@@ -31,7 +31,7 @@ class Recovery(Lab):
         t=self.run_agent('first-run','assigned')
         old=self.crash('approve')
         self.assertEqual(old['stage'],'approved')
-        path=self.root/'intent.md'
+        path=self.root/'research_goal.md'
         path.write_text(path.read_text()+'연구 범위를 갱신함')
         latest=self.commit()
         self.worker(APPROVE,ORF_FAULT='before_merge')
@@ -112,10 +112,10 @@ if not author:
         self.worker(APPROVE)
         self.study()
         self.run_agent('write','assigned')
-        path=self.root/'intent.md'
+        path=self.root/'research_goal.md'
         previous=path.read_text()
         path.write_text(previous+'PI 미커밋')
-        self.git('add','intent.md')
+        self.git('add','research_goal.md')
         old_tree=self.git('write-tree')
         (self.root/'draft').write_text('초안')
         self.pulse('review')
@@ -125,7 +125,7 @@ if not author:
         self.assertEqual(self.git('write-tree'),old_tree)
         self.assertEqual((self.root/'draft').read_text(),'초안')
         self.count(0)
-        self.git('restore','--staged','--worktree','intent.md')
+        self.git('restore','--staged','--worktree','research_goal.md')
         (self.root/'draft').unlink()
         self.await_task(lambda t:t['stage']=='done')
         self.count(1)

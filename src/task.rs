@@ -333,8 +333,8 @@ impl Lab {
                 notes.push(json!({"id":task.id,"task":task.id,"text":"작업 사본 확인 필요","reason":WORKSPACE_BLOCKED}));
             }
         }
-        if store::intent(root, commit).is_err() {
-            notes.push(json!({"id":"intent.md","text":"연구 목적을 확인할 수 없어 새 실행이 보류됐습니다.","reason":"로컬 main의 intent.md 본문을 복원하세요."}));
+        if store::research_goal(root, commit).is_err() {
+            notes.push(json!({"id":"research_goal.md","text":"연구 목적을 확인할 수 없어 새 실행이 보류됐습니다.","reason":"로컬 main의 research_goal.md 본문을 복원하세요."}));
         }
         for a in self
             .active_experiments()
@@ -462,7 +462,8 @@ impl Lab {
                     .context("실행 문맥 없음")?
                     .iter()
                     .filter(|(k, _)| {
-                        k.as_str() != "task" && (k.as_str() != "diff" || words.len() == 2)
+                        k.as_str() != "task"
+                            && (!matches!(k.as_str(), "diff" | "proposals") || words.len() == 2)
                     })
                     .map(|(k, v)| (k.clone(), v.clone()))
                     .collect::<serde_json::Map<_, _>>();
@@ -505,12 +506,17 @@ impl Lab {
                     if task.action == "verify" {
                         view["verification"] = task.history[0].clone();
                     }
-                    if let Some(proposals) = data.get_mut("proposals").and_then(Value::as_array_mut)
-                    {
-                        for lead in proposals.iter_mut() {
-                            *lead = crate::director::lead_summary(lead);
-                        }
-                    }
+                    let mut index = crate::director::lead_index(
+                        ctx["proposals"].as_array().context("단서 목록 필요")?,
+                    )?;
+                    data.insert(
+                        "proposals".into(),
+                        index
+                            .as_object_mut()
+                            .and_then(|m| m.remove("items"))
+                            .context("단서 색인 필요")?,
+                    );
+                    data.insert("proposal_index".into(), index);
                     data.insert("lookup".into(),json!("agent guide, agent updates, show P-번호, show T-번호 --history, show index, list questions, list hypotheses. next가 있으면 --cursor와 함께 조회"));
                 }
                 data.insert("task".into(), view);
@@ -607,14 +613,17 @@ impl Lab {
                             .history
                             .iter()
                             .any(|e| e["event"] == "proposal" && e["detail"]["id"] == *id),
-                    "이 과제의 미검토 단서 필요"
+                    "이번 실행에 전달됐으며 이 과제에서 판단을 남기지 않은 단서가 필요합니다"
                 );
                 let use_it = need(&o, "use")?;
                 ensure!(matches!(use_it, "yes" | "no"), "yes 또는 no 필요");
                 let decision =
                     json!({"use":use_it,"reason":need(&o,"reason")?,"task":task.id,"id":id});
+                if !task.related.contains(&p.id) {
+                    task.related.push(p.id.clone());
+                }
                 task.event("proposal", decision.clone());
-                // 동시에 전달받은 다른 과제의 판정은 해당 과제 이력에 보존한다.
+                // 기존 클라이언트에는 첫 판단을 제공하고 전체 판단은 과제 이력에서 읽는다.
                 if p.decision.is_none() {
                     p.task = Some(task.id.clone());
                     p.decision = Some(decision);

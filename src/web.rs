@@ -19,6 +19,13 @@ fn val(v: &Value) -> String {
 fn text(v: &Value, k: &str) -> String {
     val(&v[k])
 }
+fn usage(v: &Value) -> &'static str {
+    if v["use"] == "yes" {
+        "사용"
+    } else {
+        "미사용"
+    }
+}
 fn label(v: &Value) -> String {
     match v.as_str().unwrap_or("") {
         "researcher" => "연구자",
@@ -102,7 +109,7 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
             let name = text(&s, "lab");
             let nav = format!(
                 r#"<nav data-lab="{name}"><a href="/?lab={name}" aria-label="{name} 연구실">{name}<span> 연구실</span></a>
-    <a href="/?lab={name}&amp;id=intent">연구 목적</a>
+    <a href="/?lab={name}&amp;id=research-goal">연구 목적</a>
     <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
     <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
             );
@@ -266,34 +273,23 @@ fn view(
                 .as_array()
                 .into_iter()
                 .flatten()
-                .rev()
             {
+                let id = text(p, "id");
+                let status = if p["cancelled"] == true {
+                    "취소"
+                } else if p["task"].is_null() {
+                    "접수"
+                } else if p["decision"].is_null() {
+                    "판단 기록 없음"
+                } else {
+                    "과제별 판단 보기"
+                };
                 write!(
                     html,
-                    "<section><b>{} · {}</b><p>{}</p><p>{}</p>",
-                    text(p, "id"),
-                    if p["cancelled"] == true {
-                        "취소"
-                    } else if p["task"].is_null() {
-                        "접수"
-                    } else if p["decision"].is_null() {
-                        "미검토"
-                    } else if p["decision"]["use"] == "yes" {
-                        "사용"
-                    } else {
-                        "미사용"
-                    },
+                    r#"<section><a href="/?lab={name}&amp;id={id}">{id} · {status}</a><p>{}</p><p>{}</p></section>"#,
                     text(p, "source"),
                     text(p, "text")
                 )?;
-                if let Some(task) = p["decision"]["task"].as_str() {
-                    write!(
-                        html,
-                        r#"<a href="/?lab={name}&amp;id={task}">{task}</a> · {}"#,
-                        text(&p["decision"], "reason")
-                    )?;
-                }
-                html.push_str("</section>");
                 if owner && p["allowed"].as_array().is_some_and(|a| !a.is_empty()) {
                     let id = text(p, "id");
                     let field = if p["kind"] == "literature" {
@@ -310,13 +306,36 @@ fn view(
                 }
             }
         }
-        Some("intent") => {
+        Some(id) if id.starts_with("P-") => {
+            let p = read(&["show", id])?;
             write!(
                 html,
-                "<h1>연구 목적</h1><p class=\"meta\">{}/intent.md</p>",
+                "<h1>연구 단서 {}</h1><section><p>{}</p><p>{}</p></section><h2>과제별 판단</h2>",
+                text(&p, "id"),
+                text(&p, "source"),
+                text(&p, "text")
+            )?;
+            let decisions = p["decisions"].as_array().context("단서 판단 이력 필요")?;
+            if decisions.is_empty() {
+                html.push_str("<p>아직 기록한 판단이 없습니다.</p>");
+            }
+            for d in decisions {
+                let task = text(d, "task");
+                write!(
+                    html,
+                    r#"<section><a href="/?lab={name}&amp;id={task}">{task} · {}</a><p>{}</p></section>"#,
+                    usage(d),
+                    text(d, "reason")
+                )?;
+            }
+        }
+        Some("research-goal" | "intent") => {
+            write!(
+                html,
+                "<h1>연구 목적</h1><p class=\"meta\">{}/research_goal.md</p>",
                 text(s, "root")
             )?;
-            match read(&["show", "intent"]) {
+            match read(&["show", "research-goal"]) {
                 Ok(d) => write!(html, "<section><pre>{}</pre></section>", text(&d, "text"))?,
                 Err(e) => write!(html, "<p class=\"warn\">{}</p>", esc(&e.to_string()))?,
             }
@@ -407,8 +426,48 @@ fn view(
                 "<div class=\"meta\">기준 {}</div></section><section><h2>과제 이력</h2><ol class=\"history\">",
                 text(&t["choice"], "commit")
             )?;
-            for e in t["history"].as_array().context("이력 없음")? {
+            let history = t["history"].as_array().context("이력 없음")?;
+            for group in history.chunk_by(|a, b| {
+                a["event"] == "proposal"
+                    && b["event"] == "proposal"
+                    && a["run"] == b["run"]
+                    && a["detail"]["use"] == b["detail"]["use"]
+                    && a["detail"]["reason"] == b["detail"]["reason"]
+            }) {
+                let e = &group[0];
                 let detail = &e["detail"];
+                if e["event"] == "proposal" {
+                    let count = group.len();
+                    write!(
+                        html,
+                        r#"<li data-seq="{}" data-event="proposal"><b>단서 {count}건 · 이 과제에서 {}</b> <small>{} · 실행 {}</small><p>{}</p>"#,
+                        e["seq"],
+                        usage(detail),
+                        label(&e["role"]),
+                        e["run"],
+                        text(detail, "reason")
+                    )?;
+                    if count > 1 {
+                        write!(html, "<details><summary>단서 {count}건 보기</summary>")?;
+                    }
+                    for item in group {
+                        let id = text(&item["detail"], "id");
+                        let summary = page
+                            .lead_summary(&id)
+                            .map(|p| text(&p, "summary"))
+                            .unwrap_or_default();
+                        write!(
+                            html,
+                            r#"<p><a data-source-seq="{}" href="/?lab={name}&amp;id={id}">{id} · {summary}</a></p>"#,
+                            item["seq"]
+                        )?;
+                    }
+                    if count > 1 {
+                        html.push_str("</details>");
+                    }
+                    html.push_str("</li>");
+                    continue;
+                }
                 if e["event"] == "reply" {
                     write!(
                         html,

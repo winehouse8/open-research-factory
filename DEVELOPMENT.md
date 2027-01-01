@@ -58,7 +58,7 @@ python3 tests/run.py --live
 
 `ORF_WORKER=codex`와 `ORF_CODEX`에 지정한 CLI를 사용한다. macOS에서 Codex CLI 0.147.0으로 검증했다. 웹 설정에서 Codex 구독에 연결한 뒤 시작한다. 연결을 해제하거나 제공자를 바꾸면 이 실행기는 일시정지한다. 서버를 다시 시작할 때도 같은 환경변수를 지정한다.
 
-[Director](content/prompts/director.md)는 `agent context --summary`에서 `intent.md`와 현재 판단에 필요한 정보부터 읽는다. 연구자와 검토자에게는 [실행 지침](content/prompts/codex.md)에서 각자의 작업에 필요한 부분만 제공한다. `agent guide`로 [저장 형식](content/install.md#5-실행기와-연구자가-공유하는-구조)을 확인한다.
+[Director](content/prompts/director.md)는 `agent context --summary`에서 `research_goal.md`와 현재 판단에 필요한 정보부터 읽는다. 연구자와 검토자에게는 [실행 지침](content/prompts/codex.md)에서 각자의 작업에 필요한 부분만 제공한다. `agent guide`로 [저장 형식](content/install.md#5-실행기와-연구자가-공유하는-구조)을 확인한다.
 
 `orf show instructions 역할 --json`의 `launch`는 Codex가 지침을 읽기 위한 첫 명령이다. 실행 당시 `agent context`에서 `instructions.startup`, `instructions.common`, `instructions.extra`를 순서대로 읽는다. [편집](content/personal-ai.md#5-역할별-프롬프트)한 부분은 명령행 인자에 싣지 않는다. 검토할 때 `review_attempts`의 `code_commit`과 `result_commit`을 짝지어 확인한다. `changed`에는 같은 경로에서 내용이 달라지거나 삭제된 파일이 표시된다.
 

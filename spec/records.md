@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T13:14:51Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -16,7 +16,7 @@ sources:
 
 | 무엇을 찾나 | 출발점 |
 |---|---|
-| 연구 목적 | [PI가 작성한 `intent.md`](mandate.md#sys-goal-019) |
+| 연구 목적 | [PI가 작성한 `research_goal.md`](mandate.md#sys-goal-019) |
 | Director가 이어갈 큰 흐름 | [연구실별 `strategy.md`](#arc-store-027) |
 | 어떤 연구를 왜 골랐나 | [배정 당시의 판단과 설정](selection.md#sys-pick-064) |
 | 진행 중인 작업과 담당자 | [과제 이력](cycle.md) |
@@ -51,7 +51,7 @@ sources:
 
 시스템은 Director가 연구실마다 현재 연구의 큰 흐름을 하나의 `strategy.md` 파일에 1,000자 이내로 갱신할 수 있게 해야 한다.
 
-전략은 `intent.md`의 최종 목표에 다가가기 위한 중간 계획이다. 첫 줄에 현재 단계와 먼저 알아낼 일을 한 문장으로 쓴다. 검토로 확인한 사실과 남은 의문에서 중간 목표를 정한다. 이번 과제와 진행 중인 연구가 그 목표에 어떻게 기여하고 어떤 결과가 나오면 다음 단계로 넘어가거나 방향을 바꿀지 설명한다. 개별 실험 설계는 과제에 둔다.
+전략은 `research_goal.md`의 최종 목표에 다가가기 위한 중간 계획이다. 첫 줄에 현재 단계와 먼저 알아낼 일을 한 문장으로 쓴다. 검토로 확인한 사실과 남은 의문에서 중간 목표를 정한다. 이번 과제와 진행 중인 연구가 그 목표에 어떻게 기여하고 어떤 결과가 나오면 다음 단계로 넘어가거나 방향을 바꿀지 설명한다. 개별 실험 설계는 과제에 둔다.
 
 [PI의 의도](mandate.md#sys-goal-019) 안에서 [추가 요청](mandate.md#sys-goal-024)을 반영한다. 전략은 운영 메모다. 검토된 연구 지식과 분리하고 [과제별 이력](cycle.md#sys-cycle-021)은 원문에서 찾는다.
 
@@ -88,7 +88,7 @@ Director는 [새 과제를 배정할 때마다](selection.md#arc-pick-065) 현�
 
 ### ARC-STORE-014
 
-연구 에이전트가 실행을 시작할 때마다 시스템은 [최신 `main`](#arc-store-002)의 [`intent.md`](mandate.md#sys-goal-019) 전문을 먼저 읽도록 실행 문맥에 제공해야 한다.
+연구 에이전트가 실행을 시작할 때마다 시스템은 [최신 `main`](#arc-store-002)의 [`research_goal.md`](mandate.md#sys-goal-019) 전문을 먼저 읽도록 실행 문맥에 제공해야 한다.
 
 Director의 배정 제안부터 Researcher와 Research Reviewer의 첫 실행, 인계, 보완과 재시작까지 모두 적용한다. [루트 색인](framework.md#arc-frame-006)에서 이어서 연구 기록을 찾는다.
 

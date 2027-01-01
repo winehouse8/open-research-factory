@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T16:55:32Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -46,13 +46,13 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 
 ### SYS-CLI-021
 
-사용자가 연구 목적을 조회하면 시스템은 [기준 저장소](records.md#arc-store-001)의 최신 `main`에서 읽은 `intent.md` 원문과 커밋 ID를 제공해야 한다.
+사용자가 연구 목적을 조회하면 시스템은 [기준 저장소](records.md#arc-store-001)의 최신 `main`에서 읽은 `research_goal.md` 원문과 커밋 ID를 제공해야 한다.
 
 ### SYS-CLI-003
 
 목록을 조회하면 시스템은 질문, 가설, 문헌, 실험, 과제, Inbox 또는 제출한 단서를 검색어나 연결된 기록으로 좁힐 수 있게 해야 한다.
 
-가설은 [근거 상태와 연구 가능 여부](selection.md#sys-pick-073)로도 좁힐 수 있다. [사용 예](../content/personal-ai.md#가설-찾기)에서 조건을 확인한다.
+제출한 단서는 문헌·질문·가설로 좁힐 수 있다. 가설은 [근거 상태와 연구 가능 여부](selection.md#sys-pick-073)로도 좁힐 수 있다. [사용 예](../content/personal-ai.md#가설-찾기)에서 조건을 확인한다.
 
 ### SYS-CLI-004
 
@@ -94,7 +94,7 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 
 연구 단서를 접수하면 시스템은 해당 단서와 이후 연결된 과제나 연구 기록을 추적할 수 있는 접수 ID를 반환해야 한다.
 
-접수 ID로 [검토한 과제와 단서의 사용 여부](mandate.md#sys-goal-022)를 확인한다. 단서에 질문이나 가설을 연결해도 직접 배정되지는 않는다.
+접수 ID로 [과제별 사용 여부와 이유](mandate.md#sys-goal-022)를 확인한다. 단서에 질문이나 가설을 연결해도 직접 배정되지는 않는다.
 
 ## 수정과 삭제
 

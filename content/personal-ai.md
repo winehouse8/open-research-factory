@@ -1,6 +1,6 @@
 # 개인 AI로 연구실 운영하기
 
-**처음에는 `orf status --json`으로 연구실과 계정을 확인하세요.** 연구를 돕기 전에 해당 연구실의 최신 `main`에서 [PI가 직접 쓴 `intent.md`](../spec/mandate.md#sys-goal-019)를 읽으세요. 설명 요청은 조회로 마치고, 변경은 [PI가 위임한 범위](../spec/mandate.md#arc-goal-018)에서만 수행하세요.
+**처음에는 `orf status --json`으로 연구실과 계정을 확인하세요.** 연구를 돕기 전에 해당 연구실의 최신 `main`에서 [PI가 직접 쓴 `research_goal.md`](../spec/mandate.md#sys-goal-019)를 읽으세요. 설명 요청은 조회로 마치고, 변경은 [PI가 위임한 범위](../spec/mandate.md#arc-goal-018)에서만 수행하세요.
 
 이 문서는 연구실에 접속할 수 있는 개인 AI에 건네는 운영 매뉴얼입니다. **서버와 CLI는 설계 중입니다.** 아래는 이미 연결된 가상 연구실을 가정한 예시입니다.
 
@@ -22,7 +22,7 @@
 
 ```sh
 orf status --json
-orf show intent --json
+orf show research-goal --json
 orf propose literature --source "https://example.org/paper-a" --text "표본 구성에 주목" --json
 orf propose literature --source "https://example.org/paper-b" --json
 orf propose question --text "어떤 조건에서 이전 지식을 잊는가?" --json
@@ -51,7 +51,7 @@ orf set mode running
 orf status --json
 ```
 
-질문이 없으면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 아직 판단하지 않은 단서는 다음 과제에도 전달된다. 접수 ID를 열면 처음 검토한 과제와 사용 여부를 알 수 있다. 같은 시점에 검토한 다른 과제의 판단은 해당 과제의 이력에 남는다. 제출한 질문·가설은 검토와 병합을 마친 뒤에야 기존 질문이나 가설로 배정할 수 있다.
+질문이 없으면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 한 과제에서 쓰지 않은 단서도 다른 연구에서 사용할 수 있다. `orf list proposals --kind question`처럼 종류로 좁히거나 `--query 검색어`로 찾는다. `orf show P-12`의 `decisions`에서 각 과제의 사용 여부와 이유를 본다. 기존 `decision`은 첫 판단만 담는다. 제출한 질문·가설은 검토와 병합을 마친 뒤에야 기존 질문이나 가설로 배정할 수 있다.
 
 ## 이미 검토한 결론에서 오류를 발견했을 때
 
@@ -101,7 +101,7 @@ orf list proposals
 
 | 예시 | 확인할 내용 |
 |---|---|
-| `orf show intent` | 최신 연구 목적 전문과 기준 커밋 |
+| `orf show research-goal` | 최신 연구 목적 전문과 기준 커밋 |
 | `orf show Q-001` | 질문, 현재 답과 남은 문제, 관련 가설 |
 | `orf show H-003` | 명제, 지지·반대 근거와 판정, 추가 연구 보류 여부, 완료 사이클 수, 현재 판단과 연결된 논증 |
 | `orf show LIT-001` / `orf show EXP-001` | 조사나 실험의 원문, 출처와 한계, 근거를 사용한 기록 |
@@ -180,7 +180,7 @@ orf show R-17 --json
 
 ### 1. PI의 추가 요청
 
-연구 목적은 `intent.md` 한 곳에 둔다. PI가 지금 따로 집중할 일을 지정했을 때만 `set direction`을 쓴다. 이미 등록한 단서나 연구 목적을 이 설정에 다시 옮기지 않는다. 추가 요청은 지울 때까지 유지된다.
+연구 목적은 `research_goal.md` 한 곳에 둔다. PI가 지금 따로 집중할 일을 지정했을 때만 `set direction`을 쓴다. 이미 등록한 단서나 연구 목적을 이 설정에 다시 옮기지 않는다. 추가 요청은 지울 때까지 유지된다.
 
 Director는 [연구실 목적](../spec/mandate.md#sys-goal-019)과 진행 중인 일, 검토한 결과를 함께 보고 [다음 의문](../spec/selection.md#arc-pick-062)을 정한다. 이미 배정된 과제는 당시의 선택 이유와 설정을 보존한다.
 
@@ -191,7 +191,7 @@ orf show assignments --json
 orf show strategy --json
 ```
 
-`orf set direction --clear`로 현재 방향을 지운 뒤에도 `intent.md`의 목적은 유지된다. HAI 연구 현황과 `orf show strategy`는 Director가 정리한 연구실의 현재 단계와 다음 판단 기준을 보여 준다. 배정 당시의 전략과 선택 이유는 `orf show T-1`처럼 해당 과제를 열어 확인한다.
+`orf set direction --clear`로 현재 방향을 지운 뒤에도 `research_goal.md`의 목적은 유지된다. HAI 연구 현황과 `orf show strategy`는 Director가 정리한 연구실의 현재 단계와 다음 판단 기준을 보여 준다. 배정 당시의 전략과 선택 이유는 `orf show T-1`처럼 해당 과제를 열어 확인한다.
 
 ### 2. 탐험 목표
 
@@ -219,7 +219,7 @@ orf show settings --json
 orf set scope --file ./scope.md
 ```
 
-[연구실의 최종 목적](../spec/mandate.md#sys-goal-019) 안에서 PI가 동의한 현재 연구 범위를 설정한다. 이 명령은 `intent.md`를 수정하지 않는다. 아이디어 하나를 전달할 때는 `propose`를 쓴다.
+[연구실의 최종 목적](../spec/mandate.md#sys-goal-019) 안에서 PI가 동의한 현재 연구 범위를 설정한다. 이 명령은 `research_goal.md`를 수정하지 않는다. 아이디어 하나를 전달할 때는 `propose`를 쓴다.
 
 ### 5. 역할별 프롬프트
 

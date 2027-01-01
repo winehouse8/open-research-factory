@@ -71,3 +71,4 @@ D-0306	ARC-PICK-001,ARC-PICK-034,SYS-PICK-035,ARC-PICK-002,SYS-PICK-056,SYS-PICK
 D-0307	ARC-PICK-065,ARC-PICK-071	PI	변경 · D-0304를 보완해 과제마다 현재 전략을 갱신한다. "업데이트하는것을 배정할때마다 무조건 해야할텐데 안그러고있는건가?" "현재 연구 상황에서 뭘 더 해야 하는지를 그 중간 단계 플랜을 세우는 거지."
 D-0308	ARC-PICK-062,ARC-PICK-070	PI	변경 · D-0307의 중간 목표를 고르기 전에 질문의 가치, 근거, 다른 설명과 다음 결정을 함께 검토한다. "종합적인 비판적 사고를 말하는 거야." "물론 그거의 최종 목적은 인텐트다 램디지"
 D-0310	ARC-PICK-071	Codex	→ methods_meta.tsv
+D-0315	ARC-PICK-060	Codex	→ mandate_meta.tsv

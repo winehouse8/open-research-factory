@@ -1,10 +1,10 @@
 # 연구실 저장소 설치 지시서
 
-연구실 운영자(PI)는 연구실의 최종 목적을 직접 쓴다. 무엇을 알아내고 싶은지, 왜 중요한지 자유롭게 적고 이 지시서와 함께 코딩 에이전트에게 건넨다. 이 문서는 실행기가 읽는 연구실 구조의 원본이다. 프레임워크 설치와 연구 실행은 별도 작업이다.
+연구실 운영자(PI)는 연구 목표을 직접 쓴다. 무엇을 알아내고 싶은지, 왜 중요한지 자유롭게 적고 이 지시서와 함께 코딩 에이전트에게 건넨다. 이 문서는 실행기가 읽는 연구실 구조의 원본이다. 프레임워크 설치와 연구 실행은 별도 작업이다.
 
 > 에이전트에게 보낼 말
 >
-> 연구실 서버에서 내가 지정한 새 폴더에 로컬 Git 저장소를 만들어 줘. 내가 쓴 연구 목적을 루트의 intent.md에 그대로 넣어 줘. 완료하면 저장소 절대 경로와 main의 첫 커밋, 구조 검사 결과를 알려 줘. 외부에 올리거나 연구를 시작하지 마.
+> 연구실 서버에서 내가 지정한 새 폴더에 로컬 Git 저장소를 만들어 줘. 내가 쓴 연구 목적을 루트의 research_goal.md에 그대로 넣어 줘. 완료하면 저장소 절대 경로와 main의 첫 커밋, 구조 검사 결과를 알려 줘. 외부에 올리거나 연구를 시작하지 마.
 
 ## 1. 설치 대상 확인
 
@@ -16,17 +16,17 @@
 
 ## 2. 새 저장소 만들기
 
-`LAB_DIR`은 만들 폴더의 절대 경로다. `INTENT_FILE`은 PI가 제공한 Markdown 본문 파일의 절대 경로다. 본문 앞에 OKF 머리말만 붙인다. 세 명령 묶음은 각각 별도 셸에서 같은 환경변수로 실행한다. 오류가 나면 그 단계에서 멈춘다.
+`LAB_DIR`은 만들 폴더의 절대 경로다. `RESEARCH_GOAL_FILE`은 PI가 제공한 Markdown 본문 파일의 절대 경로다. 본문 앞에 OKF 머리말만 붙인다. 세 명령 묶음은 각각 별도 셸에서 같은 환경변수로 실행한다. 오류가 나면 그 단계에서 멈춘다.
 
 
 ```sh
 set -eu
-: "${LAB_DIR:?}" "${INTENT_FILE:?}"
+: "${LAB_DIR:?}" "${RESEARCH_GOAL_FILE:?}"
 test -z "${GIT_DIR-}${GIT_WORK_TREE-}${GIT_INDEX_FILE-}"
 umask 077
-case "$INTENT_FILE" in /*) ;; *) exit 1 ;; esac
-test -f "$INTENT_FILE"
-grep -q '[^[:space:]]' "$INTENT_FILE"
+case "$RESEARCH_GOAL_FILE" in /*) ;; *) exit 1 ;; esac
+test -f "$RESEARCH_GOAL_FILE"
+grep -q '[^[:space:]]' "$RESEARCH_GOAL_FILE"
 case "$LAB_DIR" in /*) ;; *) exit 1 ;; esac
 parent=$(dirname "$LAB_DIR")
 test -d "$parent"
@@ -35,14 +35,14 @@ mkdir "$LAB_DIR"
 cd "$LAB_DIR"
 git init -b main
 mkdir -p research/questions research/hypotheses research/literature research/experiments
-cat > intent.md <<'INTENT'
+cat > research_goal.md <<'GOAL'
 ---
 type: "Intent"
-title: "연구실의 최종 목적"
+title: "연구 목표"
 description: "연구실 운영자가 직접 작성한 연구 방향과 목적이다."
 ---
-INTENT
-cat "$INTENT_FILE" >> intent.md
+GOAL
+cat "$RESEARCH_GOAL_FILE" >> research_goal.md
 cat > index.md <<'ROOT'
 ---
 okf_version: "0.3"
@@ -52,7 +52,7 @@ description: "연구 질문에서 가설과 검토된 근거까지 찾아간다.
 
 # 연구실
 
-- [연구실의 최종 목적](intent.md) — 운영자가 직접 쓴 원문
+- [연구 목표](research_goal.md) — 운영자가 직접 쓴 원문
 - [연구 색인](research/index.md) — 질문, 가설과 근거를 찾는다.
 ROOT
 cat > research/index.md <<'RESEARCH'
@@ -67,14 +67,14 @@ printf '# 연구 질문\n' > research/questions/index.md
 printf '# 가설\n' > research/hypotheses/index.md
 printf '# 문헌\n' > research/literature/index.md
 printf '# 실험\n' > research/experiments/index.md
-git add -- intent.md index.md research/index.md research/*/index.md
+git add -- research_goal.md index.md research/index.md research/*/index.md
 git diff --cached --check
 git diff --cached --stat
 ```
 
 ## 3. 첫 커밋
 
-스테이징한 일곱 파일과 작성자 정보를 확인한다. `intent.md`의 본문이 원문과 일치하는지 살핀다. 비밀값이나 가상 연구 결과가 보이면 멈춘다.
+스테이징한 일곱 파일과 작성자 정보를 확인한다. `research_goal.md`의 본문이 원문과 일치하는지 살핀다. 비밀값이나 가상 연구 결과가 보이면 멈춘다.
 
 ```sh
 set -eu
@@ -84,7 +84,7 @@ test "$(git rev-parse --show-toplevel)" = "$(pwd -P)"
 test "$(git symbolic-ref HEAD)" = refs/heads/main
 if git rev-parse --verify HEAD >/dev/null 2>&1; then exit 1; fi
 test "$(git diff --cached --name-only | wc -l)" -eq 7
-git commit -m '연구실의 최종 목적과 지식 색인 준비'
+git commit -m '연구 목표와 지식 색인 준비'
 ```
 
 ## 4. 완료 확인
@@ -104,12 +104,16 @@ git ls-tree -r --name-only "$revision"
 출력한 절대 경로가 [HAI에 표시할 저장소 루트](../spec/hai.md#sys-hai-024)다. `main`은 브랜치 이름이다. 파일 목록과 색인 링크를 확인한다. 처음에는 아래 일곱 파일만 있어야 한다. 기존 연구실은 추가 기록을 보존한다.
 
 
+## 이전 버전에서 이름을 바꿀 때
+
+새로 설치하면 이 단계는 건너뛴다. 기존 연구실은 일시정지하고 실행이 끝나면 백업한다. 로컬 `main`에서 `git mv intent.md research_goal.md`로 파일 이름만 바꾼다. 루트 `index.md`의 링크도 바꿔 함께 커밋한다. OKF의 `type: "Intent"`와 PI가 쓴 본문은 유지한다. 직접 추가한 지침에 예전 경로가 있으면 고친다. 새 버전에서 `orf show research-goal`로 원문을 대조한 뒤 재개한다.
+
 <!-- orf:records -->
 ## 5. 실행기와 연구자가 공유하는 구조
 
 ```text
 <연구실>/
-├── intent.md
+├── research_goal.md
 ├── index.md
 └── research/
     ├── index.md
@@ -119,9 +123,9 @@ git ls-tree -r --name-only "$revision"
     └── experiments/index.md
 ```
 
-[운영자가 쓴 목적](../spec/mandate.md#sys-goal-019)의 원본은 연구실 로컬 Git `main` 루트의 `intent.md` 하나다. PI는 [HAI에서 원문과 위치를 확인](../spec/hai.md#sys-hai-025)하고 서버에서 원문을 수정해 `main`에 커밋한다. 다음 실행부터 새 원문을 읽는다.
+[운영자가 쓴 목적](../spec/mandate.md#sys-goal-019)의 원본은 연구실 로컬 Git `main` 루트의 `research_goal.md` 하나다. PI는 [HAI에서 원문과 위치를 확인](../spec/hai.md#sys-hai-025)하고 서버에서 원문을 수정해 `main`에 커밋한다. 다음 실행부터 새 원문을 읽는다.
 
-연구 자동 병합 범위는 `research/` 아래의 연구 기록이다. 루트 `intent.md`와 `index.md`는 운영자가 관리한다. `intent.md`가 없으면 PI가 직접 작성해 반영한 뒤 연구를 시작한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다.
+연구 자동 병합 범위는 `research/` 아래의 연구 기록이다. 루트 `research_goal.md`와 `index.md`는 운영자가 관리한다. `research_goal.md`가 없으면 PI가 직접 작성해 반영한 뒤 연구를 시작한다. 연구실 고유의 도구 사용법은 [역할별 추가 지침](../spec/framework.md#sys-frame-011)으로 설정한다.
 
 ### 연구가 시작된 뒤에만 추가할 파일
 

@@ -27,3 +27,5 @@ D-0294	SYS-CLI-033	PI	→ selection_meta.tsv
 D-0297	SYS-CLI-032	PI	→ selection_meta.tsv
 D-0306	ARC-CLI-001,SYS-CLI-003	PI	→ selection_meta.tsv
 D-0312	ARC-CLI-001	PI	→ framework_meta.tsv
+D-0315	SYS-CLI-003,SYS-CLI-008	Codex	→ mandate_meta.tsv
+D-0317	SYS-CLI-021	PI	→ mandate_meta.tsv

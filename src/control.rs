@@ -185,6 +185,20 @@ impl Proposal {
     }
 }
 impl Lab {
+    // 과제별 판단은 이력에서 읽는다. 기존 decision은 첫 판단을 읽는 클라이언트용이다.
+    pub fn proposal_view(&self, id: &str, owner: bool) -> Result<Value> {
+        let mut v = self.proposals.get(id).context("단서 없음")?.view(owner);
+        let mut events: Vec<_> = self
+            .tasks
+            .iter()
+            .flat_map(|t| &t.history)
+            .filter(|e| e["event"] == "proposal" && e["detail"]["id"] == id)
+            .collect();
+        events.sort_by_key(|e| e["time"].as_u64());
+        v["decisions"] = Value::Array(events.into_iter().map(|e| e["detail"].clone()).collect());
+        Ok(v)
+    }
+
     pub fn configure(&mut self, args: &[&str], root: &Path, commit: &str) -> Result<Value> {
         let i = args
             .iter()
@@ -476,7 +490,9 @@ impl Lab {
     ) -> Result<Value> {
         let opts = options(
             args,
-            if group == "hypotheses" {
+            if group == "proposals" {
+                &["related", "query", "cursor", "limit", "kind"]
+            } else if group == "hypotheses" {
                 &[
                     "related",
                     "query",
@@ -492,12 +508,20 @@ impl Lab {
         let mut rows = vec![];
         let mut bodies = BTreeMap::new();
         match group {
-            "proposals" => rows.extend(
-                self.proposals
-                    .values()
-                    .filter(|p| !p.cancelled)
-                    .map(|p| p.view(owner)),
-            ),
+            "proposals" => {
+                let kind = opts.get("kind").copied();
+                ensure!(
+                    matches!(kind, None | Some("question" | "hypothesis" | "literature")),
+                    "--kind question|hypothesis|literature"
+                );
+                rows.extend(
+                    self.proposals
+                        .values()
+                        .filter(|p| !p.cancelled && kind.is_none_or(|k| p.kind == k))
+                        .map(|p| p.view(owner)),
+                );
+                rows.sort_by_key(crate::director::lead_order);
+            }
             "inbox" => {
                 rows.extend(self.requests.values().map(|r| json!(r)));
                 rows.extend(self.notices(root, commit));

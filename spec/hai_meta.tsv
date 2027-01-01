@@ -52,3 +52,5 @@ D-0306	SYS-HAI-002,SYS-HAI-040,SYS-HAI-050,SYS-HAI-041,SYS-HAI-051,SYS-HAI-052,S
 D-0307	SYS-HAI-044	PI	→ selection_meta.tsv
 D-0311	SYS-HAI-007	Codex	→ cycle_meta.tsv
 D-0313	SYS-HAI-053,SYS-HAI-054	PI	제정 · D-0312를 화면에 적용한다. "한눈에 프롬프트를 큰화면으로 볼 수 있고 에딧 할 수 있는 기능도 넣어줘."
+D-0316	SYS-HAI-048,SYS-HAI-055	PI	변경·제정 · D-0300의 단서 처리 이력에서 반복 사유를 묶고 개별 단서로 연결한다. "이건왜 단서검토만 똑같이 엄청많이 뜨는거야? 어떤 상황인거야?"
+D-0317	SYS-HAI-021,SYS-HAI-025	PI	→ mandate_meta.tsv

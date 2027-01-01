@@ -59,7 +59,7 @@ class Provider(Live):
         api=start_api(self)
         self.worker("""
 assert 'ORF_CODEX_HOME' not in os.environ and 'ORF_MODEL_API' not in os.environ
-assert '반복 관측' in ctx['intent'] and ctx['instructions']['common']
+assert '반복 관측' in ctx['research_goal'] and ctx['instructions']['common']
 assert 'T-1'==task['id']
 call('set','mode','paused',fail=True)
 marker='PINEAPPLE' if author else 'BANANA'

@@ -179,18 +179,18 @@ call('agent','report','--text',uid)
     def test_inactive_does_not_block_others(self):
         self.seed(2)
         self.worker("""
-assert '새 목적' in ctx['intent']
+assert '새 목적' in ctx['research_goal']
 wait_for_input(task['target'])
 """)
         self.study()
         self.cli('set','active','H-001','false')
         self.assertTrue(self.task()['problem'])
         self.assertEqual(self.pulse('other')['task'],'T-2')
-        p=self.root/'intent.md'
+        p=self.root/'research_goal.md'
         old=p.read_text()
         p.write_text(old.split('demo')[0])
         self.commit()
-        self.pulse('no-intent',fail=True,resume_only=True)
+        self.pulse('no-research_goal',fail=True,resume_only=True)
         self.assertEqual(self.cli('status')['runs'],0)
         p.write_text(old+'새 목적')
         self.commit()

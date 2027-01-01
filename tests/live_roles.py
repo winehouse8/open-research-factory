@@ -23,7 +23,7 @@ def previous():
     return '\n'.join(known) or '기존 기록 없음'
 
 def collect():
-    assert '독립성' in ctx['intent']
+    assert '독립성' in ctx['research_goal']
     assert '공개된 논문의 결과' in ctx['instructions']['extra']
     known=previous()
     if n==1 and not reports:

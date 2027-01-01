@@ -30,6 +30,31 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await target.click();
     await target.and(p.locator('[aria-current=page]')).waitFor();
  }
+ if(x.scenario==='leads'){
+    for(const width of [390,1280]){
+      const p=await open(width,x.read);
+      await switchTo(p,'과제 이력');
+      await p.locator('a[href$="id=T-1"]').first().click();
+      const block=p.locator('[data-event="proposal"]');
+      await text(block,'단서 57건 · 이 과제에서 미사용');
+      assert.equal(await block.count(),1);
+      assert.equal((await block.innerText()).split('동일한 사유').length,2);
+      await block.locator('summary').click();
+      assert.equal(await block.locator('a').count(),57);
+      await fit(p);
+      await block.locator('a[href$="id=P-9"]').click();
+      await text(p,'분포가 바뀌면?');
+      await text(p,'T-1 · 미사용');
+      await text(p,'T-2 · 사용');
+      await text(p,'분포 변화 전후를 비교');
+      await fit(p);
+      await link(p,'T-2 · 사용');
+      await text(p,'단서 1건 · 이 과제에서 사용');
+      await p.close();
+    }
+    assert.deepEqual(errors,[]);
+    return;
+ }
  if(x.scenario==='prompts'){
     const reader=await open(390,x.read),pi=await open(1280);
     const panel=(p,k)=>p.locator('[data-part="'+k+'"]');
@@ -116,13 +141,13 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     const p=await open(390);
     let release;
     const gate=new Promise(ok=>{release=ok});
-    await p.route('**/*id=intent',async route=>{
+    await p.route('**/*id=research-goal',async route=>{
       const response=await route.fetch();
       await gate;
       // 빠른 화면 이동으로 취소된 요청일 수도 있다.
       await route.fulfill({response}).catch(()=>{});
     });
-    const requested=p.waitForRequest(r=>r.url().endsWith('id=intent'));
+    const requested=p.waitForRequest(r=>r.url().endsWith('id=research-goal'));
     await link(p,'연구 목적');
     await requested;
     await link(p,'받은 편지함');
@@ -356,7 +381,7 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
  }else if(x.scenario==='sources'){
     await text(p,x.root);
     await link(p,'연구 목적');
-    await text(p,x.root+'/intent.md');
+    await text(p,x.root+'/research_goal.md');
     await text(p,'반복 관측의 독립성');
     await fit(p);
     for(const [what,result] of [['LIT-001@1#R1','문헌 원본 판본'],['EXP-001@1','실험 원본 판본']]){

@@ -37,10 +37,10 @@ class Lab(unittest.TestCase):
 
     def install(self, name):
         path = self.base / name
-        intent = self.base / 'purpose'
-        intent.write_text(f'{name} 반복 관측의 독립성을 조사한다.\n')
+        research_goal = self.base / 'purpose'
+        research_goal.write_text(f'{name} 반복 관측의 독립성을 조사한다.\n')
         for block in re.findall(r'```sh\n(.*?)```', (ROOT/'content/install.md').read_text(), re.S):
-            r = sp.run(['/bin/sh','-c',block], env=dict(self.env, LAB_DIR=str(path), INTENT_FILE=str(intent)),
+            r = sp.run(['/bin/sh','-c',block], env=dict(self.env, LAB_DIR=str(path), RESEARCH_GOAL_FILE=str(research_goal)),
                        cwd=self.base, text=True, capture_output=True)
             self.assertEqual(r.returncode, 0, r.stderr)
         return path

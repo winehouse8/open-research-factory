@@ -331,6 +331,12 @@ pub struct PageData<'a> {
     commit: String,
 }
 impl PageData<'_> {
+    pub fn lead_summary(&self, id: &str) -> Option<Value> {
+        self.lab
+            .proposals
+            .get(id)
+            .map(|p| crate::director::lead_summary(&json!(p)))
+    }
     // 발굴 통계는 화면 필터와 무관하다. 문서와 인용 목록을 모두 펼치지 않는다.
     pub fn origins(&self) -> Result<[Vec<Value>; 2]> {
         let records = store::load(&self.root, &self.commit)?;
@@ -383,7 +389,8 @@ impl Lab {
         owner: bool,
         mut commit: String,
     ) -> Result<Value> {
-        let args = if args.len() >= 2 && args[args.len() - 2] == "--at" {
+        let specified = args.len() >= 2 && args[args.len() - 2] == "--at";
+        let args = if specified {
             let id = args.last().unwrap();
             ensure!(
                 args[0] == "show"
@@ -491,7 +498,17 @@ impl Lab {
                 view["launch"] = json!(crate::provider::LAUNCH);
                 Ok(view)
             }
-            ["show", "intent"] => Ok(json!({"text":store::intent(root,&commit)?,"commit":commit})),
+            ["show", "research-goal" | "intent"] => {
+                let goal = if specified
+                    && commit != store::head(root)?
+                    && store::at(root, &commit, "research_goal.md").is_err()
+                {
+                    store::at(root, &commit, "intent.md")?
+                } else {
+                    store::research_goal(root, &commit)?
+                };
+                Ok(json!({"text":goal,"commit":commit}))
+            }
             ["show", "index"] => {
                 Ok(json!({"text":store::at(root,&commit,"index.md")?,"commit":commit}))
             }
@@ -500,9 +517,7 @@ impl Lab {
             [op @ ("propose" | "edit" | "delete"), id, rest @ ..] => {
                 self.change_proposal(op, id, rest, root, &commit)
             }
-            ["show", id] if id.starts_with("P-") => {
-                Ok(self.proposals.get(*id).context("단서 없음")?.view(owner))
-            }
+            ["show", id] if id.starts_with("P-") => self.proposal_view(id, owner),
             ["show", id] => {
                 let id = if id.contains('@') {
                     commit = store::historical(root, &commit, id)?.0;

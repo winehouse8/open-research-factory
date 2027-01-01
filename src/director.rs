@@ -32,7 +32,33 @@ pub fn lead_summary(v: &Value) -> Value {
     } else {
         &v["text"]
     };
-    json!({"id":v["id"],"kind":v["kind"],"version":v["version"],"summary":brief(text)})
+    json!({"id":v["id"],"kind":v["kind"],"version":v["version"],"related":v["related"],"summary":brief(text)})
+}
+pub fn lead_order(v: &Value) -> std::cmp::Reverse<u64> {
+    std::cmp::Reverse(
+        v["id"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("P-")?.parse().ok())
+            .unwrap_or(0),
+    )
+}
+
+// 시작할 때는 짧은 색인을 보여 준다. 검색 가능한 범위는 판정 이력과 무관하다.
+pub fn lead_index(rows: &[Value]) -> Result<Value> {
+    let mut kinds = std::collections::BTreeMap::new();
+    for p in rows {
+        *kinds
+            .entry(p["kind"].as_str().context("단서 종류 필요")?)
+            .or_insert(0usize) += 1;
+    }
+    let mut items: Vec<_> = rows.iter().map(lead_summary).collect();
+    items.sort_by_key(lead_order);
+    let mut index = page(items, &options(&["--limit", "10"], &["limit"])?)?;
+    index["by_kind"] = json!(kinds);
+    index["lookup"] = json!(
+        "최신순 예시다. 할 일 목록이 아니다. list proposals --kind question|hypothesis|literature, --query 검색어, --related ID, --cursor next, show P-번호"
+    );
+    Ok(index)
 }
 impl Lab {
     pub fn recent(&self) -> Value {
@@ -134,17 +160,17 @@ impl Lab {
         let records = store::load(root, commit)?;
         let ongoing:Vec<_>=self.tasks.iter().filter(|t|!t.done()).map(|t|json!({"id":t.id,"target":t.target,"role":t.role,"stage":t.stage,"action":t.action,"question":t.choice["question"],"problem":t.problem})).collect();
         let opts = options(&["--limit", "10"], &["limit"])?;
-        let proposals = self
+        let proposals: Vec<_> = self
             .proposals
             .values()
-            .filter(|p| !p.cancelled && p.decision.is_none())
-            .map(|p| lead_summary(&json!(p)))
+            .filter(|p| !p.cancelled)
+            .map(|p| p.view(false))
             .collect();
         let changes = self.updates(&self.seen);
         let mut summary = json!({"role":DIRECTOR,"provider":self.settings.provider,"commit":commit,"slots":self.vacancies(),"scope":self.settings.scope,
-       "intent":store::intent(root,commit)?,"instructions":self.settings.instructions(DIRECTOR)?,
+       "research_goal":store::research_goal(root,commit)?,"instructions":self.settings.instructions(DIRECTOR)?,
        "recent":self.recent(),"ongoing":page(ongoing,&opts)?,
-       "updates":page(changes,&opts)?,"leads":page(proposals,&opts)?,
+       "updates":page(changes,&opts)?,"leads":lead_index(&proposals)?,
        "questions":records.values().filter(|r|r.kind()=="Question").count(),
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),

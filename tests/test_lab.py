@@ -7,7 +7,7 @@ class Opening(Lab):
         self.assertEqual(self.git('remote'), '')
         state = self.cli('status')
         self.assertEqual((state['mode'],state['tasks'],state['runs']),('paused',0,0))
-        self.assertIn('반복 관측', self.cli('show','intent')['text'])
+        self.assertIn('반복 관측', self.cli('show','research-goal')['text'])
         self.assertIn('연구 색인', self.cli('show','index')['text'])
         import subprocess as sp
         from lab import BIN, PI
@@ -37,26 +37,46 @@ class Opening(Lab):
         self.start()
         self.assertIn('experiments/index.md',self.cli('status')['problem'])
         (self.root/'research/experiments/index.md').write_text('# 실험\n')
-        p = self.root/'intent.md'
+        p = self.root/'research_goal.md'
         p.write_text(p.read_text().split('demo')[0]+' \n')
         self.commit()
-        self.assertIn('intent.md',self.cli('status')['problem'])
-        self.assertIn('intent.md',self.cli('show','selection',fail=True))
-        self.assertIn('intent.md',self.cli('show','intent',fail=True))
+        self.assertIn('research_goal.md',self.cli('status')['problem'])
+        self.assertIn('research_goal.md',self.cli('show','selection',fail=True))
+        self.assertIn('research_goal.md',self.cli('show','research-goal',fail=True))
 
     @case("1.04", "ARC-STORE-001 ARC-STORE-002 SYS-CLI-021 SYS-GOAL-019")
     def test_head(self):
-        path = self.root/'intent.md'
+        path = self.root/'research_goal.md'
         version = self.git('rev-parse','main')
         text = path.read_text()
         path.write_text(text+'PI 수정')
-        result = self.cli('show','intent')
+        result = self.cli('show','research-goal')
         self.assertEqual((result['commit'],result['text']),(version,text))
         latest = self.commit()
         self.git('switch','-qc','other',version)
         path.write_text(text+'stale')
-        self.assertEqual(self.cli('show','intent')['text'],text+'PI 수정')
-        self.assertEqual(self.cli('show','intent')['commit'],latest)
+        self.assertEqual(self.cli('show','research-goal')['text'],text+'PI 수정')
+        self.assertEqual(self.cli('show','research-goal')['commit'],latest)
+
+    @case("1.04b", "SYS-GOAL-019 ARC-GOAL-020 SYS-CLI-021 SYS-CLI-005 ARC-STORE-017")
+    def test_goal_rename(self):
+        self.seed()
+        path=self.root/'research_goal.md'
+        original=path.read_bytes()
+        idx=self.root/'index.md'
+        path.rename(self.root/'intent.md')
+        idx.write_text(idx.read_text().replace('research_goal.md','intent.md'))
+        previous=self.commit()
+        self.assertIn('research_goal.md',self.cli('status')['problem'])
+        self.cli('show','research-goal',fail=True)
+        (self.root/'intent.md').rename(path)
+        idx.write_text(idx.read_text().replace('intent.md','research_goal.md'))
+        self.commit()
+        self.assertIsNone(self.cli('status')['problem'])
+        self.assertEqual(self.cli('show','research-goal')['text'].encode(),original)
+        self.assertEqual(self.cli('show','intent'),self.cli('show','research-goal'))
+        self.assertEqual(self.cli('show','research-goal','--at',previous)['text'].encode(),original)
+        self.assertIn('본문',self.cli('show','Q-001','--at',previous)['text'])
 
     @case("1.05", "ARC-STORE-017 ARC-STORE-018")
     def test_revision(self):
@@ -94,7 +114,7 @@ class Opening(Lab):
             reason=self.cli('status')['problem']
             self.assertIn(filename,reason)
             self.assertIn(detail,reason)
-            self.assertIn('반복 관측',self.cli('show','intent')['text'])
+            self.assertIn('반복 관측',self.cli('show','research-goal')['text'])
             self.git('reset','--hard',base)
         f=self.root/'research/hypotheses/H-002.md'
         orig=f.read_text()

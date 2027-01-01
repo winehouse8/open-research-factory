@@ -57,7 +57,7 @@ use std::{
 };
 
 pub const REQUIRED: [&str; 7] = [
-    "intent.md",
+    "research_goal.md",
     "index.md",
     "research/index.md",
     "research/questions/index.md",
@@ -116,10 +116,10 @@ fn strings(v: &Value, k: &str) -> Result<Vec<String>> {
     }
     Ok(result)
 }
-pub fn intent(root: &Path, rev: &str) -> Result<String> {
-    let text = at(root, rev, "intent.md")?;
-    let (h, _) = header(&text).context("intent.md 원문과 목적 필요")?;
-    ensure!(h["type"] == "Intent", "intent.md type 오류");
+pub fn research_goal(root: &Path, rev: &str) -> Result<String> {
+    let text = at(root, rev, "research_goal.md")?;
+    let (h, _) = header(&text).context("research_goal.md 원문과 목적 필요")?;
+    ensure!(h["type"] == "Intent", "research_goal.md type 오류");
     Ok(text)
 }
 
@@ -142,7 +142,7 @@ fn files(root: &Path, rev: &str) -> Result<BTreeMap<String, String>> {
             "-rz",
             rev,
             "--",
-            "intent.md",
+            "research_goal.md",
             "index.md",
             "research",
         ],
@@ -492,7 +492,16 @@ pub fn load(root: &Path, rev: &str) -> Result<Rc<Records>> {
             entries[..=i].rotate_right(1);
             return Ok(Rc::clone(&entries[0].records));
         }
-        let records = Rc::new(snapshot(root, rev, files(root, rev)?)?);
+        let mut docs = files(root, rev)?;
+        // 이름을 바꾸기 전의 인용과 제출본은 당시의 색인으로 읽는다. 현재 main에는 새 경로만 허용한다.
+        if !docs.contains_key(REQUIRED[0]) && rev != head(root)? {
+            let text = at(root, rev, "intent.md")?;
+            docs.insert("intent.md".into(), text);
+            let mut required = REQUIRED;
+            required[0] = "intent.md";
+            return Ok(Rc::new(snapshot(root, rev, docs, required)?));
+        }
+        let records = Rc::new(snapshot(root, rev, docs, REQUIRED)?);
         if records.problem().is_none() {
             entries.insert(
                 0,
@@ -510,11 +519,16 @@ pub fn load(root: &Path, rev: &str) -> Result<Rc<Records>> {
 
 // 제출한 파일은 작업 사본에서, 그 안에서 인용한 과거 판본은 검토된 main에서 읽는다.
 pub fn submission(root: &Path, base: &str, work: &Path, sha: &str) -> Result<Records> {
-    snapshot(root, base, files(work, sha)?)
+    snapshot(root, base, files(work, sha)?, REQUIRED)
 }
 
-fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Records> {
-    for p in REQUIRED {
+fn snapshot(
+    root: &Path,
+    rev: &str,
+    docs: BTreeMap<String, String>,
+    required: [&str; 7],
+) -> Result<Records> {
+    for p in required {
         ensure!(docs.contains_key(p), "{p} 필수 경로 없음")
     }
     let mut links: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -528,7 +542,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
             if let Some(dest) = resolve(path, &link[1]) {
                 if !docs.contains_key(&dest) {
                     let msg = format!("{path} 링크 오류 · {}", &link[1]);
-                    ensure!(!REQUIRED.contains(&path.as_str()), "{msg}");
+                    ensure!(!required.contains(&path.as_str()), "{msg}");
                     records
                         .problems
                         .insert(key_from_path(path).to_string(), msg);
@@ -536,7 +550,7 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
                 links.entry(path.clone()).or_default().insert(dest);
             }
         }
-        if REQUIRED.contains(&path.as_str()) {
+        if required.contains(&path.as_str()) {
             continue;
         }
         let (id, r) = match parse_record(path, text) {
@@ -556,14 +570,17 @@ fn snapshot(root: &Path, rev: &str, docs: BTreeMap<String, String>) -> Result<Re
         "index.md okf_version 필요"
     );
     ensure!(
-        header(&docs["intent.md"]).context("intent.md 본문 필요")?.0["type"] == "Intent",
-        "intent.md type 오류"
+        header(&docs[required[0]])
+            .context("research_goal.md 본문 필요")?
+            .0["type"]
+            == "Intent",
+        "research_goal.md type 오류"
     );
-    for p in REQUIRED.into_iter().skip(1).chain(["intent.md"]) {
+    for p in required {
         if p == "index.md" {
             continue;
         }
-        let idx = if p == "research/index.md" || p == "intent.md" {
+        let idx = if p == "research/index.md" || p == required[0] {
             "index.md"
         } else {
             "research/index.md"

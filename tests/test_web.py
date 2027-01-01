@@ -285,11 +285,11 @@ offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요
         self.assertFalse(self.cli('show','settings')['provider'])
 
     @case("6.02c","ARC-GOAL-020 SYS-HAI-019 SYS-HAI-021 SYS-HAI-024")
-    def test_no_intent(self):
+    def test_no_research_goal(self):
         from urllib.request import Request,urlopen
         def get(page):
             return urlopen(Request(self.url+'/?lab=demo'+page,headers={'Authorization':'Bearer '+READ})).read().decode()
-        p=self.root/'intent.md'
+        p=self.root/'research_goal.md'
         content=p.read_text()
         self.cli('set','mode','running')
         for value in [None,content.split('demo')[0]+' \n']:
@@ -297,17 +297,17 @@ offer(draft(method='표본 대조',limit='단일 연도',next='새 측정 필요
             else:p.write_text(value)
             self.commit()
             notices=str(self.cli('list','inbox')['items'])
-            self.assertIn('intent.md',notices)
+            self.assertIn('research_goal.md',notices)
             self.assertIn('복원',notices)
             html=get('')
-            for s in ['id=inbox','id=settings','id=intent',str(self.root),'main','intent.md']:
+            for s in ['id=inbox','id=settings','id=research-goal',str(self.root),'main','research_goal.md']:
                 self.assertIn(s,html)
             self.assertIn('복원',get('&id=inbox'))
-            self.assertIn('intent.md',get('&id=intent'))
+            self.assertIn('research_goal.md',get('&id=research-goal'))
             self.assertIn('설정',get('&id=settings'))
         p.write_text(content)
         self.commit()
-        self.assertNotIn('intent.md',str(self.cli('list','inbox')['items']))
+        self.assertNotIn('research_goal.md',str(self.cli('list','inbox')['items']))
 
     @case("6.03c","SYS-HAI-012 SYS-CLI-009")
     def test_login_dispatch(self):

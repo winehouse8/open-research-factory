@@ -307,7 +307,7 @@ impl Runtime {
             && let Some(action) = args.get(2)
         {
             let rev = store::head(root)?;
-            store::intent(root, &rev)?;
+            store::research_goal(root, &rev)?;
             let target = args.get(3).cloned();
             if lab
                 .plan(store::load(root, &rev)?.as_ref(), &rev)
@@ -363,7 +363,7 @@ impl Runtime {
     }
     fn launch(&mut self, name: &str, root: &Path, lab: &mut Lab, idx: usize) -> Result<bool> {
         let rev = store::head(root)?;
-        let intent = store::intent(root, &rev)?;
+        let research_goal = store::research_goal(root, &rev)?;
         let records = store::load(root, &rev)?;
         let t = &mut lab.tasks[idx];
         let author = t.role == RESEARCHER;
@@ -410,17 +410,18 @@ impl Runtime {
         }
         let mut proposals = vec![];
         for p in lab.proposals.values_mut() {
-            if p.cancelled || p.decision.is_some() {
+            if p.cancelled {
                 continue;
             }
-            // 전달은 편집만 잠근다. 사용 여부를 판정하기 전까지 후속 과제에도 보인다.
+            // 첫 전달은 원문만 고정한다. 검토한 과제만 단서와 연결한다.
             if author {
                 p.task.get_or_insert_with(|| t.id.clone());
-                if !t.related.contains(&p.id) {
-                    t.related.push(p.id.clone());
-                }
             }
-            if t.related.contains(&p.id) {
+            if author
+                || t.history
+                    .iter()
+                    .any(|e| e["event"] == "proposal" && e["detail"]["id"] == p.id)
+            {
                 proposals.push(p.view(false));
             }
         }
@@ -429,7 +430,7 @@ impl Runtime {
         t.run = Some(run);
         t.stage = Stage::Running;
         t.base = rev.clone();
-        t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposals":proposals.iter().map(|p|&p["id"]).collect::<Vec<_>>()}));
+        t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposal_count":proposals.len()}));
         let checks = if author {
             Default::default()
         } else {
@@ -446,7 +447,7 @@ impl Runtime {
         } else {
             vec![]
         };
-        let context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"intent":intent,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         self.spawn(

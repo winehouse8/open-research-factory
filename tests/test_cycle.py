@@ -54,18 +54,18 @@ assert not hasattr(builtins,'memory')
 builtins.memory='이전 세션'
 assert '연구 색인' in ctx['index'] and 'index.md' in ctx['instructions']['common']
 assert 'T-1' in ctx['history_command']
-assert call('show','intent')['text']==ctx['intent']
-observe(ctx['intent'],ctx['commit'])
+assert call('show','research-goal')['text']==ctx['research_goal']
+observe(ctx['research_goal'],ctx['commit'])
 if author:
     if task['submitted']:
         git('merge','--no-edit',task['base'])
-        assert '새로운 목적 전문' in Path('intent.md').read_text()
+        assert '새로운 목적 전문' in Path('research_goal.md').read_text()
     submit()
 else: revise()
 """)
         self.study()
         self.run_agent('write','assigned')
-        with open(self.root/'intent.md','a') as f:
+        with open(self.root/'research_goal.md','a') as f:
             f.write('새로운 목적 전문')
         latest=self.commit()
         self.run_agent('review','assigned')
@@ -73,7 +73,7 @@ else: revise()
         seen=[e['detail'] for e in t['history'] if e['event']=='observation']
         self.git('merge-base','--is-ancestor',latest,t['submitted'])
         self.assertEqual([x['source'] for x in seen],[first,latest,latest])
-        self.assertEqual(seen[-1]['text'],(self.root/'intent.md').read_text())
+        self.assertEqual(seen[-1]['text'],(self.root/'research_goal.md').read_text())
         self.assertEqual([e['detail']['commit'] for e in t['history'] if e['event']=='started'],
                          [first,latest,latest])
 
@@ -125,7 +125,7 @@ else:
 """)
         self.study()
         submitted=self.run_agent('write','assigned')['submitted']
-        with open(self.root/'intent.md','a') as f:
+        with open(self.root/'research_goal.md','a') as f:
             f.write('이미 반영')
         changed=self.commit()
         t=self.run_agent('review','done')
@@ -135,7 +135,7 @@ else:
         self.assertEqual(review['role'],'research-reviewer')
         self.assertEqual(review['detail'],dict(base=changed,submitted=submitted,decision='approve',
                                               text='내용과 구조 확인',checked=True,reason=None))
-        self.assertIn('이미 반영',(self.root/'intent.md').read_text())
+        self.assertIn('이미 반영',(self.root/'research_goal.md').read_text())
 
     @case("2.06", "ARC-CYCLE-005 ARC-CYCLE-006 ARC-CYCLE-035 ARC-CYCLE-036 ARC-CYCLE-024 ARC-PICK-012")
     def test_return(self):
@@ -163,10 +163,10 @@ else:
         self.commit()
         self.worker((ROOT/'tests/study.py').read_text()+"""
 if author:
-    with open("intent.md","a") as f:f.write("허용되지 않은 목적 수정")
-    git('add','intent.md')
-    assert 'intent.md' in offer(draft(),fail=True)
-    git('restore','--source='+task['base'],'--staged','--worktree','intent.md')
+    with open("research_goal.md","a") as f:f.write("허용되지 않은 목적 수정")
+    git('add','research_goal.md')
+    assert 'research_goal.md' in offer(draft(),fail=True)
+    git('restore','--source='+task['base'],'--staged','--worktree','research_goal.md')
     p=Path('research/hypotheses/H-001.md')
     p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2')+'[인용](../literature/LIT-001.md)\\n')
     git('commit','-qam','수정')

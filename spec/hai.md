@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T16:55:32Z"}
+generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -39,7 +39,7 @@ sources:
 
 ### SYS-HAI-021
 
-시스템은 연구실의 모든 HAI 화면에서 [로컬 `main`의 `intent.md`](mandate.md#sys-goal-019) 전문을 바로 열어 읽을 수 있게 해야 한다.
+시스템은 연구실의 모든 HAI 화면에서 [로컬 `main`의 `research_goal.md`](mandate.md#sys-goal-019) 전문을 바로 열어 읽을 수 있게 해야 한다.
 
 HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 없거나 일시정지 중이어도 볼 수 있다. [원문을 확인할 수 없는 경우](mandate.md#arc-goal-020)에는 그 상태를 표시한다.
 
@@ -55,7 +55,7 @@ HAI는 원문을 읽기 전용으로 보여 준다. 질문과 가설이 없거�
 
 ### SYS-HAI-025
 
-HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도록 [기준 저장소의 `intent.md` 위치](mandate.md#sys-goal-019)를 표시해야 한다.
+HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도록 [기준 저장소의 `research_goal.md` 위치](mandate.md#sys-goal-019)를 표시해야 한다.
 
 ## 기본 화면
 
@@ -261,6 +261,12 @@ Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [Dir
 ### SYS-HAI-048
 
 사용자가 연구 단서를 추가할 때 시스템은 같은 화면에서 [문헌·질문·가설 중 한 종류](cli.md#sys-cli-020)를 선택해 제출하고 [처리 경과](cli.md#sys-cli-008)를 확인할 수 있게 해야 한다.
+
+접수 ID를 열면 [과제별 판단](mandate.md#sys-goal-022)에서 각 과제로 이동할 수 있다.
+
+### SYS-HAI-055
+
+같은 실행에서 사용 여부와 이유가 같은 단서 판단이 연속되면 시스템은 과제 이력에 건수와 이유를 한 번 표시하고, 펼치면 기록 순서대로 각 단서의 원문을 열 수 있게 해야 한다.
 
 한 번에 선택한 종류만 입력한다. [전달 전 수정·취소](cli.md#sys-cli-023)와 [전달 후 제한](cli.md#arc-cli-025)은 웹과 CLI에 같이 적용한다. 접수된 제안을 검토된 연구 성과와 구분한다.
 
