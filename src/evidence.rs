@@ -5,7 +5,7 @@ use crate::{
     store::{self, Records, reference},
     task::{Stage, Task},
 };
-use anyhow::Result;
+use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -106,6 +106,88 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
 }
 
 impl Lab {
+    fn verification(
+        &self,
+        head: &str,
+        id: String,
+        related: Vec<String>,
+        condition: String,
+    ) -> Task {
+        Task {
+            id: format!("T-{}", self.tasks.len() + 1),
+            action: "verify".into(),
+            role: RESEARCHER.into(),
+            scope: self.settings.scope.clone(),
+            target: Some(id.clone()),
+            focus: id.starts_with("H-").then_some(id.clone()),
+            condition,
+            base: head.to_string(),
+            choice: Plan {
+                commit: head.to_string(),
+                version: self.settings.version,
+                base: Default::default(),
+                choices: vec![],
+                excluded: Default::default(),
+            },
+            history: vec![],
+            related,
+            stage: Stage::Assigned,
+            problem: None,
+            run: None,
+            submitted: None,
+            candidate: None,
+            staged: None,
+            sample: None,
+        }
+    }
+
+    pub fn recheck(
+        &mut self,
+        root: &Path,
+        head: &str,
+        target: &str,
+        tail: &[&str],
+    ) -> Result<Value> {
+        let opts = crate::control::options(tail, &["source", "reason"])?;
+        let source = *opts.get("source").context("확인할 인용 필요")?;
+        let reason = opts.get("reason").context("오류 사유 필요")?.trim();
+        if let Some(t) = self.tasks.iter().find(|t| {
+            t.action == "verify"
+                && t.target.as_deref() == Some(target)
+                && t.history.first().is_some_and(|e| {
+                    e["detail"]["citation"] == source && e["detail"]["reason"] == reason
+                })
+        }) {
+            return Ok(json!({"task":t.id}));
+        }
+        let docs = store::load(root, head)?;
+        let record = docs.get(target).context("확인할 결론 없음")?;
+        ensure!(
+            matches!(record.kind(), "Question" | "Hypothesis")
+                && !docs.problems.contains_key(target),
+            "유효한 질문이나 가설 필요"
+        );
+        let (id, _, _) = reference(source)?;
+        ensure!(
+            (id.starts_with("EXP-") || id.starts_with("LIT-"))
+                && inputs(&record.meta).any(|s| s == source),
+            "현재 판단에 직접 사용한 문헌·실험 인용 필요"
+        );
+        let mut t = self.verification(
+            head,
+            target.into(),
+            vec![target.into()],
+            format!("{source} 근거 확인 · {reason}"),
+        );
+        t.event(
+            "assigned",
+            json!({"commit":head,"citation":source,"reason":reason,"records":t.related}),
+        );
+        let result = json!({"task":t.id});
+        self.tasks.push(t);
+        Ok(result)
+    }
+
     pub fn check_changes(&mut self, root: &Path) -> Result<()> {
         let head = store::head(root)?;
         if self.scanned == head {
@@ -152,32 +234,12 @@ impl Lab {
                 }) {
                     continue;
                 }
-                let mut t = Task {
-                    id: format!("T-{}", self.tasks.len() + 1),
-                    action: "verify".into(),
-                    role: RESEARCHER.into(),
-                    scope: self.settings.scope.clone(),
-                    target: Some(id.clone()),
-                    focus: id.starts_with("H-").then_some(id.clone()),
-                    condition: format!("{source} 변경의 영향과 남은 근거 검토"),
-                    base: head.clone(),
-                    choice: Plan {
-                        commit: head.clone(),
-                        version: self.settings.version,
-                        base: Default::default(),
-                        choices: vec![],
-                        excluded: Default::default(),
-                    },
-                    history: vec![],
+                let mut t = self.verification(
+                    &head,
+                    id,
                     related,
-                    stage: Stage::Assigned,
-                    problem: None,
-                    run: None,
-                    submitted: None,
-                    candidate: None,
-                    staged: None,
-                    sample: None,
-                };
+                    format!("{source} 변경의 영향과 남은 근거 검토"),
+                );
                 t.event(
                     "assigned",
                     json!({"source":source,"commit":head,"records":t.related}),

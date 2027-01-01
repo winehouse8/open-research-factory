@@ -313,3 +313,38 @@ call('agent','report','--text','응답 대기')
         self.assertEqual(self.task('T-2')['action'],'verify')
         self.assertEqual(self.pulse('other')['task'],'T-3')
         self.assertEqual(self.task('T-3')['target'],'H-002')
+
+    @case('4.22','SYS-CLI-031 ARC-CLI-001 ARC-REVIEW-022 ARC-EVID-008')
+    def test_reported_counterexample(self):
+        from lab import READ
+        self.build()
+        self.worker(r"""
+assert task['action']=='verify' and task['focus']=='H-001' and '표본 중복' in task['condition']
+if author:
+    p=Path('research/hypotheses/H-001.md')
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2')+'\n같은 표본이라 한 번만 센다.\n')
+    git('add',p)
+    git('commit','-qm','근거 확인')
+    call('agent','submit','HEAD','--text','중복 확인','--study',json.dumps(synthetic_study('대조')))
+else:
+    assert ctx['review_checks']==['LIT-001']
+    call('agent','approve','--current','--checked','--text','표 일치',fail=True)
+    call('agent','observe','--source','LIT-001','--test','두 논문의 표본 ID 대조','--text','같은 표본을 확인')
+    call('agent','approve','--current','--checked','--text','중복 집계 없음')
+""")
+        args=('recheck','H-001','--source','LIT-001@1#R1','--reason','표본 중복')
+        self.cli(*args,token=READ,fail=True)
+        self.cli(*args[:3],'LIT-001@1#R2',*args[4:],fail=True)
+        self.cli(*args[:-1],'  ',fail=True)
+        self.cli('recheck','H-004',*args[2:],fail=True)
+        head=self.git('rev-parse','main')
+        self.assertEqual(self.cli(*args)['task'],'T-1')
+        self.assertEqual(self.cli(*args)['task'],'T-1')
+        self.assertEqual(self.cli('status')['tasks'],1)
+        self.assertIsNone(self.task()['sample'])
+        self.assertEqual(self.git('rev-parse','main'),head)
+        self.assertEqual(self.cli('status')['mode'],'paused')
+        self.cli('set','mode','running')
+        self.run_agent('reassess','assigned')
+        self.run_agent('check','done')
+        self.assertEqual(self.cli('show','H-001')['version'],2)

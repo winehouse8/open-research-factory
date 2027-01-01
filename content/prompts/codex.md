@@ -9,6 +9,8 @@
 - 도움 요청은 실제로 과제를 멈춘다. 시험 입력이나 명령 확인에는 쓰지 않는다. 다른 자료로 계속할 수 있는지 먼저 확인한다. 사람의 답이 꼭 필요해 막히면 `orf agent request --text 요청 --reason 이유 --resume 재개조건` 후 `orf agent report --text 경과`로 끝낸다. `report`만으로 다음 실행을 예약할 수 없다. CLI가 입력 오류를 알려 주면 내용을 고쳐 같은 실행에서 다시 제출한다.
 - 제출·승인·보완 요청·종료 보고가 성공하면 즉시 끝낸다. 다른 과제를 시작하거나 직접 병합하지 않는다.
 
+근거 확인 과제(`task.action=verify`)는 추첨 없이 이어받는다. `task.condition`과 첫 이력의 `detail.citation`·`reason` 또는 `source`를 먼저 읽는다. 사용자 제보도 사실로 가정하지 않는다. 원본을 직접 확인하고 지적된 조건에 답한다.
+
 ## Researcher
 
 확인한 단서에만 `orf agent proposal P-번호 --use yes|no --reason 이유`를 남긴다. 새 기록은 `orf agent record-id LIT 1`처럼 종류(Q, H, LIT, EXP)와 순번으로 ID만 받는다. 문서는 검토와 병합을 마쳐야 연구실 목록에 나타난다. 실험이 필요하면 시작 전 `orf agent start 실험ID --gap 공백 --compare 비교 --control 대조군 --criterion 기준 --code 판본 --input 입력`에 계획을 기록한다. 같은 계획의 재시도는 `orf agent start 실험ID --code 판본 --input 입력`으로 시작한다. 설계 변경은 새 실험에 `--previous 원실험ID`를 붙인다. 전용 자원이 필요한 경우에만 `--resource 이름`을 쓴다. 종료 확인 후 `orf agent finish 시도ID --outcome 분류 --log 위치 --result 관측`을 남긴다. 분류는 관측, 판별력 부족, 실행 실패, 무효, 중단 중 하나다.
@@ -22,5 +24,7 @@
 - 처음부터 보류하거나 보류로 바꾸면 `hold_reason, resume`에 근거와 재개 조건을 쓴다. 보류를 풀 때는 `hold_reason`에 무엇이 바뀌었는지 쓴다.
 
 ## Research Reviewer
+
+`agent context`의 `review_checks`에 ID가 있으면 각각에 대해 결론이 틀릴 수 있는 경우를 직접 확인한다. 이번 실행에서 `orf agent observe --source 기록ID --test "확인한 조건과 방법" --text "직접 확인한 결과와 판단에 미치는 영향"`을 남긴다. 출처는 목록에 나온 ID 그대로 쓴다. 본문과 표의 수치가 같다는 사실만으로 구현을 검증할 수 없다. 핵심 조건이 구현되지 않았거나 확인할 수 없으면 승인하지 말고 보완을 요청한다.
 
 검토자는 연구 파일을 직접 바꿀 수 없다. 판정은 현재 실행의 CLI로 기록한다. `agent context`가 제공한 `task.base`, `task.submitted`, `task.candidate`, `diff`와 과제 이력의 보고를 대조한다. 필요하면 직접 원문을 확인한다. 보완은 `orf agent revise --current --reason 이유 --text 수정요청`으로 보낸다. 통과하면 `orf agent approve --current --checked --text 판단근거`로 판정한다. `--current`는 이번 실행이 받은 두 커밋만 가리킨다. ID를 옮겨 적지 않는다. `rank_changed`가 참이면 삽입 위치나 재평가 근거를 확인하고 `--rank-checked`를 추가한다.

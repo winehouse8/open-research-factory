@@ -47,6 +47,9 @@ impl Task {
     pub fn done(&self) -> bool {
         self.stage == Stage::Done
     }
+    pub fn citation(&self) -> Option<&str> {
+        self.history.first()?["detail"]["citation"].as_str()
+    }
     pub fn event(&mut self, kind: &str, detail: Value) {
         let n = self.history.len() + 1;
         self.history
@@ -414,11 +417,21 @@ impl Lab {
                 return Ok(json!({"id":id}));
             }
             ["agent", "observe", rest @ ..] => {
-                let o = options(rest, &["source", "text"])?;
+                let o = options(rest, &["source", "text", "test"])?;
                 let source = need(&o, "source")?;
                 let mut note = json!({"text":need(&o,"text")?, "source":source, "reviewed":false});
                 // 외부 출처도 그대로 보존한다. 내부 문서만 당시 읽을 수 있던 판본에 연결한다.
-                if let Ok((commit, _)) = store::historical(root, &task.base, source) {
+                if let Some(test) = o.get("test") {
+                    ensure!(
+                        !author
+                            && ctx["review_checks"]
+                                .as_array()
+                                .is_some_and(|ids| ids.iter().any(|id| id == source)),
+                        "이번 검토에서 확인할 자료 ID 필요"
+                    );
+                    note["test"] = json!(test);
+                    note["source_commit"] = json!(task.candidate);
+                } else if let Ok((commit, _)) = store::historical(root, &task.base, source) {
                     note["source_commit"] = json!(commit);
                 } else if let Ok(path) = store::path_for(source)
                     && store::at(root, &task.base, &path).is_ok()
@@ -548,6 +561,18 @@ impl Lab {
                         );
                     }
                     ensure!(o.contains_key("checked"), "디렉터리와 기록 확인 필요");
+                    for id in ctx["review_checks"].as_array().context("검토 목록 없음")? {
+                        ensure!(
+                            task.history.iter().any(|e| e["run"] == run
+                                && e["event"] == "observation"
+                                && e["detail"]["test"].is_string()
+                                && e["detail"]["source"] == *id
+                                && e["detail"]["source_commit"] == ctx["task"]["candidate"]),
+                            "{} 검증 필요 · agent observe --source {} --test 검사방법 --text 직접확인한결과",
+                            id,
+                            id
+                        );
+                    }
                 } else {
                     need(&o, "reason")?;
                 }

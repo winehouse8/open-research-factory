@@ -97,6 +97,7 @@ if author:
     offer(draft())
 else:
     assert 'results.csv' in ctx['diff'] and '+1,0.75' in ctx['diff']
+    call('agent','observe','--source','EXP-1-1','--test','원자료 행과 분모를 대조','--text','반복 표본은 하나뿐이다')
     approve()
 """)
         self.study()
@@ -234,6 +235,7 @@ if author:
     offer(draft())
 else:
     assert '표본 단위 정정' in ctx['diff'] and '+1,999' in ctx['diff']
+    call('agent','observe','--source','EXP-001','--test','변경 전후 열과 행 번호 비교','--text','행 1에 999가 기록됐다')
     approve()
 """)
         self.study()
@@ -308,9 +310,50 @@ if author:
     p.write_text(text)
     offer(draft())
 else:
+    call('agent','observe','--source','EXP-1-1','--test','계산 코드와 저장한 표를 대조','--text','코드와 결과 모두 1')
     approve()
 """)
         self.study()
         self.run_agent('correct','assigned')
         self.run_agent('review','done')
         self.assertEqual(self.cli('show','EXP-1-1')['version'],1)
+
+    @case('2.22','ARC-REVIEW-022 ARC-REVIEW-014 SYS-REVIEW-007')
+    def test_review_needs_current_observations(self):
+        self.seed()
+        self.worker(STUDY + r"""
+if author:
+    for n in (1,2):
+        uid=f'EXP-1-{n}'
+        d=Path('research/experiments')/uid
+        d.mkdir(exist_ok=True)
+        p=d/'experiment.md'
+        if not p.exists():
+            with (d.parent/'index.md').open('a') as f:
+                f.write(f'- [{uid}]({uid}/experiment.md)\n')
+        p.write_text(f'---\ntype: Experiment\nx-rf-id: {uid}\nx-rf-rev: 1\ntitle: 비교\ndescription: 조건 변경\n---\n변경 후 1\n')
+        if task['submitted']:
+            p.write_text(p.read_text()+'두 번째부터 1\n')
+        call('agent','observe','--source',uid,'--test','연구자 확인','--text','자기 승인 불가',fail=True)
+    offer(draft())
+else:
+    assert ctx['review_checks']==['EXP-1-1','EXP-1-2']
+    observe('표에 1이 있다','EXP-1-1')
+    assert 'EXP-1-1' in approve(fail=True)
+    call('agent','observe','--source','EXP-1-1','--test','두 번째 값 대조','--text','두 번째 값 1')
+    assert 'EXP-1-2' in approve(fail=True)
+    if not any(x['event']=='report' and x['role']=='research-reviewer' for x in task['history']):
+        revise()
+    else:
+        call('agent','observe','--source','EXP-1-2','--test',' ','--text','두 번째 값 1',fail=True)
+        call('agent','observe','--source','EXP-1-2','--test','첫 값과 두 번째 값 대조','--text','두 번째부터 1')
+        approve()
+""")
+        self.study()
+        for sig in ('draft','revise','amend'):
+            self.run_agent(sig,'assigned')
+        t=self.run_agent('verify','done')
+        proof=[e for e in t['history'] if e['detail'].get('test')]
+        self.assertEqual(len(proof),3)
+        self.assertNotEqual(proof[0]['detail']['source_commit'],t['candidate'])
+        self.assertEqual(proof[-1]['detail']['source_commit'],t['candidate'])

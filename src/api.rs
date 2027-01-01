@@ -314,7 +314,7 @@ impl Lab {
 
         let allowed = if owner {
             vec![
-                "status", "show", "list", "set", "propose", "edit", "delete", "reply",
+                "status", "show", "list", "set", "propose", "edit", "delete", "reply", "recheck",
             ]
         } else {
             vec!["status", "show", "list"]
@@ -365,6 +365,7 @@ impl Lab {
             ["show", id] if id.starts_with("R-") => {
                 Ok(json!(self.requests.get(*id).context("요청 없음")?))
             }
+            ["recheck", id, tail @ ..] => self.recheck(root, &commit, id, tail),
             ["reply", id, tail @ ..] => {
                 let r = self.reply(id, tail)?;
                 self.refresh_targets(store::load(root, &commit)?.as_ref());

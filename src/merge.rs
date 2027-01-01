@@ -41,6 +41,26 @@ pub fn changed(root: &Path, base: &str, commit: &str) -> Result<Vec<String>> {
     .collect())
 }
 impl Task {
+    // 검토해야 할 실험은 작업 폴더가 아니라 병합 후보와 기준의 차이에서 얻는다.
+    pub fn review_checks(&self, root: &Path) -> Result<std::collections::BTreeSet<String>> {
+        let candidate = self.candidate.as_deref().context("병합 후보 필요")?;
+        let mut ids = std::collections::BTreeSet::new();
+        for path in changed(root, &self.base, candidate)? {
+            if let Some(id) = store::artifact_owner(&path) {
+                ids.insert(id.to_owned());
+            } else if path.ends_with("/experiment.md") {
+                let id = store::key_from_path(&path);
+                if store::path_for(id).is_ok_and(|p| p == path) {
+                    ids.insert(id.to_owned());
+                }
+            }
+        }
+        if let Some(citation) = self.citation() {
+            ids.insert(store::reference(citation)?.0.to_owned());
+        }
+        Ok(ids)
+    }
+
     pub fn prepare(
         &mut self,
         root: &Path,

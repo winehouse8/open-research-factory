@@ -85,6 +85,13 @@ pub fn check_records(
     paths: &[String],
     study: &Value,
 ) -> Result<()> {
+    if task.citation().is_some() {
+        let id = task.target.as_deref().context("확인할 결론 없음")?;
+        ensure!(
+            paths.contains(&store::path_for(id)?),
+            "{id}에 제보 확인 결과와 판단 근거를 남기세요"
+        );
+    }
     if let Some(reason) = &docs.ranking_error {
         bail!("{reason}")
     }

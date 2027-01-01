@@ -47,6 +47,7 @@ fn label(v: &Value) -> String {
         "invalidated" => "판정 만료",
         "exploit" => "활용",
         "revisit" => "재검토",
+        "verify" => "근거 확인",
         "discover-question" => "질문 발굴",
         "discover-hypothesis" => "가설 발굴",
         "proposal" => "단서 검토",
@@ -244,13 +245,16 @@ fn view(
             write!(
                 html,
                 r#"<div class="top"><h1>{} · {action} {target}</h1><span class="pill">{}</span></div>
-    <p>{}</p>{}<section><h2>선택 근거</h2><p>설정 {}판 · 추첨값 {:.4}</p>"#,
+    <p>{}</p>{}<section><h2>선택 근거</h2><p>설정 {}판 · {}</p>"#,
                 text(&t, "id"),
                 label(&t["stage"]),
                 text(&t, "condition"),
                 alert(&t["problem"]),
                 t["choice"]["version"],
-                t["sample"].as_f64().unwrap_or_default()
+                t["sample"].as_f64().map_or_else(
+                    || "추첨 없이 근거 확인".to_string(),
+                    |x| format!("추첨값 {x:.4}")
+                )
             )?;
             for x in t["choice"]["choices"]
                 .as_array()
@@ -284,7 +288,7 @@ fn view(
                     label(&detail["decision"]),
                     label(&e["role"])
                 )?;
-                for field in ["reason", "text", "source", "resume"] {
+                for field in ["reason", "test", "text", "source", "resume"] {
                     if detail[field].is_string() {
                         write!(html, "<p>{}</p>", text(detail, field))?;
                     }
