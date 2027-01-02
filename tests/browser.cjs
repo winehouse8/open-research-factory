@@ -529,7 +529,26 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
           assert.match(await row.innerText(),/other-model[\s\S]*Effort high/);
        }
        await fit(v);
-       await roles.nth(1).click();
+       if(v===p){
+          // Director의 요청이 아직 응답하지 않았을 때 Researcher로 이동한다.
+          let release,seen;
+          const pause=new Promise(resolve=>{release=resolve});
+          const request=new Promise(resolve=>{seen=resolve});
+          let lookups=0;
+          await v.route('**/api',async route=>{
+             if(route.request().postDataJSON().args.join(' ')==='list models'){
+                lookups++;seen();await pause;
+             }
+             await route.fallback();
+          });
+          await roles.first().click();
+          await request;
+          await v.locator('.roles a').nth(1).click();
+          await v.locator('[data-prompt="researcher"]').waitFor();
+          release();
+          await v.locator('option[value="other-model"]').waitFor({state:'attached'});
+          assert.equal(lookups,1);
+       }else await roles.nth(1).click();
        await v.locator('.prompts>.run-model').filter({hasText:'other-model'}).waitFor();
        if(v===p){
           const form=v.locator('form.model-settings');
@@ -549,7 +568,8 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
        }else assert.equal(await v.locator('.model-settings').count(),0);
        await fit(v);
        await v.goBack();
-       await text(v,'역할별 프롬프트');
+       if(v===p){await v.locator('[data-prompt="director"]').waitFor();await v.goBack()}
+       await v.locator('.prompt-list').waitFor();
        await v.goBack();
        await switchTo(v,'과제 이력');
        await v.locator('a[href*="id=T-1"]').first().click();

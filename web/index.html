@@ -236,6 +236,8 @@ async function api(args){
   if(!data.ok)throw Error(data.error);
   return data;
 }
+// 역할 탭을 옮겨도 같은 연구실에서 아직 응답하지 않은 요청은 함께 쓴다.
+const pendingModels=new Map();
 async function loadModels(f){
   const {model,effort}=f.elements;
   const note=f.querySelector('[role=status]');
@@ -245,7 +247,12 @@ async function loadModels(f){
   model.disabled=effort.disabled=save.disabled=reload.disabled=true;
   note.textContent='연결된 Codex에서 목록을 가져오고 있습니다.';
   try{
-    const {items}=(await api(['list','models'])).data;
+    const lab=main.querySelector('nav').dataset.lab;
+    if(!pendingModels.has(lab)){
+      pendingModels.set(lab,api(['list','models']).finally(()=>pendingModels.delete(lab)));
+    }
+    const {items}=(await pendingModels.get(lab)).data;
+    if(!f.isConnected)return;
     model.replaceChildren(new Option('모델 선택',''),...items.map(m=>new Option(m.model,m.model)));
     model.value=f.dataset.model;
     model.disabled=false;
