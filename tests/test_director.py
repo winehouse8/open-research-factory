@@ -644,7 +644,7 @@ if not ctx['recent']['total']:
 else:defer()
 """)
         self.tasks(2)
-        self.until(lambda:self.cli('list','inbox'),lambda x:x['total']==2)
+        self.until(lambda:self.cli('list','inbox'),lambda x:{'R-1','R-2'}<={r['id'] for r in x['items']})
         self.cli('set','mode','paused')
         row=self.cli('show','comparison')
         self.assertEqual(row['current']['task'],'T-1')

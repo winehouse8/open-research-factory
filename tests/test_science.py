@@ -331,6 +331,11 @@ elif author:
     while call('show','settings')['scope']!='정리':time.sleep(.05)
     submit('범위를 확장했지만 제안 없음')
 else:
+    # 검토 중 Director의 보류가 확정된 뒤 병합한다. 두 판본이 교차하는 거절은 7.02b에서 확인한다.
+    deadline=time.monotonic()+8
+    while not any(r['id']=='R-0' for r in call('list','inbox')['items']):
+        assert time.monotonic()<deadline
+        time.sleep(.05)
     approve()
 """,automatic=True,director="""
 if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
