@@ -55,3 +55,4 @@ D-0313	SYS-HAI-053,SYS-HAI-054	PI	제정 · D-0312를 화면에 적용한다. "�
 D-0316	SYS-HAI-048,SYS-HAI-055	PI	변경·제정 · D-0300의 단서 처리 이력에서 반복 사유를 묶고 개별 단서로 연결한다. "이건왜 단서검토만 똑같이 엄청많이 뜨는거야? 어떤 상황인거야?"
 D-0317	SYS-HAI-021,SYS-HAI-025	PI	→ mandate_meta.tsv
 D-0326	SYS-HAI-019	Codex	→ execution_meta.tsv
+D-0333	SYS-HAI-007	Codex	→ execution_meta.tsv

@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T02:53:41Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -174,7 +174,7 @@ sources:
 
 같은 과제에서 같은 실험의 이전 시도가 끝났는지 확인되지 않으면 시스템은 그 실험의 재시작과 과제 제출을 막아야 한다.
 
-다른 실험은 [사용 가능한 자원](execution.md#arc-run-015)에서 진행할 수 있다. 인계나 재시작만으로 이전 시도가 끝났다고 간주하지 않는다.
+다른 실험은 [사용 가능한 자원](execution.md#arc-run-015)에서 진행할 수 있다. 인계나 재시작만으로 이전 시도가 끝났다고 간주하지 않는다. [실행 도구의 종료 확인](execution.md#arc-run-015)이 필요한지도 시도별로 알려 준다.
 
 ### SYS-EXP-011
 

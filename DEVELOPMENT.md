@@ -82,6 +82,8 @@ python3 tests/run.py --live
 
 첫 시도에서만 계획을 등록한다. 같은 ID로 재시도할 때는 `--code`와 `--input`을 다시 지정한다. 설계가 바뀌면 새 ID에 `--previous`로 원 실험을 연결한다. 실험은 `agent start <실험 ID> --gap <공백> --compare <비교> --control <대조군> --criterion <판정 기준> --code <코드 판본> --input <입력 판본>`으로 기록한다. 전용 자원이 필요할 때만 `--resource <이름>`을 덧붙인다. 같은 이름을 사용 중이면 기다린다. 종료를 확인하면 `agent finish <시도 ID> --outcome <분류> --log <로그> --result <결과>`로 보고한다.
 
+별도로 계속 실행될 수 있는 도구는 과제의 CLI로 `agent execution <시도 ID> --state running`을 먼저 기록하고 성공한 뒤 실행한다. 종료를 확인하면 같은 시도에 `--state ended`를 기록한다. 같은 상태는 다시 보내도 된다. 연결이 끊기면 새로 시작하지 말고 같은 시도의 상태와 결과를 회수한다. 상태를 모르면 종료를 알리지 않는다. 도구가 시작을 기록했다면 종료 신호 전에는 `finish`가 거절된다. 두 신호는 같은 과제의 Researcher 권한을 쓴다. 장비에 직접 접속하거나 독립적으로 검증하는 기능은 실행 도구가 맡는다.
+
 Codex는 [전역 지침](https://learn.chatgpt.com/docs/agent-configuration/agents-md)을 작업 폴더와 별도로 읽는다. ORF는 작업 폴더의 자동 지침을 끄고, 연결과 각 실행 전에 Codex 폴더에 `AGENTS.md` 또는 `AGENTS.override.md`가 있는지 확인한다. 파일이 있으면 새 실행을 보류하고 현황에 원인을 표시한다. 연구실에 필요한 안내는 [역할별 추가 지침](content/personal-ai.md)으로 설정한다.
 
 기본 폴더는 서버 계정의 `~/.codex`다. 개인 지침이 있다면 작업 사본 밖의 전용 폴더를 지정한다. 아래는 최초 준비 예시다. 이미 연결한 전용 폴더라면 로그인 단계를 생략한다.

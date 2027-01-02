@@ -145,6 +145,58 @@ wait_for_input('확인')
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
         self.assertNotIn('bench',str(self.cli('list','inbox')))
 
+    @case("5.09a", "ARC-RUN-015 ARC-RUN-003 ARC-EXP-010 SYS-EXP-011 SYS-HAI-007")
+    def test_execution_confirmation(self):
+        """실행 도구가 맡은 시도는 담당자 교체 뒤에도 종료 신호부터 확인한다."""
+        from urllib.request import Request, urlopen
+        from lab import READ
+        self.seed(2)
+        self.worker(PLAN+"""
+def signal(state,fail=False):
+    return call('agent','execution','A-1','--state',state,fail=fail)
+if task['id']=='T-2':
+    signal('ended',fail=True)
+    begin('EXP-2-1',fail=True)
+    end(begin('EXP-2-1','other'))
+    wait_for_input('다른 자원 사용')
+elif not any(e['event']=='reply' for e in task['history']):
+    a=begin()
+    signal('ended',fail=True)
+    signal('running')
+    for verdict in ('중단','실행 실패','무효','관측','판별력 부족'):
+        assert 'A-1' in end(a,verdict,fail=True)
+    assert '실행 도구' in call('agent','submit','HEAD','--preview',fail=True)
+    wait_for_input('연결 종료 후 같은 시도 확인')
+else:
+    a,=call('agent','context','--summary')['task']['unfinished_attempts']
+    assert a['id']=='A-1' and a['execution']=='running'
+    assert '실행 도구' in end(a,'중단',fail=True)
+    signal('ended')
+    signal('ended')
+    signal('running',fail=True)
+    begin('EXP-1-2',fail=True)
+    end(a,'관측')
+    signal('ended',fail=True)
+    end(begin('EXP-1-2'),'실행 실패')
+    wait_for_input('회수 완료')
+""")
+        self.study()
+        self.run_agent('watch','assigned')
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],1)
+        self.run_agent('other','assigned','T-2')
+        self.cli('reply','R-1','--text','같은 실행의 종료를 확인하세요')
+        self.run_agent('recover','assigned')
+        a=self.cli('list','attempts','--related','T-1')['items']
+        self.assertEqual([(r.get('execution'),r['outcome']) for r in a],[('ended','관측'),(None,'실행 실패')])
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
+        req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
+        page=urlopen(req,timeout=3).read().decode()
+        events=['A-1 · 실행 도구가 시작을 알림','A-1 · 실행 도구가 종료를 확인함','A-1 · 관측']
+        self.assertEqual([page.count(x) for x in events],[1,1,1])
+        self.assertLess(page.index(events[0]),page.index(events[1]))
+        self.assertLess(page.index(events[1]),page.index(events[2]))
+
     @case("5.06b", "ARC-CYCLE-044 ARC-CYCLE-005 ARC-CYCLE-020")
     def test_reply_context(self):
         self.seed()

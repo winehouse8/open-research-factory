@@ -33,6 +33,9 @@ fn label(v: &Value) -> String {
         "research-reviewer" => "검토자",
         "assigned" => "배정",
         "started" => "착수",
+        "experiment" => "실험 예약",
+        "execution" => "실행 확인",
+        "finished" => "실험 결과 보고",
         "observation" => "관측",
         "request" => "응답 요청",
         "reply" => "답변",
@@ -493,6 +496,33 @@ fn view(
                 )?;
                 if e["event"] == "request" {
                     write!(html, " <small>{}</small>", text(detail, "id"))?;
+                }
+                match e["event"].as_str() {
+                    Some("experiment") => write!(
+                        html,
+                        "<p>{} · {}</p>",
+                        text(detail, "id"),
+                        text(detail, "experiment")
+                    )?,
+                    Some("execution") => write!(
+                        html,
+                        "<p>{} · {}</p>",
+                        text(detail, "id"),
+                        if detail["execution"] == "running" {
+                            "실행 도구가 시작을 알림"
+                        } else {
+                            "실행 도구가 종료를 확인함"
+                        }
+                    )?,
+                    Some("finished") => write!(
+                        html,
+                        "<p>{} · {}</p><details><summary>관측과 로그</summary><p>{}</p><p>{}</p></details>",
+                        text(detail, "id"),
+                        text(detail, "outcome"),
+                        text(detail, "result"),
+                        text(detail, "log")
+                    )?,
+                    _ => {}
                 }
                 if detail["alternative"].is_string() {
                     write!(

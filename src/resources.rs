@@ -94,8 +94,13 @@ impl crate::task::Task {
             .iter()
             .filter(|a| experiment.is_none_or(|id| a["experiment"] == id))
             .map(|a| {
+                let hint = if a["execution"] == "running" {
+                    " · 실행 도구에서 같은 시도의 종료 확인 필요"
+                } else {
+                    ""
+                };
                 format!(
-                    "{} · {}",
+                    "{} · {}{hint}",
                     a["experiment"].as_str().unwrap_or_default(),
                     a["id"].as_str().unwrap_or_default()
                 )
@@ -124,10 +129,12 @@ impl crate::task::Task {
                 let mut row = detail.clone();
                 row["unknown"] = json!(event["run"] != json!(self.run));
                 attempts.push(row);
-            } else if event["event"] == "finished"
+            } else if matches!(event["event"].as_str(), Some("execution" | "finished"))
                 && let Some(a) = attempts.iter_mut().find(|a| a["id"] == detail["id"])
             {
-                a["unknown"] = json!(false);
+                if event["event"] == "finished" {
+                    a["unknown"] = json!(false);
+                }
                 a.as_object_mut()
                     .unwrap()
                     .extend(detail.as_object().unwrap().clone());
@@ -222,12 +229,34 @@ impl Lab {
         let attempts = self.attempts();
         let t = &mut self.tasks[idx];
         ensure!(t.role == RESEARCHER, "연구자 전용");
-        if op == "finish" {
+        if op != "start" {
             let a = attempts
                 .iter()
                 .find(|a| a["id"] == id && a["task"] == t.id)
                 .context("현재 과제 시도 필요")?;
             ensure!(a["outcome"].is_null(), "종료한 시도");
+            if op == "execution" {
+                let opts = options(rest, &["state"])?;
+                let state = *opts
+                    .get("state")
+                    .context("실행 도구의 --state running 또는 ended 필요")?;
+                let signal = json!({"id":id,"execution":state});
+                if a["execution"] != state {
+                    ensure!(
+                        matches!(
+                            (a["execution"].as_str(), state),
+                            (None, "running") | (Some("running"), "ended")
+                        ),
+                        "실행 도구는 같은 시도의 시작과 종료를 순서대로 보고하세요"
+                    );
+                    t.event("execution", signal.clone());
+                }
+                return Ok(signal);
+            }
+            ensure!(
+                a["execution"] != "running",
+                "{id} · 실행 도구의 종료 확인이 없습니다. 같은 시도의 상태와 결과를 도구로 다시 확인하세요. 새로 실행하지 마세요"
+            );
             let opts = options(rest, &["outcome", "log", "result"])?;
             ensure!(opts.len() == 3, "결과·관측·로그 필요");
             ensure!(

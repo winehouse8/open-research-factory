@@ -449,7 +449,7 @@ impl Lab {
         }
         if let [agent, op, id, rest @ ..] = args
             && agent == "agent"
-            && matches!(op.as_str(), "start" | "finish")
+            && matches!(op.as_str(), "start" | "execution" | "finish")
         {
             let tail: Vec<_> = rest.iter().map(String::as_str).collect();
             if op == "start" {
@@ -515,7 +515,7 @@ impl Lab {
                 view["replies"] = json!(replies);
                 if author {
                     view["unfinished_attempts"] = json!(task.unfinished_attempts().iter().map(|a|
-                        json!({"id":a["id"], "experiment":a["experiment"], "resource":a["resource"], "unknown":a["unknown"]})
+                        json!({"id":a["id"], "experiment":a["experiment"], "resource":a["resource"], "unknown":a["unknown"], "execution":a["execution"]})
                     ).collect::<Vec<_>>());
                 }
                 if summary {

@@ -3,7 +3,7 @@ type: "Specification"
 title: "상시 실행과 실험 자원"
 description: "연구실을 멈추고 다시 가동하는 방법과 제한된 자원에서 과제를 이어 가는 순서를 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T21:51:27Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T02:53:41Z"}
 sources:
   - id: decisions
     resource: "execution_meta.tsv"
@@ -118,6 +118,8 @@ Director의 실행이 중단되면 시스템은 [이미 확정한 과제](select
 ### ARC-RUN-015
 
 전용 자원을 지정한 경우 시스템은 실험 종료가 확인될 때까지 그 자원의 점유를 유지해야 한다.
+
+실행 도구가 시도 시작을 알렸다면 같은 도구에서 그 시도의 종료를 확인한 뒤에만 연구자의 결과 보고를 받는다. 두 기록이 모두 있어야 점유가 풀린다. 도구가 별도로 상태를 알리지 않는 연구실에서는 연구자가 실제 종료를 확인해 보고한다.
 
 에이전트 연결이 끊겨도 실험은 계속될 수 있다. [현재 과제의 CLI](framework.md#arc-frame-015)로 시도별 상태를 보고한다. 종료 여부를 모르면 해당 실험과 해소 방법을 [Inbox](hai.md#sys-hai-019)에 알린다. 다른 자원을 쓰는 연구는 계속할 수 있다.
 
