@@ -39,7 +39,7 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
             continue;
         }
         let text = store::at(root, &tree, &path)?;
-        if duplicate(&text).is_some() {
+        if duplicate(&path, &text).is_some() {
             paths.push(path);
         }
     }
@@ -60,7 +60,7 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
         let original = read(ancestor.trim()).with_context(conflict)?;
         let main = read(base).with_context(conflict)?;
         let incoming = read(sub).with_context(conflict)?;
-        if let Some((dest, first, second)) = duplicate(&incoming) {
+        if let Some((dest, first, second)) = duplicate(path, &incoming) {
             anyhow::bail!(
                 "색인 중복 · {path} · {first}행과 {second}행의 링크가 같습니다 · {dest} · 두 설명을 대조해 한 항목으로 정리하고 커밋한 뒤 다시 제출하세요."
             );
@@ -83,33 +83,39 @@ fn entry(line: &str) -> Option<(&str, &str)> {
     Some((id, link.split_once(')')?.0))
 }
 
-fn duplicate(text: &str) -> Option<(&str, usize, usize)> {
+fn duplicate<'a>(path: &str, text: &'a str) -> Option<(&'a str, usize, usize)> {
     let mut seen = BTreeMap::new();
     text.lines().enumerate().find_map(|(i, line)| {
         let (_, dest) = entry(line)?;
-        seen.insert(dest, i + 1).map(|first| (dest, first, i + 1))
+        seen.insert(store::resolve(path, dest)?, i + 1)
+            .map(|first| (dest, first, i + 1))
     })
 }
 
 fn combine(path: &str, original: &str, main: &str, incoming: &str) -> Option<String> {
-    let dir = path.strip_prefix("research/")?.strip_suffix("/index.md")?;
+    let dir = path.strip_suffix("index.md")?;
     // 색인의 최신 설명과 순서는 그대로 둔다.
     let mut original_rows = original.lines().filter(|s| !s.trim().is_empty()).peekable();
     let mut combined = main.to_string();
-    let mut seen = BTreeSet::new();
+    let mut seen: BTreeSet<_> = main
+        .lines()
+        .chain(original.lines())
+        .filter_map(entry)
+        .filter_map(|(_, dest)| store::resolve(path, dest))
+        .collect();
     for line in incoming.lines().filter(|s| !s.trim().is_empty()) {
         if original_rows.next_if_eq(&line).is_some() {
             continue;
         }
         let (id, dest) = entry(line)?;
-        if store::path_for(id).ok()? != format!("research/{dir}/{dest}") || !seen.insert(id) {
+        let target = store::resolve(path, dest)?;
+        if !target.starts_with(dir) || store::path_for(id).ok()? != target {
             return None;
         }
         if main.lines().any(|prior| prior == line) {
             continue;
         }
-        let target = format!("]({dest})");
-        if main.contains(&target) || original.contains(&target) {
+        if !seen.insert(target) {
             return None;
         }
         if !combined.ends_with('\n') {

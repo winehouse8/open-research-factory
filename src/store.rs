@@ -360,7 +360,7 @@ pub fn key_from_path(path: &str) -> &str {
 static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\]\(([^)\n]+)\)").unwrap());
 static IDENT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:Q|H|EXP|LIT)-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$").unwrap());
-fn resolve(from: &str, target: &str) -> Option<String> {
+pub(crate) fn resolve(from: &str, target: &str) -> Option<String> {
     let target = target.split('#').next()?.split('?').next()?;
     if !target.ends_with(".md") || target.contains("://") {
         return None;

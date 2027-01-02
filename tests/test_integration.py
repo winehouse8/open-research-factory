@@ -267,7 +267,7 @@ else:
         for uid in ('LIT-1-1','LIT-2-1'):
             self.assertEqual(index.count(f'({uid}.md)'),1)
 
-    def concurrent_links(self, different):
+    def concurrent_links(self, different, alternate_path=False):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1]\n')
         self.doc('LIT-002','x-rf-results: [R1]\n')
@@ -287,12 +287,13 @@ else:
         rows = p.read_text().splitlines()
         link = self.git('show',sub+':'+index).splitlines()[-2]
         self.git('restore','--source='+sub,'--','research/literature/LIT-1-1.md')
+        if alternate_path:link=link.replace('(LIT-1-1.md)','(./LIT-1-1.md)')
         rows.insert(1,link.replace('제출 설명','선행 설명') if different else link)
         p.write_text('\n'.join(rows)+'\n')
         base = self.commit()
         # Git은 두 줄이 떨어져 있어 충돌 없이 같은 문서를 두 번 넣는다.
         tree = self.git('merge-tree','--write-tree',base,sub)
-        self.assertEqual(self.git('show',tree+':'+index).count('(LIT-1-1.md)'),2)
+        self.assertEqual(self.git('show',tree+':'+index).count('LIT-1-1.md)'),2)
         self.pulse('clean')
         t = self.await_task(lambda t:t['stage']=='done' or t['role']=='researcher')
         if different:
@@ -312,6 +313,10 @@ else:
     def test_clean_merge_different_description(self):
         self.concurrent_links(True)
 
+    @case('2.18e','ARC-MERGE-008 ARC-MERGE-014')
+    def test_clean_merge_same_file_different_paths(self):
+        self.concurrent_links(True, alternate_path=True)
+
     @case('2.18d','ARC-REVIEW-020 ARC-REVIEW-024 ARC-FRAME-023 ARC-MERGE-014')
     def test_duplicate_inside_submission(self):
         self.seed()
@@ -324,16 +329,17 @@ if author:
     link='EXP-001/experiment.md'
     first=next(i for i,s in enumerate(original.splitlines(),1) if link in s)
     last=len(original.splitlines())+2
-    p.write_text(original+f'\n- [EXP-001]({link}) — 다른 설명\n')
-    git('add',str(p))
-    git('commit','-qm','Git 충돌 없이 같은 항목이 두 번 들어갔다')
-    ref=git('rev-parse','HEAD')
-    for option in (['--preview'],[]):
-        err=call('agent','submit','HEAD','--text','정리','--study',json.dumps(draft()),*option,fail=True)
-        assert str(p) in err and link in err and '중복' in err and 'git merge' not in err,err
-        assert f'{first}행' in err and f'{last}행' in err,err
-        assert git('rev-parse','HEAD')==ref and git('diff','HEAD')==''
-        assert not call('agent','context')['task']['submitted']
+    for url in (link,'./'+link):
+        p.write_text(original+f'\n- [EXP-001]({url}) — 다른 설명\n')
+        git('add',str(p))
+        git('commit','-qm','Git 충돌 없이 같은 항목이 두 번 들어갔다')
+        ref=git('rev-parse','HEAD')
+        for option in (['--preview'],[]):
+            err=call('agent','submit','HEAD','--text','정리','--study',json.dumps(draft()),*option,fail=True)
+            assert str(p) in err and link in err and '중복' in err and 'git merge' not in err,err
+            assert f'{first}행' in err and f'{last}행' in err,err
+            assert git('rev-parse','HEAD')==ref and git('diff','HEAD')==''
+            assert not call('agent','context')['task']['submitted']
     p.write_text(original)
     add_doc('LIT-1-1','독립 결과','x-rf-results: [R1]\n','확인한 관측')
     offer(draft())
