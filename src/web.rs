@@ -737,7 +737,7 @@ fn view(
                     text(&d, "text")
                 )?;
             }
-            let commit = text(&d, "links_commit");
+            let commit = text(&d, "related_commit");
             if d["type"] == "Question" {
                 for id in d["related"]
                     .as_array()
@@ -1212,7 +1212,7 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         _ => anyhow::bail!("연구 기록 유형 확인 필요"),
     };
     let commit = text(d, "commit");
-    let links = text(d, "links_commit");
+    let links = text(d, "related_commit");
     let title = d["title"].as_str().context("제목 없음")?;
     write!(
         html,

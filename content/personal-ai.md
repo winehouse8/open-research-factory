@@ -64,7 +64,7 @@ orf show H-001 --links --at 커밋
 orf show 'LIT-001@2#R1' --at 커밋
 ```
 
-`uses`는 이 기록이 인용한 원본, `used_by`는 이 기록을 인용한 곳이다. `ref`에서 실제 판본과 결과, `role`에서 용도를 본다. `causal`은 검토할 원인과 결과를 나타낸다. `origin.task`는 최초 등록 과제다. 인용처의 다른 근거가 필요하면 그 ID와 같은 `links_commit`을 사용한다. 버전이나 결과까지 지정하면 원문의 `commit`과 인용처의 기준인 `links_commit`이 다를 수 있다. 이때 `url`은 원문, `links_url`은 지정한 판본과 그 인용처를 함께 보여 준다. [머리말 예시](install.md#연구-기록의-연결)
+`uses`는 이 기록이 인용한 원본, `used_by`는 이 기록을 인용한 곳이다. `ref`에서 실제 판본과 결과, `role`에서 용도를 본다. `causal`은 검토할 원인과 결과를 나타낸다. `origin.task`는 최초 등록 과제다. 인용처의 다른 근거가 필요하면 그 ID와 같은 `links_commit`을 사용한다. 버전이나 결과까지 지정하면 원문의 `commit`과 인용처의 기준인 `links_commit`이 다를 수 있다. 이때 `url`은 원문, `links_url`은 지정한 판본과 그 인용처를 함께 보여 준다. 질문과 가설의 소속은 화면에 표시된 제목과 같은 `related_commit`으로 따라간다. [머리말 예시](install.md#연구-기록의-연결)
 
 ## 이미 검토한 결론에서 오류를 발견했을 때
 

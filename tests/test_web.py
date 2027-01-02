@@ -51,6 +51,19 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.doc('Q-002',rev=2)
         self.commit()
         browser(self,'question-map',before=before)
+        # 두 쪽을 모두 고친 뒤 구판에 보이는 소속과 그 링크의 판본을 대조한다.
+        from urllib.request import Request, urlopen
+        self.descriptions['H-002']=('새 예측','두 번째 조건')
+        self.doc('H-002','x-rf-assessment: 반례 발견\nx-rf-questions: [Q-002]\nx-rf-evidence: 반증\nx-rf-hold: false\n',
+                 '[질문](../questions/Q-002.md)',rev=2)
+        current=self.commit()
+        for ref,peer,title in [('Q-002@1','H-002','반복이 오차를 낮춘다'),('H-002@1','Q-002','계획 비용을 예측할 수 있을까?')]:
+            req=Request(f'{self.url}/?lab=demo&id={ref}&at={current}',headers={'Authorization':'Bearer '+READ})
+            with urlopen(req,timeout=5) as response:
+                html=response.read().decode()
+            self.assertIn(f'id={peer}&amp;at={before}">{title}</a>',html)
+            self.assertEqual(self.cli('show',ref,'--links','--at',current)['related_commit'],before)
+
 
     @case("6.01c", "SYS-HAI-028 ARC-FRAME-013")
     def test_reader_guidance(self):

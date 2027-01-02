@@ -610,6 +610,8 @@ impl Lab {
                 let mut v = self.document(id, &records, &commit, name, owner)?;
                 // 원문은 인용한 판본으로 고정하되, 그 뒤에 등록된 인용처는 조회 기준에서 구한다.
                 v["links_commit"] = json!(basis);
+                // 소속 카드의 제목과 판정은 records와 같은 시점에서만 연다.
+                v["related_commit"] = json!(if older { &commit } else { &basis });
                 if requested != id {
                     if older {
                         v["recheck"] =
@@ -675,6 +677,7 @@ impl Lab {
                                 | "url"
                                 | "origin"
                                 | "links_commit"
+                                | "related_commit"
                                 | "links_url"
                                 | "reference"
                                 | "questions"
