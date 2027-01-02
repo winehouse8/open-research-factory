@@ -1708,9 +1708,8 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
     if let Some(tid) = r["task"].as_str() {
         let status = match r["finding"].as_str() {
             Some("미확인") | None if r["recheck"].is_array() => "현재 판정 보류",
-            Some("미확인") | None if r["phase"] == "측정 보고 · 검토 전" => {
-                "측정값 검토 전"
-            }
+            None if r["stage"] == "approved" => "승인 · 반영 대기",
+            None if r["phase"] == "측정 보고" => "판정 미확정",
             Some("미확인") | None => "아직 직접 비교하지 않음",
             Some(label) => label,
         };
@@ -1789,7 +1788,7 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
             let badge = if r["recheck"].is_array() {
                 "과거 자료"
             } else if !r["merged"].is_string() {
-                "검토 전"
+                "판정 미확정"
             } else if r["measured"]
                 .as_array()
                 .is_some_and(|ids| ids.contains(&a["id"]))

@@ -749,6 +749,7 @@ wait_for_input('결과 파일 읽기 권한')
         page=self.overview(page='T-1')
         block=page.split('class="comparison">')[1].split('</section>')[0]
         self.assertIn('실행 종료 · 결과 보고 대기',block)
+        self.assertIn('판정 미확정',block)
         self.assertNotIn('판정 외',block)
         self.assertNotIn('실행 중',block)
         self.assertEqual(self.cli('show','comparison')['current']['attempts'][0]['execution'],'ended')

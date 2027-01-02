@@ -122,7 +122,7 @@ impl Task {
             "점검"
         };
         if attempts.iter().any(|a| a["table"].is_object()) {
-            phase = "측정 보고 · 검토 전";
+            phase = "측정 보고";
         }
         if let Some(r) = review {
             let finding = &r["finding"];
