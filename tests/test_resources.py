@@ -399,7 +399,7 @@ call('agent','report','--text','재시작 불허')
         check('active','연구자')
         (self.base/'stop').touch()
         self.await_task(lambda t:t['history'][-1]['event']=='report' and not t['run'])
-        check('pending','대기')
+        check('pending','확인 필요')
         self.assertEqual(self.cli('list','attempts')['total'],1)
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
 

@@ -31,9 +31,9 @@ fn task_state(t: &Value) -> String {
     let stage = t["stage"].as_str().unwrap_or("");
     let (kind, title) = match stage {
         "done" => ("done", "완료".into()),
-        "approved" => ("pending", "승인 · 반영 대기".into()),
         "running" if t["run"].is_number() => ("active", label(&t["role"])),
-        _ if t["problem"].is_string() => ("pending", "대기".into()),
+        _ if t["problem"].is_string() => ("pending", "확인 필요".into()),
+        "approved" => ("pending", "승인 · 반영 대기".into()),
         "assigned" | "running" => ("pending", format!("{} 대기", label(&t["role"]))),
         "register" | "review" | "revise" => ("pending", "인계 중".into()),
         _ => ("pending", label(&t["stage"])),
@@ -174,7 +174,7 @@ fn view(
         write!(
             html,
             r#"<div class="top overview"><h1>{} <span class="pill">{}</span></h1>
-                <span class="meta">실행 중인 과제 {} · 대기 {} · 누적 과제 {}</span></div>{}"#,
+                <span class="meta">실행 중인 과제 {} · 확인 필요 {} · 누적 과제 {}</span></div>{}"#,
             if id == Some("inbox") {
                 "받은 편지함"
             } else {

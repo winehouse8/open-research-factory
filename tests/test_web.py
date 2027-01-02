@@ -222,24 +222,28 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         browser(self,'authenticated')
         self.assertEqual(self.cli('show','settings')['scope'],'웹에서 갱신')
 
-    @case("6.04", "SYS-HAI-007 SYS-HAI-015 SYS-HAI-016 SYS-HAI-017 SYS-HAI-018 ARC-FRAME-010 ARC-CYCLE-029")
+    @case("6.04", "SYS-CLI-002 SYS-HAI-046 SYS-HAI-007 SYS-HAI-015 SYS-HAI-016 SYS-HAI-017 SYS-HAI-018 ARC-FRAME-010 ARC-CYCLE-029")
     def test_inbox(self):
         self.seed()
         self.worker("""
 for what in ['접근 필요','발행 여부']:
     call('agent','request','--text',what,'--reason','자료 부족','--resume','원문 확인 후 재개')
+status=call('status')
+assert status['waiting']==0 and len(status['inbox'])==2
 call('agent','report','--text','대기')
 """)
         self.study()
         self.run_agent('ask','assigned')
+        self.assertEqual(self.cli('status')['waiting'],1)  # 요청 2개가 같은 과제에 있다.
         browser(self,'inbox')
+        self.assertEqual(self.cli('status')['waiting'],0)
         self.cli('reply','R-1','--text','반복',fail=True)
         self.assertEqual(self.cli('show','R-1')['answer'],'동의')
         self.assertEqual(self.cli('show','R-2')['answer'],'거절')
         self.assertIsNone(self.task()['problem'])
         self.assertEqual(len([e for e in self.task()['history'] if e['event']=='reply']),2)
 
-    @case("6.02e","SYS-HAI-046 SYS-HAI-006 SYS-CYCLE-003 SYS-HAI-014")
+    @case("6.02e","SYS-CLI-002 SYS-HAI-046 SYS-HAI-006 SYS-CYCLE-003 SYS-HAI-014")
     def test_role_and_handoff(self):
         from urllib.request import Request,urlopen
         def check(state):
@@ -251,6 +255,9 @@ call('agent','report','--text','대기')
                 self.assertIn('>'+state+'</span>',page)
                 self.assertNotIn('연구자 · 진행 중',page)
                 self.assertNotIn('검토자 · 배정',page)
+                if route=='tasks':
+                    self.assertIn('· 확인 필요 0 ·',page)
+                    self.assertNotIn('· 대기 0 ·',page)
 
         self.seed()
         self.worker(f"""
