@@ -99,7 +99,7 @@ impl Task {
         );
         Ok(json!({"label":label,"measured":ids}))
     }
-    fn comparison_row(
+    pub(crate) fn comparison_row(
         &self,
         docs: &store::Records,
         settings: &crate::control::Settings,

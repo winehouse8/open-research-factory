@@ -1,7 +1,7 @@
 //! 연구 내용은 Director가 제안하고 실행기는 변경된 사실과 점유를 다시 확인한다.
 use crate::{
     api::{DIRECTOR, Lab},
-    control::{options, page},
+    control::{Options, options, page},
     store,
     task::{Paper, Request},
 };
@@ -188,11 +188,28 @@ impl Lab {
             json!({"id":"R-0","text":"새 연구 배정 보류","reason":reason,"resume":resume,"basis":self.basis(commit)}),
         );
     }
-    fn director_updates(&self) -> Vec<Value> {
+    fn director_updates(&self, root: &Path, commit: &str, opts: &Options) -> Result<Value> {
         let mut changes = self.updates(&self.seen);
         // 관측이 연달아 도착해도 검토를 마친 결과부터 보여 준다. 다음 쪽도 같은 순서를 쓴다.
         changes.sort_by_key(|u| u["reviewed"] != true);
-        changes
+        let mut result = page(changes, opts)?;
+        if self.settings.comparison {
+            let docs = store::load(root, commit)?;
+            for item in result["items"].as_array_mut().unwrap() {
+                if item["reviewed"] == true
+                    && let Some(t) = self.tasks.iter().find(|t| item["task"] == t.id)
+                    && t.choice["design"] == "parallel"
+                {
+                    // 첫 요약에서 사라진 병행 과제도 현재 유효한 판정만 전한다.
+                    let mut row = t.comparison_row(&docs, &self.settings, false);
+                    row.as_object_mut().unwrap().retain(|k, _| {
+                        matches!(k.as_str(), "phase" | "finding" | "review" | "recheck")
+                    });
+                    item["comparison"] = row;
+                }
+            }
+        }
+        Ok(result)
     }
     pub fn director_context(&self, root: &Path, commit: &str) -> Result<Value> {
         let records = store::load(root, commit)?;
@@ -204,18 +221,22 @@ impl Lab {
             .filter(|p| !p.cancelled)
             .map(|p| p.view(false))
             .collect();
-        let changes = self.director_updates();
+        let changes = self.director_updates(root, commit, &opts)?;
         let mut summary = json!({"role":DIRECTOR,"provider":self.settings.provider,"commit":commit,"slots":self.vacancies(),"scope":self.settings.scope,
        "research_goal":store::research_goal(root,commit)?,"instructions":self.settings.instructions(DIRECTOR)?,
        "recent":self.recent(),"ongoing":page(ongoing,&opts)?,
-       "updates":page(changes,&opts)?,"leads":lead_index(&proposals)?,
+       "updates":changes,"leads":lead_index(&proposals)?,
        "questions":records.values().filter(|r|r.kind()=="Question").count(),
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
        "lookup":"show index, show graph [ID [경로]] [--at 커밋], show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list attempts --related T-번호, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 찾고 show ID --links --at 커밋으로 연결을 본다. 원문은 --links를 뺀다. 지난 판단 이후 변경분은 agent updates"});
         if self.settings.comparison {
-            summary["comparison"] = self.comparison(root, commit, None)?;
+            let mut view = self.comparison(root, commit, None)?;
+            if view["current"]["task"] == view["last"]["task"] {
+                view.as_object_mut().unwrap().remove("last");
+            }
+            summary["comparison"] = view;
         }
         if let Some(text) = self.current_strategy() {
             summary["strategy"] = json!(text);
@@ -321,8 +342,9 @@ impl Lab {
                 Ok(summary)
             }
             ["show" | "list" | "status", ..] => self.role_read(name, root, args, None),
-            ["agent", "updates", rest @ ..] => page(
-                self.director_updates(),
+            ["agent", "updates", rest @ ..] => self.director_updates(
+                root,
+                &store::head(root)?,
                 &options(rest, &["limit", "cursor"])?,
             ),
             ["agent", "strategy", "--text", text] => {

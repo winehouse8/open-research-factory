@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T13:15:24Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T13:59:03Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -280,6 +280,8 @@ Director가 비교해도 독립적으로 할 일이 더 없으면 남은 자리�
 ### SYS-PICK-075
 
 설계 비교를 켠 경우 시스템은 Director의 첫 요약에 주 과제와 최근 비교의 판정, 남은 의문, 병행 조사와 최근 PI 답변을 제공해야 한다.
+
+현재 주 과제와 마지막으로 끝난 주 비교가 같으면 한 번만 보여 준다. 병행 조사 결과가 반영되면 [지난 배정 이후의 변화](#arc-pick-069)에서 연구자의 관측과 [검토자가 판정한 범위](methods.md#arc-exp-014)를 구분한다. 근거가 바뀌면 어떤 기록을 다시 확인할지 보여 준다.
 
 과제별 답변과 논문 추천 답변을 응답 순으로 함께 본다. 응답 순서가 남아 있지 않은 옛 답변은 새 답변 뒤에 요청 번호순으로 표시한다.
 

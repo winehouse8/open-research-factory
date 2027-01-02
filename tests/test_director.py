@@ -756,12 +756,19 @@ else:
         from test_web import browser
         self.cli('set','comparison','on')
         self.run_lab("""
-if ctx['recent']['total']:
-    assert ctx['comparison']['last']['finding']=='불리'
-    assert ctx['comparison']['last']['review']=='저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.'
-    assert '센서 교체' in ctx['comparison']['last']['next']
-    assert call('show','EXP-1-1','--review')['review']['text'].endswith('원문 끝')
+if ctx['recent']['total'] and ctx['comparison']['current']['stage']!='done':
+    # 연구자가 제출한 직후, 검토자가 판정하기 전에도 배정 자리가 난다.
+    assert 'last' not in ctx['comparison'] and 'review' not in ctx['comparison']['current']
     defer()
+elif ctx['recent']['total']:
+    # 현재 과제와 마지막 비교가 같으면 첫 요약에서만 중복을 뺀다.
+    assert 'last' not in ctx['comparison']
+    assert call('show','comparison')['last']==ctx['comparison']['current']
+    assert ctx['comparison']['current']['finding']=='불리'
+    assert ctx['comparison']['current']['review']=='저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.'
+    assert '센서 교체' in ctx['comparison']['current']['next']
+    assert call('show','EXP-1-1','--review')['review']['text'].endswith('원문 끝')
+    defer_during_work('센서 판정 범위 확인','다음 자료 도착')
 else:
     call('agent','strategy','--text','측정 오차에 따라 센서를 교체한다')
     args=['agent','assign','discover-question','--question','같은 신호에서 오차가 작은가','--reason','원래 센서의 오차가 크다','--observation','오차가 크면 교체','--design','direct','--candidate','보정 센서']
@@ -805,7 +812,8 @@ else:
 """,slots=1)
         self.tasks(1)
         self.await_task(lambda t:t['stage']=='done',timeout=19)
-        self.until(lambda:self.cli('status'),lambda s:not s['director_active'] and s['director_runs']>=2)
+        self.until(lambda:self.cli('status'),lambda s:not s['director_active'] and any(
+            r['id']=='R-0' and r['reason']=='센서 판정 범위 확인' for r in s['inbox']))
         self.cli('set','mode','paused')
         self.start()
         c=self.cli('show','comparison')['current']
@@ -906,6 +914,43 @@ wait_for_input('결과 파일 읽기 권한')
         self.assertNotIn('판정 외',block)
         self.assertNotIn('실행 중',block)
         self.assertEqual(self.cli('show','comparison')['current']['attempts'][0]['execution'],'ended')
+
+    @case("7.08b", "SYS-PICK-075 ARC-PICK-069 ARC-EXP-014")
+    def test_parallel_review_summary(self):
+        self.cli('set','comparison','on')
+        self.run_lab("""
+if not ctx['recent']['total']:
+    for role in ('direct','parallel'):
+        call('agent','strategy','--text','신호의 잡음과 온도를 따로 확인한다')
+        extra=['--candidate','필터','--baseline','원본'] if role=='direct' else ['--after','T-1']
+        call('agent','assign','discover-question','--question','온도 변화인가 '+role,
+             '--reason','잡음 확인','--observation','독립 표본에서 다르면 분리','--design',role,*extra)
+elif any(row['task']=='T-2' and row['reviewed'] for row in ctx['updates']['items']):
+    row=ctx['updates']['items'][0]
+    assert row['task']=='T-2' and row['summary']=='필터의 오차가 작다'
+    assert row==call('agent','updates','--limit','1')['items'][0]
+    assert row['comparison']==dict(phase='검토 완료',finding='비교불가',review='같은 표본이다. '*32+'온도 영향은 미확인.')
+    assert '상세 검토' not in str(row)
+    assert ctx['comparison']['current']['task']=='T-1' and not ctx['comparison']['parallel']
+    assert call('show','comparison','T-2')['current']['review']==row['comparison']['review']
+    defer_during_work('검토 범위 확인','독립 표본 도착')
+else:
+    assert all('comparison' not in u for u in ctx['updates']['items'])
+    defer()
+""","""
+if task['id']=='T-1':
+    wait_for_input('온도 측정 대기')
+elif author:
+    submit('필터의 오차가 작다')
+else:
+    call('agent','approve',*pair,'--checked','--text','상세 검토','--finding','비교불가',
+         '--reason','같은 표본이다. '*32+'온도 영향은 미확인.')
+""")
+        self.tasks(2)
+        self.until(lambda:self.cli('status'),lambda s:any(
+            r['id']=='R-0' and r['reason']=='검토 범위 확인' for r in s['inbox']))
+        self.cli('set','mode','paused')
+        self.assertEqual(self.task('T-2')['stage'],'done')
 
     @case("7.09", "ARC-PICK-074 SYS-PICK-075 ARC-EXP-014")
     def test_unresolved(self):

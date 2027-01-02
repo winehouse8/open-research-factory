@@ -60,6 +60,8 @@ python3 tests/run.py --live
 
 [Director](content/prompts/director.md)는 `agent context --summary`에서 `research_goal.md`와 현재 판단에 필요한 정보부터 읽는다. 연구자와 검토자에게는 [실행 지침](content/prompts/codex.md)에서 각자의 작업에 필요한 부분만 제공한다. `agent guide`로 [저장 형식](content/install.md#5-실행기와-연구자가-공유하는-구조)을 확인한다.
 
+[설계 비교](spec/selection.md#sys-pick-075)를 켜면 Director는 `comparison.current`에서 주 과제를 읽는다. 마지막 주 비교가 같으면 요약에서 `comparison.last`를 생략한다. 두 항목을 모두 확인하려면 `show comparison`을 쓴다. 병행 조사의 검토가 끝나면 `updates`와 `agent updates`에서 해당 과제의 관측(`summary`)과 검토 결과(`comparison`)를 함께 읽는다. `recheck`가 있으면 원자료부터 다시 확인한다.
+
 Director가 연구 기록 변경으로 거절된 뒤 `agent context --refresh`를 호출하면 [같은 실행에서 최신 판본을 확인](spec/selection.md#arc-pick-077)할 수 있다. 기존 전략 초안은 폐기되고 `slots`는 남은 자리만 센다. `--summary`는 현재 판단 기준을 읽기만 한다.
 
 `orf show instructions 역할 --json`의 `launch`는 Codex가 지침을 읽기 위한 첫 명령이다. 실행 당시 `agent context`에서 `instructions.startup`, `instructions.common`, `instructions.extra`를 순서대로 읽는다. [편집](content/personal-ai.md#5-역할별-프롬프트)한 부분은 명령행 인자에 싣지 않는다. 검토할 때 `review_attempts`의 `code_commit`과 `result_commit`을 짝지어 확인한다. `changed`에는 같은 경로에서 내용이 달라지거나 삭제된 파일이 표시된다.
