@@ -455,7 +455,10 @@ impl Lab {
         let r = records.get(id).context("기록 없음")?;
         let mut value = r.describe(id, commit, lab);
         // ID 모양이나 최근 수정 과제로 등록 경로를 추측하지 않는다.
-        if matches!(r.kind(), "Question" | "Hypothesis" | "Literature") {
+        if matches!(
+            r.kind(),
+            "Question" | "Hypothesis" | "Literature" | "Experiment"
+        ) {
             value["origin"] = self.origin(records, &r.path);
         }
         // related에는 단순 인용도 섞인다. 소속은 가설이 명시한 질문으로만 정한다.

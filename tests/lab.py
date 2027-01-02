@@ -96,6 +96,12 @@ class Lab(unittest.TestCase):
             return data['error']
         return data['data']
 
+    def overview(self,lab='demo',page='tasks'):
+        from urllib.request import Request
+        req=Request(self.url+'/?lab='+lab+'&id='+page,headers={'Authorization':'Bearer '+READ})
+        with urlopen(req,timeout=4) as response:
+            return response.read().decode()
+
     def web(self):
         return urlopen(self.url, timeout=3).read().decode()
 

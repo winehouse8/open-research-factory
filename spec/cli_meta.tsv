@@ -37,3 +37,4 @@ D-0344	SYS-CLI-039	PI	제정 · "그 그래프에 대한 쿼리를 우리가 제
 D-0349	ARC-CLI-001,SYS-CLI-040	Codex	→ selection_meta.tsv
 D-0351	SYS-CLI-003	Codex	→ selection_meta.tsv
 D-0354	SYS-CLI-009	Codex	→ execution_meta.tsv
+D-0355	SYS-CLI-041	Codex	제정·변경 · D-0341의 등록 경로를 실험에도 적용한다. 검토자가 추가로 확인한 반례와 권고를 읽기 위해 전체 이력을 불러오지 않도록 한다. 문서의 첫 등록과 해당 판본의 검토를 구분한다.

@@ -57,6 +57,7 @@ fn label(v: &Value) -> String {
         "request" => "응답 요청",
         "reply" => "답변",
         "report" => "보고",
+        "advice" => "권고",
         "registered" => "제출본 등록",
         "handoff" => "인계",
         "merged" => "반영 확인",
@@ -406,6 +407,11 @@ fn view(
                 text(&t, "condition"),
                 alert(&t["problem"])
             )?;
+            if t["review_start_seq"].is_number() {
+                html.push_str(
+                    r#"<button type="button" data-jump="approval">최종 검토로 이동</button>"#,
+                );
+            }
             if t["choice"]["design"].is_string() {
                 comparison(
                     &mut html,
@@ -565,9 +571,14 @@ fn view(
                     .unwrap_or_default();
                 write!(
                     html,
-                    r#"<li data-seq="{}" data-event="{}"><b>{} {}</b> <small>{}{run}</small>"#,
+                    r#"<li data-seq="{}" data-event="{}"{}><b>{} {}</b> <small>{}{run}</small>"#,
                     e["seq"],
                     text(e, "event"),
+                    if t["review_start_seq"] == e["seq"] {
+                        r#" data-part="approval""#
+                    } else {
+                        ""
+                    },
                     label(&e["event"]),
                     label(&detail["decision"]),
                     label(&e["role"])
@@ -773,7 +784,9 @@ fn view(
                 d["type"].as_str(),
                 Some("Question" | "Hypothesis" | "Literature" | "Experiment")
             ) {
-                research_record(&mut html, &name, &d)?;
+                words.insert(2, "--review");
+                let review = read(&words)?;
+                research_record(&mut html, &name, &d, &review["review"])?;
             } else {
                 let title = text(&d, "title");
                 let heading = if title.starts_with(doc) {
@@ -1132,7 +1145,7 @@ fn origin_link(html: &mut String, name: &str, d: &Value) -> Result<()> {
             esc(id),
             label(&d["origin"]["action"])
         )?;
-    } else if d["type"] == "Literature" {
+    } else if matches!(d["type"].as_str(), Some("Literature" | "Experiment")) {
         html.push_str(r#"<span class="origin meta">처음 등록한 과제를 확인할 수 없습니다.</span>"#);
     }
     Ok(())
@@ -1254,7 +1267,7 @@ fn related_research(
     Ok(())
 }
 
-fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
+fn research_record(html: &mut String, name: &str, d: &Value, review: &Value) -> Result<()> {
     let kind = match d["type"].as_str() {
         Some("Question") => "연구 질문",
         Some("Hypothesis") => "가설",
@@ -1288,6 +1301,44 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         html.push_str(r#"<h2 class="claim">가설의 내용</h2>"#);
     }
     write!(html, "<p>{}</p>", text(d, "description"))?;
+    if let Some(task) = review["task"].as_str() {
+        let id = esc(task);
+        write!(
+            html,
+            r#"<details class="approval"><summary>해당 판본을 승인한 검토 원문 · {id}</summary><p class="meta">이 문서를 반영한 과제 전체에 대한 검토입니다. <a href="/?lab={name}&amp;id={id}">{id} 이력 보기</a></p>"#
+        )?;
+        for (label, value) in [
+            ("판정 범위", &review["finding"]["scope"]),
+            ("승인 사유", &review["reason"]),
+            ("검토 보고", &review["text"]),
+            ("권고", &review["advice"]),
+        ] {
+            if let Some(s) = value.as_str() {
+                write!(html, "<p><b>{label}</b> {}</p>", esc(s))?;
+            }
+        }
+        if let Some(checks) = review["checks"].as_array().filter(|a| !a.is_empty()) {
+            write!(
+                html,
+                "<details><summary>최종 검토에서 직접 확인한 내용 {}건</summary>",
+                checks.len()
+            )?;
+            for check in checks {
+                write!(html, "<p><b>{}</b></p>", text(check, "source"))?;
+                if let Some(alt) = check["alternative"].as_str() {
+                    write!(html, "<p>검토한 다른 설명 · {}</p>", esc(alt))?;
+                }
+                write!(
+                    html,
+                    "<p>{}</p><p>{}</p>",
+                    text(check, "test"),
+                    text(check, "text")
+                )?;
+            }
+            html.push_str("</details>");
+        }
+        html.push_str("</details>");
+    }
     if d["type"] == "Question" {
         html.push_str(&answer_summary(d));
         related_research(html, name, &links, &d["hypotheses"], "이 질문에 대한 가설")?;

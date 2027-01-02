@@ -106,18 +106,7 @@ impl Task {
         detail: bool,
     ) -> Value {
         let attempts = self.attempts();
-        let review = self
-            .history
-            .iter()
-            .rev()
-            .find(|e| {
-                e["event"] == "report"
-                    && e["detail"]["decision"] == "approve"
-                    && e["detail"]["submitted"].as_str() == self.submitted.as_deref()
-                    && e["detail"]["base"] == self.base
-            })
-            .map(|e| &e["detail"])
-            .filter(|_| self.done());
+        let review = self.approval().map(|e| &e["detail"]);
         let study = self.submitted.as_ref().and_then(|s| self.report_for(s));
         let mut row = json!({"task":self.id,"stage":self.stage,"design":self.choice["design"],"after":self.choice["after"],"resume":self.choice["resume"],"candidate":self.choice["candidate"],"baseline":self.choice["baseline"],"question":self.choice["question"],"reason":self.choice["reason"],"observation":self.choice["observation"],"commit":self.choice["commit"],"problem":self.problem,"measured":[]});
         let mut phase = if attempts.is_empty() {

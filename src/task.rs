@@ -48,24 +48,72 @@ pub struct Task {
 pub const WORKSPACE_BLOCKED: &str =
     "작업 사본을 열 수 없습니다 · 해당 과제의 Git 작업 폴더를 복원하면 자동으로 재개합니다";
 impl Task {
-    // 병합 전에 판본이 바뀌면 앞선 승인의 추천은 이어받지 않는다.
-    pub fn paper_candidate(&self) -> Option<&str> {
+    // 같은 제출도 검토 기준이 바뀌면 이전 승인으로 대체할 수 없다.
+    pub fn approval(&self) -> Option<&Value> {
         if !self.done() {
             return None;
         }
-        let review = &self
+        let submitted = self.submitted.as_deref()?;
+        let event = self
             .history
             .iter()
             .rev()
-            .find(|e| e["event"] == "report" && e["role"] == crate::api::REVIEWER)?["detail"];
-        if review["decision"] == "approve"
-            && review["base"] == self.base
-            && review["submitted"].as_str() == self.submitted.as_deref()
-        {
-            review["paper"].as_str()
-        } else {
-            None
+            .find(|e| e["event"] == "report" && e["role"] == crate::api::REVIEWER)?;
+        let r = &event["detail"];
+        (r["decision"] == "approve" && r["base"] == self.base && r["submitted"] == submitted)
+            .then_some(event)
+    }
+    pub fn paper_candidate(&self) -> Option<&str> {
+        self.approval()?["detail"]["paper"].as_str()
+    }
+    // --advice는 같은 요청에서 승인 보고 바로 앞에 기록된다.
+    pub fn approval_advice(&self, report: &Value) -> Option<&Value> {
+        let i = usize::try_from(report["seq"].as_u64()?)
+            .ok()?
+            .checked_sub(2)?;
+        let e = self.history.get(i)?;
+        (e["event"] == "advice"
+            && e["role"] == crate::api::REVIEWER
+            && e["run"].is_number()
+            && e["run"] == report["run"]
+            && e["detail"]["commit"] == report["detail"]["submitted"])
+            .then_some(e)
+    }
+    pub fn review_view(&self) -> Option<Value> {
+        let event = self.approval()?;
+        let r = &event["detail"];
+        let commit = self.candidate.as_ref()?;
+        let mut report = json!({"task":self.id,"commit":commit,"base":self.base,
+            "submitted":self.submitted,"seq":event["seq"],"text":r["text"]});
+        for key in ["reason", "finding"] {
+            if !r[key].is_null() {
+                report[key] = r[key].clone();
+            }
         }
+        if let Some(e) = self.approval_advice(event) {
+            report["advice"] = e["detail"]["text"].clone();
+        }
+        // 처음 검토할 때 본 자료나 다른 실행의 관측을 최종 검산으로 간주하지 않는다.
+        let checks: Vec<_> = self
+            .history
+            .iter()
+            .take_while(|e| e["seq"] != event["seq"])
+            .filter(|e| {
+                e["event"] == "observation"
+                    && e["role"] == crate::api::REVIEWER
+                    && e["run"].is_number()
+                    && e["run"] == event["run"]
+                    && e["detail"]["review_commit"] == *commit
+                    && e["detail"]["test"].is_string()
+            })
+            .map(|e| {
+                let d = &e["detail"];
+                json!({"seq":e["seq"],"source":d["source"],"source_commit":d["source_commit"],
+                     "alternative":d["alternative"],"test":d["test"],"text":d["text"]})
+            })
+            .collect();
+        report["checks"] = Value::Array(checks);
+        Some(report)
     }
     pub fn report_for(&self, submitted: &str) -> Option<&Value> {
         self.history

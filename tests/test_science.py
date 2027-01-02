@@ -365,7 +365,7 @@ else:
         self.assertEqual(self.cli('list','rejected')['total'],0)
         self.assertIn('공개 표본 부족',str(self.task()['history']))
 
-    @case("3.18", "ARC-EVID-003 ARC-EVID-004 SYS-REVIEW-008 SYS-CYCLE-007")
+    @case("3.18", "SYS-CLI-041 SYS-HAI-062 ARC-EVID-003 ARC-EVID-004 SYS-REVIEW-008 SYS-CYCLE-007")
     def test_independent_review(self):
         self.seed(2)
         self.doc('EXP-001','','후속 관측에서 효과 소실')
@@ -385,7 +385,7 @@ if author:
 else:
     assert '효과 소실' in call('show','EXP-001')['text']
     if '근거 상충' not in ctx['diff']:
-        call('agent','revise',*pair,'--text','반례 누락','--reason','EXP-001 누락')
+        call('agent','revise',*pair,'--text','반례 누락','--reason','EXP-001 누락','--advice','이전 권고')
     else:
         assert '판단 수정' in ctx['diff'] and '소실' in reports[-1]['study']['counter']
         approve('독립 관측과 일치 · 적용 범위 축소','--advice','표현 정리 권고')
@@ -394,7 +394,15 @@ else:
         for k in range(4):
             t=self.run_agent(str(k),'done' if k==3 else 'assigned')
         self.assertEqual([e['detail']['decision'] for e in t['history'] if e['event']=='report' and e['role']!='researcher'],['revise','approve'])
-        self.assertTrue(any(e['event']=='advice' for e in t['history']))
+        self.assertEqual([e['detail']['text'] for e in t['history'] if e['event']=='advice'],['이전 권고','표현 정리 권고'])
+        review=self.cli('show','H-001','--review')['review']
+        self.assertEqual(review['advice'],'표현 정리 권고')
+        self.assertEqual(review['text'],'독립 관측과 일치 · 적용 범위 축소')
+        self.assertNotIn('이전 권고',str(review))
+        self.assertEqual(self.cli('show','T-1','--review')['review'],review)
+        self.assertIn('표현 정리 권고',self.overview(page='H-001'))
+        self.assertNotIn('이전 권고',self.overview(page='H-001'))
+        self.assertIn('data-event="advice" data-part="approval"',self.overview(page='T-1'))
         h=self.cli('show','H-001')
         self.assertEqual((h['evidence'],h['cycles']),('근거 상충',1))
 

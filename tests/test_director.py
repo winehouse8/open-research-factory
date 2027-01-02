@@ -87,13 +87,6 @@ else:
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
-    def overview(self,lab='demo',page='tasks'):
-        from urllib.request import Request, urlopen
-        from lab import READ
-        req=Request(self.url+'/?lab='+lab+'&id='+page,headers={'Authorization':'Bearer '+READ})
-        with urlopen(req,timeout=4) as response:
-            return response.read().decode()
-
     @case('7.01b','SYS-CLI-002 SYS-HAI-059 SYS-HAI-044 ARC-STORE-027')
     def test_director_before_first_task(self):
         gate=self.base/'finish'
@@ -687,7 +680,7 @@ else:
             self.assertIn(caption,page)
             self.assertIn(f'&amp;id={peer}"', page)
 
-    @case("7.08", "SYS-HAI-061 ARC-PICK-074 SYS-PICK-075 ARC-EXP-013 ARC-EXP-014")
+    @case("7.08", "SYS-CLI-041 SYS-HAI-034 SYS-HAI-062 SYS-HAI-061 ARC-PICK-074 SYS-PICK-075 ARC-EXP-013 ARC-EXP-014")
     def test_design_measurement(self):
         from test_web import browser
         self.cli('set','comparison','on')
@@ -696,6 +689,7 @@ if ctx['recent']['total']:
     assert ctx['comparison']['last']['finding']=='불리'
     assert ctx['comparison']['last']['review']=='저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.'
     assert '센서 교체' in ctx['comparison']['last']['next']
+    assert call('show','EXP-1-1','--review')['review']['text'].endswith('원문 끝')
     defer()
 else:
     call('agent','strategy','--text','측정 오차에 따라 센서를 교체한다')
@@ -733,6 +727,7 @@ else:
     approve('대조','--finding','유리','--measured','A-1','--reason','기준보다 오차가 작다',fail=True)
     approve('대조','--finding','불리','--reason','기준보다 오차가 크다',fail=True)
     assert '--reason' in task['comparison_guide']
+    assert call('show','T-1','--review')['review'] is None
     approve('검산','--finding','불리','--measured','A-2',fail=True)
     approve('검산','--finding','불리','--measured','A-2','--reason',' ',fail=True)
     approve('대조 완료. '*70+'원문 끝','--finding','불리','--measured','A-2','--reason','저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.')
@@ -747,7 +742,22 @@ else:
         self.assertEqual(c['measured'],['A-2'])
         self.assertEqual(c['review'],'저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.')
         self.assertNotIn('원문 끝',str(c))
-        self.assertIn('원문 끝',str(self.task()['history']))
+        task=self.task()
+        event=next(e for e in task['history'] if e['detail'].get('decision')=='approve')
+        expected=dict(task='T-1',submitted=task['submitted'],base=task['base'],commit=task['candidate'],
+                      seq=event['seq'],text=event['detail']['text'])
+        self.assertTrue(expected['text'].endswith('원문 끝'))
+        checks=self.cli('show','T-1','--review')['review']['checks']
+        self.assertEqual(len(checks),1)
+        self.assertEqual([checks[0][k] for k in ('source','alternative','test','text')],
+                         ['EXP-1-1','센서 입력이 다르다','두 행의 신호 대조','둘 다 동일'])
+        self.assertEqual(checks[0]['source_commit'],task['candidate'])
+        expected.update(checks=checks,finding=event['detail']['finding'])
+        for key in ('T-1','EXP-1-1','EXP-1-1@1#A-2'):
+            self.assertEqual(self.cli('show',key,'--review'),{'review':expected})
+        self.assertIsNone(self.cli('show','T-1','--review','--at',task['base'])['review'])
+        self.assertEqual(self.cli('show','EXP-1-1')['origin']['task'],'T-1')
+        self.assertNotIn('원문 끝',str(self.cli('show','EXP-1-1','--links')))
         summary=c['attempts']
         self.assertNotIn('rows',str(summary))
         self.assertEqual(summary[1]['result'],'오차가 더 크다')
@@ -773,13 +783,34 @@ else:
         self.assertNotIn(record['reason'],legacy['review'])
         self.assertEqual(self.cli('show','comparison','T-1')['current']['review'],record['text'])
         self.assertIn('원문 끝',self.overview(page='T-1'))
+        expected.update(finding=record['finding'],reason=record['reason'])
         self.doc('EXP-1-1','x-rf-results: [A-2]\nx-rf-changes: [{ref: "EXP-1-1@1#A-2", kind: 무효}]\n','측정 오류',2)
         self.commit()
         row=self.cli('show','comparison')['current']
+        self.assertIsNone(self.cli('show','EXP-1-1','--review')['review'])
+        self.assertEqual(self.cli('show','EXP-1-1@1','--review')['review'],expected)
+        self.assertEqual(self.cli('show','EXP-1-1','--review','--at',task['candidate'])['review'],expected)
         self.assertEqual(row['recheck'],['EXP-1-1'])
         self.assertNotIn('finding',row)
         self.assertNotIn('저온의 두 표본',str(row.get('review')))
-
+        # 같은 이력에 남은 다른 실행·판본의 검산이나 다른 제출·기준의 승인은 쓰지 않는다.
+        obs=next(e for e in doc['tasks'][0]['history'] if e['detail'].get('test'))
+        for obj,key,value in [(obs,'run',0),(obs['detail'],'review_commit','0'*40),
+                              (record,'submitted','0'*40),(record,'base','0'*40)]:
+            self.stop()
+            previous=obj[key]
+            obj[key]=value
+            with sqlite3.connect(self.base/'state/lab.db') as db:
+                db.execute("update lab set data=? where name='demo'", (json.dumps(doc),))
+            db.close()
+            obj[key]=previous
+            self.start()
+            for q in ('T-1','EXP-1-1@1'):
+                review=self.cli('show',q,'--review')['review']
+                if obj is record:
+                    self.assertIsNone(review)
+                else:
+                    self.assertEqual(review,dict(expected,checks=[]))
 
     @case("7.08a", "SYS-HAI-061 SYS-HAI-006 SYS-HAI-007 ARC-RUN-015")
     def test_design_report_pending(self):

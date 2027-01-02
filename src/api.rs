@@ -521,6 +521,15 @@ impl Lab {
                     .iter()
                     .find(|t| t.id == *id)
                     .context("과제 없음")?;
+                if tail == ["--review"] {
+                    if specified
+                        && let Some(merged) = &task.candidate
+                        && !store::load(root, &commit)?.commits.contains_key(merged)
+                    {
+                        return Ok(json!({"review":null}));
+                    }
+                    return Ok(json!({"review":task.review_view()}));
+                }
                 if let ["--diff", seq] = tail {
                     let seq = seq.parse::<u64>()?;
                     ensure!(
@@ -536,6 +545,10 @@ impl Lab {
                 v["mentions"] = json!(self.mentions(task));
                 v["mentioned_by"] = json!(self.mentioned_by(id));
                 if opts.contains_key("history") {
+                    if let Some(event) = task.approval() {
+                        v["review_start_seq"] =
+                            task.approval_advice(event).unwrap_or(event)["seq"].clone();
+                    }
                     let page = crate::control::page(task.history.clone(), &opts)?;
                     v["history"] = page["items"].clone();
                     for event in v["history"].as_array_mut().unwrap() {
@@ -595,7 +608,7 @@ impl Lab {
                 self.change_proposal(op, id, rest, root, &commit)
             }
             ["show", id] if id.starts_with("P-") => self.proposal_view(id, owner),
-            ["show", id] | ["show", id, "--links"] => {
+            ["show", id] | ["show", id, "--links" | "--review"] => {
                 let basis = commit.clone();
                 let requested = *id;
                 let snapshot = store::load(root, &basis)?;
@@ -609,6 +622,22 @@ impl Lab {
                 let records = store::load(root, &commit)?;
                 if let Some(e) = records.problems.get(id) {
                     bail!("{e}")
+                }
+                if words.get(2) == Some(&"--review") {
+                    let doc = records.get(id).context("기록 없음")?;
+                    // 문서를 가장 최근에 바꾼 판본에 한정한다. 처음 등록한 과제와 다를 수 있다.
+                    let review = records
+                        .last_edit
+                        .get(&doc.path)
+                        .and_then(|edit| {
+                            self.tasks.iter().rev().find(|task| {
+                                task.done()
+                                    && task.candidate.as_ref().and_then(|c| records.commits.get(c))
+                                        == Some(edit)
+                            })
+                        })
+                        .and_then(|task| task.review_view());
+                    return Ok(json!({"review":review}));
                 }
                 let mut v = self.document(id, &records, &commit, name, owner)?;
                 // 원문은 인용한 판본으로 고정하되, 그 뒤에 등록된 인용처는 조회 기준에서 구한다.

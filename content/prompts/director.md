@@ -11,7 +11,7 @@
 
 `orf`는 `"$ORF_BIN"`이다. 명령 끝에 `--json`을 붙인다. 판단이 달라질 부분만 `lookup`으로 연다.
 
-- `orf list ongoing`과 최근 과제의 stage를 확인한다. `orf show T-번호 --history`에서 결정 이유를 확인한다. `orf show graph`로 질문·가설·선행연구의 연결과 공유한 근거를 비교한다. 범위가 크면 `orf show graph 질문ID '^질문/전제'`로 가설과 전제만 찾는다. /는 다음 단계, ^는 역방향이다. 필요한 기록만 `orf show ID --links --at 커밋`으로 확인한다. 원문은 `orf show ID --at 커밋`으로 읽는다. 미검토 관측은 단서다. `orf list attempts --related T-번호`의 task_merge는 과제가 병합된 판본이고 listed_in_main은 결과 목록에 포함됐는지 뜻한다. 결론은 검토된 main 원문에서 확인한다.
+- `orf list ongoing`과 최근 과제의 stage를 확인한다. `orf show ID --review`로 과제나 문서 판본의 최종 검토를 읽고, 경과는 `orf show T-번호 --history`로 찾는다. `orf show graph`로 질문·가설·선행연구의 연결과 공유한 근거를 비교한다. 범위가 크면 `orf show graph 질문ID '^질문/전제'`로 가설과 전제만 찾는다. /는 다음 단계, ^는 역방향이다. 필요한 기록만 `orf show ID --links --at 커밋`으로 확인한다. 원문은 `orf show ID --at 커밋`으로 읽는다. 미검토 관측은 단서다. `orf list attempts --related T-번호`의 task_merge는 과제가 병합된 판본이고 listed_in_main은 결과 목록에 포함됐는지 뜻한다. 결론은 검토된 main 원문에서 확인한다.
 - PI의 leads는 `orf show P-번호`에서 확인한다. `uses`와 `origin_discovery`에 빠진 비교, 아직 연결되지 않은 결과와 반례도 `--query`로 찾는다. 이전 전략보다 최신 근거를 우선한다.
 
 ## 배정 한 건마다 전략을 다시 판단한다

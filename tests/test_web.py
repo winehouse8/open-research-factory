@@ -94,7 +94,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.commit()
         browser(self,'reading',title=title,lead=lead,before=before)
 
-    @case("6.01e","SYS-HAI-033 SYS-HAI-034 SYS-HAI-014 SYS-CYCLE-041 SYS-CYCLE-012 ARC-HYP-008")
+    @case("6.01e","SYS-CLI-041 SYS-HAI-062 SYS-HAI-033 SYS-HAI-034 SYS-HAI-014 SYS-CYCLE-041 SYS-CYCLE-012 ARC-HYP-008")
     def test_idea_origins(self):
         """초기 문서·기존 문서 수정·재시작·복수 소속·검토 전 초안을 구분한다."""
         self.seed()
@@ -139,6 +139,10 @@ else:
         self.assertEqual(self.cli('show','Q-1-1')['version'],2)
         self.assertEqual(self.cli('show','Q-3-1')['origin'],dict(action='revisit',task='T-3',target='H-001'))
         self.assertEqual(self.cli('show','Q-1-1')['origin'],dict(action='discover-question',task='T-1',target=None))
+        self.assertEqual(self.cli('show','Q-1-1','--review')['review']['task'],'T-3')
+        self.assertEqual(self.cli('show','Q-1-1@1','--review')['review']['task'],'T-1')
+        self.assertEqual(self.cli('show','H-2-1','--review')['review']['task'],'T-2')
+        self.assertIsNone(self.cli('show','Q-001','--review')['review'])
         browser(self,'origins',pending=False)
 
     @case("6.01f", "SYS-HAI-001 SYS-HAI-014 SYS-HAI-035 SYS-HAI-050 SYS-HAI-051 SYS-HAI-052 SYS-PICK-073")

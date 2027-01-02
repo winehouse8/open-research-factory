@@ -62,6 +62,8 @@ python3 tests/run.py --live
 
 `orf show instructions 역할 --json`의 `launch`는 Codex가 지침을 읽기 위한 첫 명령이다. 실행 당시 `agent context`에서 `instructions.startup`, `instructions.common`, `instructions.extra`를 순서대로 읽는다. [편집](content/personal-ai.md#5-역할별-프롬프트)한 부분은 명령행 인자에 싣지 않는다. 검토할 때 `review_attempts`의 `code_commit`과 `result_commit`을 짝지어 확인한다. `changed`에는 같은 경로에서 내용이 달라지거나 삭제된 파일이 표시된다.
 
+`orf show ID --review`로 과제나 문서의 최종 승인 보고를 확인한다. 문서는 `@판본`이나 `--at 커밋`으로 당시의 검토를 읽을 수 있다. HAI의 문서에서 같은 원문을 펼치거나 과제 이력에서 최종 검토로 이동한다.
+
 다른 과제의 실험을 대조할 때 `orf list attempts --related T-번호`로 시도를 고른다. 실행 중인 연구자와 검토자는 `orf agent fetch A-번호`로 같은 연구실에 이미 제출한 코드와 결과 판본을 사본에 가져올 수 있다. `git show 판본:경로`로 열어 본다. 현재 작업과 검토 기준은 유지된다. [제출 여부와 결과 채택 여부](spec/cycle.md#sys-cycle-045)는 다르다.
 
 - `codex exec --ephemeral`과 [Codex 권한 프로필](https://learn.chatgpt.com/docs/permissions)을 사용한다. 셸은 기본 도구와 과제 사본, ORF 실행 파일을 읽을 수 있다. 연구자만 과제 사본에 쓸 수 있다. 운영 키 대신 해당 실행 전용 인증을 전달한다.
