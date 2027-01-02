@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T20:21:06Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:48:21Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -147,6 +147,8 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 다른 과제의 판단에 도움이 될 관측을 찾을 때 시스템은 같은 연구실의 담당자와 Director에게 원래 과제, 출처와 검토 여부를 함께 보여 줘야 한다.
 
 관측을 새로 복사하거나 서로 답을 주고받을 필요는 없다. 미검토 관측은 확인할 단서로만 다룬다. 검토된 결론은 [연구실 저장소](records.md#arc-store-001)에서 확인한다.
+
+[실험 시도](methods.md#arc-exp-003)를 조회하면 원래 과제의 병합 판본과 현재 `main`의 해당 실험 문서가 그 시도를 결과로 명시하는지를 구분해 보여 준다. 문서를 읽을 수 없으면 확인 불가로 표시한다. 과제가 병합돼도 모든 시도의 결론이 채택됐다는 뜻은 아니다.
 
 ### ARC-CYCLE-005
 

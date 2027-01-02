@@ -46,3 +46,4 @@ D-0299	SYS-CYCLE-042,SYS-CYCLE-043	PI	→ selection_meta.tsv
 D-0302	SYS-CYCLE-007	PI	→ selection_meta.tsv
 D-0311	ARC-CYCLE-044	Codex	제정 · 재개한 담당자와 다음 담당자가 같은 요청의 답을 확인하게 한다. 과제 화면에는 답변 자리에 질문이 반복돼 실제 답이 보이지 않던 문제도 고친다.
 D-0323	SYS-CYCLE-041	PI	→ methods_meta.tsv
+D-0335	SYS-CYCLE-042	Codex	변경 · D-0292의 관측을 실험 시도까지 추적한다. 제출을 검토 완료로, 과제 병합을 모든 시도의 채택으로 오인하지 않도록 원 실험과 현재 연결을 표시한다.

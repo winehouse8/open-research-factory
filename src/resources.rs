@@ -147,6 +147,42 @@ impl Lab {
     pub fn attempts(&self) -> Vec<Value> {
         self.tasks.iter().flat_map(|t| t.attempts()).collect()
     }
+    // 다른 실험을 비교한 것인지 ID를 잘못 옮겼는지는 검토자가 판단한다.
+    pub fn other_attempts(
+        &self,
+        root: &std::path::Path,
+        candidate: &str,
+        files: &[String],
+    ) -> Vec<Value> {
+        let mut refs = Vec::new();
+        for path in files.iter().filter(|p| p.ends_with("/experiment.md")) {
+            let id = store::key_from_path(path);
+            if !store::path_for(id).is_ok_and(|expected| expected == *path) {
+                continue;
+            }
+            let Ok(text) = store::at(root, candidate, path) else {
+                continue;
+            };
+            let Ok((meta, _)) = store::header(&text) else {
+                continue;
+            };
+            let Some(results) = meta["x-rf-results"].as_array() else {
+                continue;
+            };
+            for e in self
+                .tasks
+                .iter()
+                .flat_map(|t| &t.history)
+                .filter(|e| e["event"] == "experiment")
+            {
+                let a = &e["detail"];
+                if a["experiment"] != id && results.contains(&a["id"]) {
+                    refs.push(json!({"listed_in":id,"id":a["id"],"experiment":a["experiment"],"task":a["task"]}));
+                }
+            }
+        }
+        refs
+    }
     // 보완이나 재검토에서 제출본의 같은 경로가 과거 실행 코드와 다를 수 있다.
     pub fn review_attempts(
         &self,

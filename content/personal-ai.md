@@ -115,6 +115,7 @@ orf list proposals
 | `orf show strategy` | Director가 정리한 현재 전략 |
 | `orf list ongoing` | 진행 중인 과제와 담당자 |
 | `orf list updates` | 각 과제에서 나온 관측·결과와 출처, 검토 여부 |
+| `orf list attempts --related T-17` | 각 시도의 [실행·제출·병합 판본과 현재 문서 연결](install.md#실험-시도) |
 | `orf list rejected` | 배정이 거부되거나 중단된 이유 |
 | `orf show instructions researcher` | 지침 전문, 바꾼 부분과 설정 판본 |
 

@@ -599,7 +599,23 @@ impl Lab {
                 }
             }
             "rejected" => rows.extend(self.rejected.iter().rev().cloned()),
-            "attempts" => rows.extend(self.attempts()),
+            "attempts" => {
+                // 문서를 읽을 수 없어도 종료 확인에 필요한 실행 이력은 돌려준다.
+                let main = store::load(root, commit).ok();
+                for t in &self.tasks {
+                    let merged = t.candidate.as_deref().filter(|_| t.done());
+                    for mut a in t.attempts() {
+                        a["task_merge"] = json!(merged);
+                        let id = a["experiment"].as_str().context("시도의 실험 ID 필요")?;
+                        let listed = main
+                            .as_ref()
+                            .filter(|docs| !docs.problems.contains_key(id))
+                            .map(|docs| docs.get(id).is_some_and(|r| r.lists_result(&a["id"])));
+                        a["listed_in_main"] = json!(listed);
+                        rows.push(a);
+                    }
+                }
+            }
             _ => {
                 let kind = match group {
                     "questions" => "Question",
@@ -690,7 +706,11 @@ impl Lab {
                         .is_some_and(|b| b.contains(&q))
             });
         }
-        page(rows, &opts)
+        let mut result = page(rows, &opts)?;
+        if group == "attempts" {
+            result["main"] = json!(commit);
+        }
+        Ok(result)
     }
 }
 pub fn page(rows: Vec<Value>, opts: &Options) -> Result<Value> {

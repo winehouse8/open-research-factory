@@ -317,6 +317,11 @@ impl Record {
     pub fn kind(&self) -> &str {
         self.meta["type"].as_str().unwrap()
     }
+    pub fn lists_result(&self, id: &Value) -> bool {
+        self.meta["x-rf-results"]
+            .as_array()
+            .is_some_and(|ids| ids.contains(id))
+    }
     pub fn questions(&self) -> impl Iterator<Item = &str> {
         self.meta["x-rf-questions"]
             .as_array()

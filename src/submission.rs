@@ -169,10 +169,7 @@ fn check_attempts(
             .is_some_and(|s| !s.trim().is_empty())
     };
     for (&id, a) in &latest {
-        let linked = docs
-            .get(id)
-            .and_then(|r| r.meta["x-rf-results"].as_array())
-            .is_some_and(|ids| ids.contains(&a["id"]));
+        let linked = docs.get(id).is_some_and(|r| r.lists_result(&a["id"]));
         ensure!(
             linked || (!a["submission"].is_null() && reason(id)),
             "{id} · 실행 결과 {}를 experiment.md의 x-rf-results에 연결하세요",

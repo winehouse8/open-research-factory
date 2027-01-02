@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:48:21Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -109,6 +109,8 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 검토 대상에 측정한 실험이 있으면 시스템은 검토자에게 [시도별 코드와 결과 판본](methods.md#arc-exp-007)을 짝지어 보여 줘야 한다.
 
 실험 이후 같은 경로의 코드가 바뀌었으면 변경된 파일을 구분한다. 이전 관측은 그때 실행한 코드로 해석한다.
+
+변경된 실험 문서의 결과 목록에 다른 실험의 시도 ID가 있으면 원래 실험과 과제를 함께 보여 준다. 의도한 비교인지 잘못된 인용인지는 검토자가 판단한다.
 
 ### ARC-REVIEW-025
 

@@ -465,6 +465,12 @@ impl Runtime {
         let mut context = json!({"role_model":profile,"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
+        if let Some(candidate) = &t.candidate {
+            let refs = lab.other_attempts(root, candidate, &files);
+            if !refs.is_empty() {
+                context["other_attempts"] = json!(refs);
+            }
+        }
         if let Some(target) = &t.target {
             if let Some(summary) = lab.origin_discovery(&records, target) {
                 context["origin_discovery"] = summary;

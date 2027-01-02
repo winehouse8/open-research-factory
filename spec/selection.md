@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:48:21Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -66,6 +66,8 @@ Director가 새로 실행되면 시스템은 [PI의 현재 방향](mandate.md#sy
 배정을 시작할 때 시스템은 Director에게 직전 [확정 배정](#sys-pick-064)의 판단 시점 이후 나온 결과와 관측, 바뀐 근거의 요점과 검토 여부, 출처를 제시해야 한다.
 
 첫 배정에서는 현재 기록과 단서의 개요부터 보여 준다. 오래전에 시작한 과제도 이번에 결과가 나오면 포함한다. 답을 얻지 못한 경우에도 [처음 풀려던 의문](#sys-pick-064)과 [결과 보고](cycle.md#sys-cycle-007)를 같은 과제에서 열 수 있다. [검토된 변경](records.md#arc-store-001)과 [미검토 관측](cycle.md#sys-cycle-042)을 구분한다.
+
+실험 종료 요약에는 [시도 ID](methods.md#arc-exp-003)를 포함한다. 같은 실험을 여러 번 수행해도 그 관측의 출처를 바로 찾을 수 있다.
 
 Director는 답이 바뀐 질문, 예상과 달랐던 결과, [전제가 반증된 논증](evidence.md#sys-evid-020)과 아직 풀리지 않은 반례를 살핀다.
 

@@ -105,6 +105,9 @@ impl Lab {
                     "task":t.id, "target":t.target, "seq":e["seq"], "event":kind, "time":e["time"],
                     "summary":brief(text),"source":brief(source),"commit":d["commit"],"reviewed":reviewed
                 });
+                if kind == "finished" {
+                    item["attempt"] = d["id"].clone();
+                }
                 if check {
                     item["summary"] = json!(t.condition);
                 }
@@ -169,7 +172,7 @@ impl Lab {
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
-       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
+       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list attempts --related T-번호, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 본문까지 찾고 show ID --at 커밋으로 확인한다. 지난 판단 이후 변경분은 agent updates"});
         if let Some(text) = self.current_strategy() {
             summary["strategy"] = json!(text);
         }

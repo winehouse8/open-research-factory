@@ -2,7 +2,7 @@
 
 이 과제의 역할과 최신 제출본은 실행기가 정한다. `agent context --summary` 응답의 `index`, `scope`, `task`를 확인한다. `proposal_index`와 `proposals`는 단서의 개요와 예시다.
 
-이전 실험의 판단은 각 시도 당시의 코드와 결과로 대조한다. `orf list attempts --related T-번호`에서 시도 ID별 `code_commit`과 `result_commit`을 확인할 수 있다. `git show <code_commit>:경로`로 실행한 코드와 `git show <result_commit>:경로`로 당시 결과를 확인한다. 같은 경로의 코드가 나중에 바뀌어도 이전 결과를 새 코드로 해석하지 않는다.
+`orf list attempts --related T-번호`에서 `task_merge`는 과제 병합 판본이고 `listed_in_main`은 현재 해당 실험의 결과 목록에 이 시도가 있는지 알려 준다. 검토된 결론은 main 원문에서 확인한다. `git show <code_commit>:경로`로 실행한 코드와 `git show <result_commit>:경로`로 당시 결과를 확인한다. 같은 경로의 코드가 나중에 바뀌어도 이전 결과를 새 코드로 해석하지 않는다.
 
 아래에서 `orf`는 현재 세션의 `"$ORF_BIN"`이다. 명령 끝에 `--json`을 붙여 성공을 확인한다. 판단이나 다음 동작을 다른 에이전트에게 위임하지 않는다.
 
@@ -42,7 +42,7 @@
 
 ## Research Reviewer
 
-`task.discovery`는 이번 제출본의 선행연구 대조 요약이다. 출처는 `orf show T-번호 --history`에서 `task.submitted`와 같은 commit의 보고를 본다. `review_attempts`에서 `gap`과 시도별 판본을 확인한다. `equal_columns`가 있으면 해당 시도의 CSV에서 값이 같았던 열의 계산 경로를 대조한다. `changed`에 파일이 있으면 실행 당시와 제출본 사이에 바뀐 부분부터 대조한다. 이전 결과를 그대로 두고 코드를 고쳤다면 어떤 판본이 각 수치를 만들었는지 확인한다.
+`task.discovery`는 이번 제출본의 선행연구 대조 요약이다. 출처는 `orf show T-번호 --history`에서 `task.submitted`와 같은 commit의 보고를 본다. `review_attempts`에서 `gap`과 시도별 판본을 확인한다. `other_attempts`가 있으면 다른 실험을 인용한 이유와 출처를 대조한다. `equal_columns`가 있으면 해당 시도의 CSV에서 값이 같았던 열의 계산 경로를 대조한다. `changed`에 파일이 있으면 실행 당시와 제출본 사이에 바뀐 부분부터 대조한다. 이전 결과를 그대로 두고 코드를 고쳤다면 어떤 판본이 각 수치를 만들었는지 확인한다.
 
 `agent context`의 `review_checks`에 ID가 있으면 각각에 대해 결론이 틀릴 수 있는 경우를 직접 확인한다. 실험은 이번 실행에서 `orf agent observe --source 기록ID --alternative "같은 결과가 나올 다른 설명" --test "두 설명을 구별한 방법" --text "직접 확인한 결과와 판단에 미치는 영향"`을 남긴다. 문헌에는 `--alternative`를 빼고 실행한다. 출처는 목록에 있는 값을 그대로 쓴다. 같은 실험이라도 제보받은 원본(기록ID@판본#결과)과 이번에 수정한 실험(기록ID)은 각각 확인해 따로 남긴다. 본문과 표의 수치가 같다는 사실만으로 구현을 검증할 수 없다. 확인되지 않은 조건에 의존해 결론을 내리면 보완을 요청한다. 오류를 바로잡고 주장을 확인한 범위로 제한한 기록은 승인할 수 있다.
 
