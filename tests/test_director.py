@@ -87,15 +87,15 @@ else:
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
-    @case('7.01b','SYS-CLI-002 SYS-HAI-059 SYS-HAI-044 ARC-STORE-027')
-    def test_director_before_first_task(self):
+    def overview(self,lab='demo'):
         from urllib.request import Request, urlopen
         from lab import READ
-        def overview(lab):
-            req=Request(self.url+'/?lab='+lab+'&id=tasks',headers={'Authorization':'Bearer '+READ})
-            with urlopen(req,timeout=4) as response:
-                return response.read().decode()
+        req=Request(self.url+'/?lab='+lab+'&id=tasks',headers={'Authorization':'Bearer '+READ})
+        with urlopen(req,timeout=4) as response:
+            return response.read().decode()
 
+    @case('7.01b','SYS-CLI-002 SYS-HAI-059 SYS-HAI-044 ARC-STORE-027')
+    def test_director_before_first_task(self):
         gate=self.base/'finish'
         self.worker('',director=ASSIGN+f"""
 call('agent','strategy','--text','첫 전략 초안')
@@ -113,18 +113,18 @@ defer()
             status=self.cli('status')
             self.assertIs(status['director_active'],True)
             self.assertEqual((status['active'],status['tasks']),(0,0))
-            page=overview('demo')
+            page=self.overview()
             self.assertIn('Director 실행 중',page)
             self.assertIn('실행 중인 과제 0',page)
             self.assertIn('아직 확정된 전략이 없습니다.',page)
             self.assertNotIn('첫 전략 초안',page)
             self.assertIs(self.cli('status',lab='other')['director_active'],False)
-            self.assertNotIn('Director 실행 중',overview('other'))
+            self.assertNotIn('Director 실행 중',self.overview('other'))
         finally:
             gate.touch()
         status=self.until(lambda:self.cli('status'),lambda s:not s['director_active'])
         self.assertEqual((status['director_runs'],status['tasks']),(1,0))
-        page=overview('demo')
+        page=self.overview()
         self.assertNotIn('Director 실행 중',page)
         self.assertIn('첫 전략 초안',page)
 
@@ -174,6 +174,42 @@ wait_for_input('입력 대기')
         self.assertEqual(rejected[0]['target'],'H-002')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+
+    @case('7.02f','ARC-STORE-011 ARC-STORE-027 ARC-PICK-066 ARC-PICK-023')
+    def test_changed_before_assignment(self):
+        original=self.seed()
+        self.run_lab(f"""
+if ctx['recent']['goal']!=19:
+    while call('show','settings')['exploration']!=19: time.sleep(.04)
+    call('agent','strategy','--text','접수되지 않은 첫 초안',fail=True)
+elif ctx['commit']=={original!r}:
+    while call('status')['commit']==ctx['commit']: time.sleep(.04)
+    call('agent','defer','--reason','이전 자료만 확인','--resume','새 논문',fail=True)
+else:
+    assert 'strategy' not in ctx
+    call('agent','strategy','--text','새 논문과 설정을 반영한 계획')
+    assign('exploit','H-001')
+""",worker='time.sleep(5)',slots=1)
+        self.until(lambda:self.cli('status')['director_runs'],lambda x:x==1)
+        self.cli('set','exploration',19)
+        self.until(lambda:self.cli('status')['director_runs'],lambda x:x==2)
+        self.doc('LIT-009','x-rf-results: [R1]\n','새로 검토한 논문')
+        latest=self.commit()
+        row,=self.tasks(1)
+        self.assertEqual((row['choice']['round'],row['choice']['commit']),(3,latest))
+        self.assertEqual(self.cli('show','strategy')['text'],'새 논문과 설정을 반영한 계획')
+        self.assertFalse(self.cli('status')['inbox'])
+        rejected=self.cli('list','rejected')['items']
+        self.assertEqual([(v['round'],v['action']) for v in rejected],[(2,'defer'),(1,'strategy')])
+        self.assertTrue(all(v['time'] and not v.get('interrupted') for v in rejected))
+        self.assertEqual((rejected[0]['commit'],rejected[0]['current_commit']),(original,latest))
+        self.assertNotEqual(rejected[1]['version'],rejected[1]['current_version'])
+        page=self.overview()
+        for v,change in zip(rejected,['연구 기록','설정']):
+            self.assertIn(change,v['reason'])
+            self.assertIn(v['reason'],page)
+            self.assertIn(f"Director 실행 {v['round']}",page)
+        self.assertNotIn('접수되지 않은 첫 초안',str(rejected)+page)
 
     @case('7.02e','ARC-RUN-018 ARC-RUN-019 SYS-HAI-019 ARC-STORE-011')
     def test_interrupt_after_slot_filled(self):

@@ -129,13 +129,44 @@ impl Lab {
           "slots":self.vacancies(),"count":self.tasks.len(),"checkpoint":self.checkpoint(),
           "leads":self.proposals.values().map(|p|p.version).sum::<u64>()})
     }
-    // 이번에 배정한 과제도 보류를 확정하기 전에 관측을 보낼 수 있다.
+    fn revision_change(&self, basis: &Value, commit: &str) -> Option<&'static str> {
+        match (
+            basis["commit"] != commit,
+            basis["version"] != self.settings.version,
+        ) {
+            (true, true) => Some("연구 기록과 설정 변경"),
+            (true, false) => Some("연구 기록 변경"),
+            (false, true) => Some("설정 변경"),
+            _ => None,
+        }
+    }
+    // 이미 배정한 연구자가 보낸 새 관측은 보류할 때만 추가로 확인한다.
     pub fn decision_current(&self, basis: &Value, commit: &str) -> Result<bool> {
         let checkpoint: Vec<usize> = serde_json::from_value(basis["checkpoint"].clone())?;
-        Ok(basis["commit"] == commit
-            && basis["version"] == self.settings.version
+        Ok(self.revision_change(basis, commit).is_none()
             && basis["leads"] == self.basis(commit)["leads"]
             && self.updates(&checkpoint).is_empty())
+    }
+    fn check_plan(&mut self, basis: &Value, head: &str, action: &str) -> Result<()> {
+        let change = match self.revision_change(basis, head) {
+            Some(reason) => reason,
+            None if action == "defer" && !self.decision_current(basis, head)? => {
+                "연구 단서 또는 과제 이력 변경"
+            }
+            None => return Ok(()),
+        };
+        let step = if action == "defer" {
+            "배정 보류"
+        } else {
+            "전략 제출"
+        };
+        let reason = format!("{step} 중 {change} · 이전 전략을 유지하고 다시 판단합니다");
+        self.rejected.push(json!({
+            "round":basis["round"], "action":action, "reason":reason, "time":crate::task::now(),
+            "commit":basis["commit"], "current_commit":head,
+            "version":basis["version"], "current_version":self.settings.version
+        }));
+        bail!("{reason}")
     }
     pub fn waiting(&mut self, commit: &str) -> Result<bool> {
         let Some(notice) = &self.notice else {
@@ -197,12 +228,10 @@ impl Lab {
             self.settings.mode == "running" && self.vacancies() > 0,
             "배정할 빈자리 없음 또는 일시정지"
         );
-        ensure!(
-            basis["commit"] == commit
-                && basis["version"] == self.settings.version
-                && basis["round"] == self.rounds,
-            "기준 판본이나 설정이 변경됨"
-        );
+        if let Some(reason) = self.revision_change(basis, &commit) {
+            bail!("{reason}");
+        }
+        ensure!(basis["round"] == self.rounds, "배정 실행이 변경됨");
         let count = basis["count"].as_u64().context("시작 시점 없음")? as usize;
         ensure!(
             self.tasks[count..]
@@ -260,11 +289,7 @@ impl Lab {
                     valid_strategy(text),
                     "전략을 1~1,000자로 줄여 주세요. 기존 전략을 유지했습니다"
                 );
-                ensure!(
-                    basis["version"] == self.settings.version
-                        && basis["commit"] == store::head(root)?,
-                    "판단 기준이 바뀌어 이전 전략을 유지했습니다"
-                );
+                self.check_plan(basis, &store::head(root)?, "strategy")?;
                 // 초안은 이 Director 실행에만 남긴다. 거절된 제안은 같은 실행에서 고칠 수 있다.
                 ctx["pending_strategy"] = json!(text);
                 ctx["assignment_only"] = json!(false);
@@ -298,10 +323,7 @@ impl Lab {
             ["agent", "defer", rest @ ..] => {
                 let o = options(rest, &["reason", "resume"])?;
                 let head = store::head(root)?;
-                ensure!(
-                    self.decision_current(basis, &head)?,
-                    "새 자료나 실행 조건 변경"
-                );
+                self.check_plan(basis, &head, "defer")?;
                 self.defer(
                     &head,
                     o.get("reason").context("보류 이유 필요")?,

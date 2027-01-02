@@ -678,7 +678,8 @@ fn view(
                     for v in refused["items"].as_array().into_iter().flatten() {
                         write!(
                             html,
-                            "<p>{} · {} {}</p>",
+                            "<p>Director 실행 {} · {} {} {}</p>",
+                            v["round"].as_u64().context("배정 실행 번호 필요")?,
                             text(v, "target"),
                             text(v, "reason"),
                             text(&v["proposal"], "question")

@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T03:48:21Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T07:19:25Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -235,9 +235,11 @@ Director가 비교해도 독립적으로 할 일이 더 없으면 남은 자리�
 
 ### ARC-PICK-066
 
-제안의 기준 커밋이나 적용할 설정 판본이 바뀌었거나 재확인에 실패하면 시스템은 해당 제안으로 과제를 만들지 않고 이유를 기록해야 한다.
+전략 제출, 배정 또는 보류 시점에 판단 기준이 바뀌었거나 배정 조건을 충족하지 못하면 시스템은 제안을 확정하지 않고 이유를 기록해야 한다.
 
-[제안과 처리 결과](records.md#arc-store-011)에서 바뀐 판본이나 조건을 확인할 수 있다. 제안 후 새 과제가 추가되어 Director가 함께 비교하지 못했다면 [내용이 겹치는지](#arc-pick-068) Director가 다시 판단한다. 이미 함께 비교한 과제의 확정만으로는 재판단하지 않는다.
+[제안과 처리 결과](records.md#arc-store-011)에서 Director 실행 번호와 바뀐 연구 기록 또는 설정을 확인한다. [보류](#arc-pick-023)할 때는 새 단서와 관측도 확인한다. 조건이 바뀌어 다시 판단하는 경우는 [실행 중단](execution.md#arc-run-019)으로 세지 않는다.
+
+제안 후 새 과제가 추가되어 Director가 함께 비교하지 못했다면 [내용이 겹치는지](#arc-pick-068) Director가 다시 판단한다. 이미 함께 비교한 과제의 확정만으로는 재판단하지 않는다.
 
 확정된 다른 과제는 유지한다. 남은 자리는 [다음 배정 시점](execution.md#arc-run-016)에 최신 상태로 다시 판단한다.
 

@@ -146,7 +146,7 @@ orf list proposals
 | `orf list ongoing` | 진행 중인 과제와 담당자 |
 | `orf list updates` | 각 과제에서 나온 관측·결과와 출처, 검토 여부 |
 | `orf list attempts --related T-17` | 각 시도의 [실행·제출·병합 판본과 현재 문서 연결](install.md#실험-시도) |
-| `orf list rejected` | 배정이 거부되거나 중단된 이유 |
+| `orf list rejected` | Director 실행별로 배정하지 못한 이유. 전략을 제출하거나 배정을 보류할 때 바뀐 연구 기록과 설정도 확인한다. |
 | `orf show instructions researcher` | 지침 전문, 바꾼 부분과 설정 판본 |
 
 연구 근거는 [해당 커밋의 연구 문서](../spec/cli.md#sys-cli-005)를 HAI에서 열어 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
