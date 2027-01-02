@@ -166,6 +166,58 @@ else: approve()
         self.run_agent('continue','assigned',tid)
         self.run_agent('continue-review','done',tid)
 
+    @case("3.15b", "SYS-STORE-008 SYS-LIT-003 ARC-LIT-004")
+    def test_citations_survive_a_shorter_revision_report(self):
+        self.seed()
+        self.doc('LIT-001','x-rf-results: [R1]\n','출판본 4쪽의 실험 조건 · https://example.invalid/paper')
+        self.doc('LIT-002','x-rf-results: [R1]\n','철회된 초록. 발상만 참고했다. https://example.invalid/sample')
+        self.commit()
+        self.worker(STUDY+r"""
+assert '철회 사유' in ctx['instructions']['common'] and '출판' in ctx['instructions']['common']
+if task['id']=='T-1':
+    if author:
+        uses='x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}, {ref: "LIT-002@1#R1", role: 발상}]\n'
+        body='[실험](../literature/LIT-001.md)과 [아이디어](../literature/LIT-002.md)'
+        add_doc('Q-1-1','차이가 남는 조건은?',uses,body)
+        create_hyp('H-1-1',ref='Q-1-1')
+        p=Path('research/hypotheses/H-1-1.md')
+        p.write_text(p.read_text().replace('x-rf-hold:',uses+'x-rf-hold:')+'\n'+body)
+        d=prior_work()
+        if not task['submitted']:
+            d['sources'].append(dict(url='https://example.invalid/paper',limit='출판본 4쪽만 확인'))
+            d['sources'].append(dict(url='https://example.invalid/draft',limit='잘못된 초안'))
+        else:
+            d['sources'][0]['limit']='초록 철회 사유만 재확인'
+            p.write_text(p.read_text()+'\n초록은 발상만 참고했다.')
+        offer(draft(discovery=d))
+    elif '잘못된 초안' in call('agent','context','--summary')['task']['discovery']['limits']:
+        revise()
+    else:
+        approve('철회된 초록과 출판본에서 확인한 조건을 구분했다.')
+else:
+    summary=call('agent','context','--summary')
+    row=call('show',task['target'],'--at',ctx['commit'])
+    assert row['origin_discovery']==summary['origin_discovery']
+    assert summary['origin_discovery']['limits']=='초록 철회 사유만 재확인'
+    assert summary['origin_discovery']['source_count']==1
+    assert '잘못된 초안' not in str(summary)
+    refs=[(u['ref'],u['role']) for u in summary['target_uses']]
+    assert refs==[(u['ref'],u['role']) for u in row['uses']]==[('LIT-001@1#R1','전제'),('LIT-002@1#R1','발상')]
+    assert '출판본 4쪽' not in str(summary)
+    assert '출판본 4쪽' in call('show',refs[0][0],'--at',ctx['commit'])['text']
+    if author: submit('발상과 근거를 구분해 '+task['target']+' 검토')
+    else: approve()
+""")
+        self.study()
+        for i in range(4):
+            self.run_agent(str(i),'done' if i==3 else 'assigned')
+        for action,target in [('exploit','H-1-1'),('revisit','Q-1-1')]:
+            self.prefer,self.prefer_target=action,target
+            tid=self.pulse(target)['task']
+            self.assertEqual(self.cli('show',tid)['target'],target)
+            self.run_agent('author-'+target,'assigned',tid)
+            self.run_agent('review-'+target,'done',tid)
+
     @case("3.15", "SYS-QUESTION-001 ARC-QUESTION-004 ARC-QUESTION-005")
     def test_question(self):
         self.seed(0)

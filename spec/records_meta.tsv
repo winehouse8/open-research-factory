@@ -36,3 +36,4 @@ D-0307	ARC-STORE-027,ARC-STORE-029	PI	→ selection_meta.tsv
 D-0317	ARC-STORE-027,ARC-STORE-014	PI	→ mandate_meta.tsv
 D-0321	ARC-STORE-011,ARC-STORE-027,ARC-STORE-029	Codex	변경 · D-0307의 과제별 전략 초안이 거절 뒤에도 다음 판단에 섞였다. 배정이나 보류를 확정할 때 전략도 함께 확정하고 파일은 그 내용으로 복원한다.
 D-0327	SYS-STORE-008	Codex	변경 · D-0325의 조사 한계가 후속 실험에 전달되지 않았다. 첫 등록 과제의 확정 보고에서 요약을 읽고 다음 비교에 충분한지 다시 판단하도록 한다.
+D-0329	SYS-STORE-008	Codex	보완 · D-0327의 등록 보고는 보완한 출처만 다룰 수 있다. 승인 문서가 인용한 판본과 역할을 별도로 보여 준다.

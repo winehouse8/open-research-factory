@@ -461,10 +461,20 @@ impl Runtime {
         let mut context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
-        if let Some(target) = &t.target
-            && let Some(summary) = lab.origin_discovery(&records, target)
-        {
-            context["origin_discovery"] = summary;
+        if let Some(target) = &t.target {
+            if let Some(summary) = lab.origin_discovery(&records, target) {
+                context["origin_discovery"] = summary;
+            }
+            // 보완 보고가 한 출처만 다뤄도 기준 판본의 다른 인용은 그대로 인계한다.
+            if let Some(record) = records.get(target) {
+                let uses: Vec<_> = record.meta["x-rf-uses"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|u| json!({"ref":u["ref"],"role":u["role"]}))
+                    .collect();
+                context["target_uses"] = json!(uses);
+            }
         }
         self.spawn(
             name,
