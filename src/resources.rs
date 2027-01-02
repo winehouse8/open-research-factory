@@ -293,8 +293,17 @@ impl Lab {
                 a["execution"] != "running",
                 "{id} · 실행 도구의 종료 확인이 없습니다. 같은 시도의 상태와 결과를 도구로 다시 확인하세요. 새로 실행하지 마세요"
             );
-            let opts = options(rest, &["outcome", "log", "result"])?;
-            ensure!(opts.len() == 3, "결과·관측·로그 필요");
+            let opts = options(rest, &["outcome", "log", "result", "table"])?;
+            ensure!(
+                ["outcome", "log", "result"]
+                    .iter()
+                    .all(|k| opts.contains_key(k)),
+                "결과·관측·로그 필요"
+            );
+            ensure!(
+                !opts.contains_key("table") || (t.design() && opts["outcome"] == "관측"),
+                "설계 과제의 관측일 때만 표를 지정하세요"
+            );
             ensure!(
                 matches!(
                     opts["outcome"],
@@ -312,6 +321,15 @@ impl Lab {
                     && !matches.is_empty()
                 {
                     v["equal_columns"] = json!(matches);
+                }
+                if let Some(file) = opts.get("table") {
+                    v["table"] = crate::comparison::table(
+                        work,
+                        exp,
+                        a["code_commit"].as_str().context("코드 판본 필요")?,
+                        &end,
+                        file,
+                    )?;
                 }
                 v["result_commit"] = json!(end);
             }
@@ -374,7 +392,11 @@ impl Lab {
                 "전용 자원 사용 중"
             );
         }
-        let commit = committed(work, &format!("research/experiments/{id}/code/"))?;
+        let folder = format!("research/experiments/{id}");
+        if t.design() {
+            committed(work, &format!(":(glob){folder}/*.csv"))?;
+        }
+        let commit = committed(work, &format!("{folder}/code/"))?;
         let attempt = json!({"id":format!("A-{}",attempts.len()+1),"experiment":id,"task":t.id,
             "related":[id,t.id],"plan":plan,"previous":previous,"code":opts["code"],"code_commit":commit.trim(),
             "input":opts["input"],"resource":resource});

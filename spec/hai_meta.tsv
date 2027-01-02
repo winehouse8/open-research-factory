@@ -63,3 +63,4 @@ D-0340	SYS-HAI-046	Codex	변경 · D-0338에서 담당자를 기다리는 과제
 D-0341	SYS-HAI-035,SYS-HAI-034,SYS-HAI-060	PI	변경·제정 · D-0300의 탭에 선행연구 검색을 추가하고 D-0276의 최초 과제 연결을 조사 기록에도 적용한다. "어떤 어떤 태스크 히스토리, 태스크 그 사이클에 의해서 등록된 건지" "특정 연구가 등록됐는지 나도 알 수 있고"
 D-0342	SYS-HAI-042	PI	→ evidence_meta.tsv
 D-0347	SYS-HAI-015	Codex	→ mandate_meta.tsv
+D-0349	SYS-HAI-061	Codex	→ selection_meta.tsv

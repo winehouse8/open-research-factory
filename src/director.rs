@@ -214,6 +214,9 @@ impl Lab {
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
        "lookup":"show index, show graph [ID [경로]] [--at 커밋], show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list attempts --related T-번호, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 찾고 show ID --links --at 커밋으로 연결을 본다. 원문은 --links를 뺀다. 지난 판단 이후 변경분은 agent updates"});
+        if self.settings.comparison {
+            summary["comparison"] = self.comparison(root, commit, None, true)?;
+        }
         if let Some(text) = self.current_strategy() {
             summary["strategy"] = json!(text);
         }
@@ -262,6 +265,7 @@ impl Lab {
             decision["strategy"].as_str().is_some_and(valid_strategy),
             "과제마다 먼저 orf agent strategy --text 로 최신 상황을 반영한 전략 초안을 1~1,000자로 제출한 뒤 이번 과제를 다시 제안하세요"
         );
+        self.design_choice(&decision)?;
         decision["role_model"] = basis["role_model"].clone();
         decision["commit"] = json!(commit);
         decision["version"] = basis["version"].clone();
@@ -306,17 +310,35 @@ impl Lab {
                 Ok(json!({"draft":true}))
             }
             ["agent", "assign", action, rest @ ..] => {
-                let o = options(rest, &["target", "question", "reason", "observation"])?;
+                let o = options(
+                    rest,
+                    &[
+                        "target",
+                        "question",
+                        "reason",
+                        "observation",
+                        "design",
+                        "candidate",
+                        "baseline",
+                        "after",
+                        "resume",
+                    ],
+                )?;
                 let read = |k| {
                     o.get(k)
                         .copied()
                         .context("의문, 이유, 판단을 바꿀 관측 필요")
                 };
-                let decision = json!({
+                let mut decision = json!({
                     "question":read("question")?, "reason":read("reason")?,
                     "observation":read("observation")?,
                     "strategy":ctx["pending_strategy"]
                 });
+                for key in ["design", "candidate", "baseline", "after", "resume"] {
+                    if let Some(value) = o.get(key) {
+                        decision[key] = json!(value);
+                    }
+                }
                 let target = o.get("target").map(|s| s.to_string());
                 match self.accept(root, basis, action, target.clone(), decision.clone()) {
                     Ok((id, remaining)) => {
@@ -340,6 +362,8 @@ impl Lab {
                     o.get("resume").context("재개 조건 필요")?,
                 );
                 if ctx["assignment_only"] != true
+                    && (!self.settings.comparison
+                        || self.comparison(root, &head, None, true)?["attention"].is_null())
                     && let Some(text) = ctx["pending_strategy"].take().as_str()
                 {
                     self.deferred_strategy = Some(text.to_owned());
@@ -454,6 +478,7 @@ impl Lab {
                     reason: reason.to_string(),
                     resume: "연구 계속".into(),
                     answer: None,
+                    reply_order: None,
                     related,
                     commit: Some(commit),
                 };

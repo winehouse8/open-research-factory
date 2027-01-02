@@ -255,6 +255,8 @@ pub struct Request {
     pub reason: String,
     pub resume: String,
     pub answer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_order: Option<usize>,
     pub related: Vec<String>,
 }
 fn need<'a>(o: &Options<'a>, key: &str) -> Result<&'a str> {
@@ -430,8 +432,14 @@ impl Lab {
     pub fn reply(&mut self, id: &str, tail: &[&str]) -> Result<Value> {
         let o = options(tail, &["text", "decline"])?;
         ensure!(o.len() == 1, "답변 또는 거절 한 가지 필요");
+        let sequence = 1 + self
+            .requests
+            .values()
+            .filter(|r| r.answer.is_some())
+            .count();
         let r = self.requests.get_mut(id).context("요청 없음")?;
         ensure!(r.answer.is_none(), "이미 응답함");
+        r.reply_order = Some(sequence);
         r.answer = Some(o.get("text").unwrap_or(&"거절").to_string());
         self.notice = None;
         let Some(task) = r.task.as_ref() else {
@@ -537,6 +545,13 @@ impl Lab {
                     .collect::<serde_json::Map<_, _>>();
                 let summary = words.len() == 3;
                 let mut view = task.view(!summary);
+                if task.design() {
+                    view["comparison_guide"] = json!(if author {
+                        crate::comparison::RUN
+                    } else {
+                        crate::comparison::REVIEW
+                    });
+                }
                 // 이 역할이 다른 담당자에게 마지막으로 넘긴 뒤 받은 답만 이어받는다.
                 let mut replies = task
                     .history
@@ -667,6 +682,7 @@ impl Lab {
                     reason: need(&o, "reason")?.into(),
                     resume: need(&o, "resume")?.into(),
                     answer: None,
+                    reply_order: None,
                     related: vec![task.id.clone()],
                 };
                 let data = json!(r);
@@ -773,7 +789,10 @@ impl Lab {
                 };
                 let o = options(
                     rest,
-                    &["text", "reason", "checked", "advice", "preview", "paper"],
+                    &[
+                        "text", "reason", "checked", "advice", "preview", "paper", "finding",
+                        "measured",
+                    ],
                 )?;
                 ensure!(
                     base == task.base && Some(sha) == task.submitted.as_deref(),
@@ -799,6 +818,10 @@ impl Lab {
                     task.event("advice", json!({"text":note,"commit":sha}));
                 }
                 let mut detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
+                let finding = task.finding(root, &o, approved)?;
+                if !finding.is_null() {
+                    detail["finding"] = finding;
+                }
                 if let Some(&id) = o.get("paper") {
                     ensure!(approved, "승인할 때만 논문 추천 가능");
                     let docs =

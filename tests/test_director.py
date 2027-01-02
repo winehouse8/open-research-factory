@@ -621,3 +621,185 @@ else:
         self.assertEqual(self.task('T-3')['choice']['strategy'],follow)
         self.assertEqual(t['choice']['strategy'],'먼저 두 집단이 독립적인지 확인한다')
         self.assertEqual(self.cli('show','H-001')['cycles'],0)
+
+    @case("7.07", "SYS-CLI-040 ARC-PICK-074 SYS-PICK-075")
+    def test_design(self):
+        self.assertFalse(self.cli("show","comparison")["enabled"])
+        v=self.cli("show","settings")["version"]
+        self.assertEqual(self.cli("set","comparison","on","--preview")["effective"],"다음 새 배정부터")
+        self.assertFalse(self.cli("show","comparison")["enabled"])
+        self.cli("set","comparison","on","--if-version",v)
+        self.cli("set","comparison","off","--if-version",v,fail=True)
+        self.run_lab("""
+if not ctx['recent']['total']:
+    assert ctx['comparison']['enabled']
+    call('agent','strategy','--text','먼저 센서 보정 오류를 확인한다')
+    args=['agent','assign','discover-question','--question','보정할 수 있나','--reason','입력 단위 불명','--observation','단위 확인 후 정밀도 비교']
+    call(*args,fail=True)
+    call(*args,'--design','unblock',fail=True)
+    call(*args,'--design','unblock','--resume','동일 단위로 변환되면 다시 비교')
+    call('agent','strategy','--text','독립적으로 측정 범위를 검토한다')
+    call(*args,'--design','parallel','--after','T-2',fail=True)
+    call(*args,'--design','parallel','--after','T-1')
+else:defer()
+""")
+        self.tasks(2)
+        self.until(lambda:self.cli('list','inbox'),lambda x:x['total']==2)
+        self.cli('set','mode','paused')
+        row=self.cli('show','comparison')
+        self.assertEqual(row['current']['task'],'T-1')
+        self.assertEqual(row['parallel'][0]['task'],'T-2')
+        for item in ['R-2','R-1']:
+            self.cli('reply',item,'--text','확인 '+item)
+        feedback=self.cli('show','comparison')['feedback']
+        self.assertEqual([r['id'] for r in feedback],['R-1','R-2'])
+        self.assertTrue(all(r['task'] for r in feedback))
+        self.cli('set','comparison','off')
+        self.start()
+        self.assertFalse(self.cli('show','comparison')['enabled'])
+        self.assertIn('다시 비교',self.cli('show','comparison','T-1')['current']['resume'])
+        self.cli('show','comparison','T-1',lab='absent',fail=True)
+
+    @case("7.08", "SYS-HAI-061 ARC-PICK-074 SYS-PICK-075 ARC-EXP-013 ARC-EXP-014")
+    def test_design_measurement(self):
+        from test_web import browser
+        self.cli('set','comparison','on')
+        self.run_lab("""
+if ctx['recent']['total']:
+    assert ctx['comparison']['last']['finding']=='불리'
+    assert '센서 교체' in ctx['comparison']['last']['next']
+    defer()
+else:
+    call('agent','strategy','--text','측정 오차에 따라 센서를 교체한다')
+    args=['agent','assign','discover-question','--question','같은 신호에서 오차가 작은가','--reason','원래 센서의 오차가 크다','--observation','오차가 크면 교체','--design','direct','--candidate','보정 센서']
+    call(*args,fail=True)
+    call(*args,'--baseline','원 센서')
+""",(ROOT/'tests/study.py').read_text()+r"""
+assert 'comparison_guide' in task
+if author:
+    folder=Path('research/experiments/EXP-1-1')
+    folder.mkdir(parents=True)
+    table=folder/'pair.csv'
+    args=['agent','start','EXP-1-1','--code','센서','--input','fixture-v1','--gap','측정','--compare','신호','--control','기준','--criterion','오차 0.1']
+    table.write_text('old')
+    call(*args,fail=True)
+    table.unlink()
+    a=call(*args)
+    end=['agent','finish',a['id'],'--log','run.log','--result','중단']
+    call(*end,'--outcome','실행 실패','--table','pair.csv',fail=True)
+    call(*end,'--outcome','실행 실패')
+    a=call(*args)
+    end=['agent','finish',a['id'],'--log','run2.log','--result','오차가 더 크다','--outcome','관측','--table']
+    call(*end,'../pair.csv',fail=True)
+    table.write_text('method,setup,quality,cost,uncertainty,check\n기준,신호1,0/2,10ms,같은 두 표본,값 재계산\n보정,신호1,2/2,25ms,같은 두 표본,보정 제거\n')
+    call(*end,'pair.csv',fail=True)
+    git('add',str(table));git('commit','-qm','실험 결과')
+    call(*end,'pair.csv')
+    (folder/'experiment.md').write_text('---\ntype: Experiment\ntitle: 센서\ndescription: 보정 오차\nx-rf-id: EXP-1-1\nx-rf-rev: 1\nx-rf-results: [A-2]\n---\nA-1 실패. A-2에서 보정 뒤 오차가 커졌다.\n')
+    with (folder.parent/'index.md').open('a') as f:
+        f.write('- [비교](EXP-1-1/experiment.md)\n')
+    offer(draft(method='실험',next='센서 교체 후 확인',observation='오차 증가'))
+else:
+    call('agent','observe','--source','EXP-1-1','--alternative','센서 입력이 다르다','--test','두 행의 신호 대조','--text','둘 다 동일')
+    approve(fail=True)
+    approve('대조','--finding','유리','--measured','A-1',fail=True)
+    approve('대조','--finding','불리',fail=True)
+    approve('두 표본에서 보정 오차가 크다','--finding','불리','--measured','A-2')
+""",slots=1)
+        self.tasks(1)
+        self.await_task(lambda t:t['stage']=='done',timeout=19)
+        self.until(lambda:self.cli('status'),lambda s:not s['director_active'] and s['director_runs']>=2)
+        self.cli('set','mode','paused')
+        self.start()
+        c=self.cli('show','comparison')['current']
+        self.assertEqual(c['finding'],'불리')
+        self.assertEqual(c['measured'],['A-2'])
+        a,b=c['attempts']
+        self.assertEqual(a['outcome'],'실행 실패')
+        self.assertEqual(b['table']['rows'][1]['cost'],'25ms')
+        self.assertIn('25ms',self.git('show',b['result_commit']+':'+b['table']['path']))
+        browser(self,'comparison',revision=b['result_commit'])
+        self.doc('EXP-1-1','x-rf-results: [A-2]\nx-rf-changes: [{ref: "EXP-1-1@1#A-2", kind: 무효}]\n','측정 오류',2)
+        self.commit()
+        row=self.cli('show','comparison')['current']
+        self.assertEqual(row['recheck'],['EXP-1-1'])
+        self.assertNotIn('finding',row)
+
+
+    @case("7.09", "ARC-PICK-074 SYS-PICK-075 ARC-EXP-014")
+    def test_unresolved(self):
+        self.cli('set','comparison','on')
+        self.run_lab("""
+n=ctx['recent']['total']
+if n and ctx['comparison']['current']['stage']!='done':
+    defer()
+    raise SystemExit()
+if n==2:
+    assert '두 차례' in ctx['comparison']['attention']
+    if not ctx['leads']['total']:
+        call('agent','strategy','--text','보류로 기존 비교를 바꾸려는 초안')
+        defer()
+        raise SystemExit()
+if n<3:
+    call('agent','strategy','--text','교정 장비 도착 여부를 확인한다')
+    args=['agent','assign','discover-question','--question','교정 후 오차인가','--reason','새 표본 확보','--observation','단위를 확인한다']
+    if n:args+=['--after',f'T-{n}']
+    if n==1:
+        call(*args,'--design','unblock','--resume','교정 단위',fail=True)
+    if n<2:
+        call(*args,'--design','unblock','--resume',['교정 단위','기준치 도착'][n])
+    else:
+        call(*args,'--design','direct','--baseline','상온','--candidate','저온')
+else:defer()
+""","""
+if task['id']=='T-3':
+    wait_for_input('별도 온도 측정')
+elif author:
+    submit('측정 전제 검토 '+task['id'])
+else:
+    call('agent','approve',*pair,'--checked','--finding','미확인','--text','전제에 관한 판단만 승인')
+""",slots=1)
+        self.until(lambda:self.cli('status'),lambda x:x['tasks']==2 and not x['director_active'] and '다음 자료 도착' in str(x['inbox']) and self.task('T-2')['stage']=='done')
+        self.assertEqual(self.cli('show','strategy')['task'],'T-2')
+        self.cli('propose','question','--text','재개할 수 있는가')
+        self.tasks(3)
+        self.cli('set','mode','paused')
+        v=self.cli('show','comparison')
+        self.assertEqual(v['current']['after'],'T-2')
+        self.assertNotIn('attention',v)
+        self.assertEqual(self.cli('show','comparison','T-2')['followups'][0]['task'],'T-3')
+        self.assertEqual(self.cli('show','comparison','T-1')['current']['finding'],'미확인')
+
+    @case("7.09a", "ARC-PICK-074 SYS-PICK-075 ARC-PICK-066")
+    def test_blocked_comparison(self):
+        self.cli("set","comparison","on")
+        self.run_lab("""
+n=ctx['recent']['total']
+if not n or (n==1 and ctx['comparison']['current']['problem']):
+    call('agent','strategy','--text','표본을 대체한다' if n else '원래 표본을 측정한다')
+    call('agent','assign','discover-question','--question','다른 표본으로 가능한가','--reason','표본 부족','--observation','비슷하면 교체','--candidate','새 표본','--baseline','원 표본','--design',*(['replace','--after','T-1'] if n else ['direct']))
+else:defer()
+""", slots=1)
+        self.tasks(2)
+        self.cli('set','mode','paused')
+        self.assertEqual(self.cli('show','comparison')['current']['after'],'T-1')
+        self.assertTrue(self.task("T-1")["problem"])
+        self.assertEqual(self.cli('show','strategy')['task'],'T-2')
+
+    @case("7.09b", "ARC-PICK-066 SYS-CLI-040")
+    def test_changed_comparison_setting(self):
+        self.cli('set','comparison','on')
+        self.run_lab("""
+if ctx.get("comparison",{}).get("enabled"):
+    call('agent','strategy','--text','동일 조건 비교')
+    call('agent','assign','discover-question','--question','새 표본이 충분한가','--reason','비용','--observation','교체',fail=True)
+    while call('show','settings')['comparison']:time.sleep(.03)
+    error=call('agent','assign','discover-question','--question','측정할까','--reason','비용','--observation','교체','--design','direct','--candidate','A','--baseline','B',fail=True)
+    assert '설정 변경' in error
+else:defer()
+""",slots=1)
+        self.until(lambda:self.cli("list","rejected"),lambda x:x['total']==1)
+        self.cli("set","comparison","off")
+        data=self.until(lambda:self.cli("list","rejected"),lambda x:x['total']>=2)
+        self.assertTrue(any(i['round']==1 and '설정 변경' in i['reason'] for i in data['items']))
+        self.assertEqual(self.cli('status')['tasks'],0)

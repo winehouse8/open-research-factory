@@ -54,6 +54,8 @@ pub struct Settings {
     pub instructions: BTreeMap<String, String>,
     #[serde(default)]
     pub role_models: BTreeMap<String, Value>,
+    #[serde(default)]
+    pub comparison: bool,
     pub direction: String,
     pub inactive: BTreeSet<String>,
     pub exploration: f64,
@@ -68,6 +70,7 @@ impl Default for Settings {
             researchers: 2,
             instructions: BTreeMap::new(),
             role_models: BTreeMap::new(),
+            comparison: false,
             direction: String::new(),
             inactive: BTreeSet::new(),
             exploration: 30.,
@@ -179,6 +182,10 @@ impl Settings {
                 } else {
                     self.instructions.remove(&key);
                 }
+            }
+            ["comparison", mode @ ("on" | "off")] => {
+                self.comparison = *mode == "on";
+                return Ok("다음 새 배정부터");
             }
             ["direction"] => {
                 ensure!(

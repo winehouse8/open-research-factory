@@ -175,6 +175,7 @@ impl Runtime {
                             reason: format!("{} 연속 종료 · {reason}", task.role),
                             resume: "실행 환경 점검 후 답변".into(),
                             answer: None,
+                            reply_order: None,
                             related: vec![task.id.clone()],
                         };
                         task.event("request", json!(r));

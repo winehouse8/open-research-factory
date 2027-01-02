@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T06:09:05Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T09:15:40Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -25,6 +25,7 @@ sources:
 | 현재 연구 방향 | [PI가 지금 집중하고 싶은 문제를 적은 글](mandate.md#sys-goal-024) |
 | Exploration 목표 | [Director가 참고할 탐험 비율](selection.md#sys-pick-057) |
 | 연구자 수 | [동시에 실행할 연구자 수](execution.md#arc-run-010) |
+| 설계 비교 사용 | [비교 추적 설정](#sys-cli-040) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
 | 역할별 모델과 Effort | [모델 목록](#sys-cli-035)에서 선택하거나 [기본값으로 복원](#sys-cli-036) |
 | 역할별 지침 | [전문 확인과 부분별 작성·수정·초기화](framework.md#sys-frame-011) |
@@ -212,3 +213,9 @@ CLI 명령이 실패하면 시스템은 호출자가 실패를 감지하고 원�
 ### ARC-CLI-017
 
 시스템은 CLI 응답에서 인증 비밀값을 제외해야 한다.
+
+### SYS-CLI-040
+
+운영자가 연구실별로 설계 비교 추적을 켜거나 끄면 시스템은 이후 새 배정부터 선택한 방식을 적용해야 한다.
+
+기본은 꺼짐이다. 기존 과제는 배정 당시의 기준으로 검토하고 과제별 조회를 유지한다.

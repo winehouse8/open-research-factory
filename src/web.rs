@@ -192,6 +192,7 @@ fn view(
             html.push_str(r#"<span class="pill">Director 실행 중</span>"#);
         }
         if matches!(id, None | Some("questions" | "tasks")) {
+            comparison(&mut html, &name, &read(&["show", "comparison"])?, false)?;
             strategy(&mut html, &read(&["show", "strategy"])?)?;
         }
         let pending = s["inbox"]
@@ -394,6 +395,14 @@ fn view(
                 ));
             }
             let t = read(&["show", task, "--history", "--limit", "1000000"])?;
+            if t["choice"]["design"].is_string() {
+                comparison(
+                    &mut html,
+                    &name,
+                    &read(&["show", "comparison", task])?,
+                    true,
+                )?;
+            }
             let action = label(&t["action"]);
             let target = text(&t, "target");
             write!(
@@ -1469,10 +1478,15 @@ fn settings(html: &mut String, c: &Value, owner: bool, name: &str) -> Result<()>
     if !owner {
         write!(
             html,
-            "<section>읽기 전용 · 연구 모델 {model}<p>연구 범위 {}</p>{}<p>Exploration 목표 {}%</p></section>",
+            "<section>읽기 전용 · 연구 모델 {model}<p>연구 범위 {}</p>{}<p>Exploration 목표 {}%</p><p>설계 비교 추적 {}</p></section>",
             text(c, "scope"),
             pi_request(c),
-            c["exploration"]
+            c["exploration"],
+            if c["comparison"] == true {
+                "켜짐"
+            } else {
+                "꺼짐"
+            }
         )?;
         return Ok(());
     }
@@ -1499,10 +1513,21 @@ fn settings(html: &mut String, c: &Value, owner: bool, name: &str) -> Result<()>
     <form data-cmd="set direction" data-version="{version}"><label>PI의 추가 요청 (선택)<textarea name="text" required>{}</textarea></label>
     <small>연구 목적에 없는 요청만 적어 주세요. 지울 때까지 유지됩니다.</small>
     <div><button>요청 저장</button><button value="clear" formnovalidate>요청 지우기</button></div></form>
+    <form data-cmd="set comparison" data-version="{version}"><label>설계 비교 추적<select name="positional"><option value="off"{}>끄기</option><option value="on"{}>켜기</option></select></label><small>다음 새 배정부터 비교할 방법과 실행 결과를 이어서 봅니다.</small><button>비교 설정 저장</button></form>
     <form data-cmd="set exploration" data-version="{version}"><label>Exploration 목표 (%)<input type="number" min="0" step="any" max="100" name="positional" value="{}" required></label><small>Director가 연구를 고를 때 참고합니다. 멈추려면 일시정지를 사용하세요.</small><button>목표 저장</button></form>"#,
         text(c, "scope"),
         c["researchers"],
         text(c, "direction"),
+        if c["comparison"] == true {
+            ""
+        } else {
+            " selected"
+        },
+        if c["comparison"] == true {
+            " selected"
+        } else {
+            ""
+        },
         c["exploration"]
     )?;
     Ok(())
@@ -1664,5 +1689,161 @@ fn relationships(html: &mut String, name: &str, d: &Value) -> Result<()> {
         );
     }
     html.push_str("</details>");
+    Ok(())
+}
+
+fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<()> {
+    if !detail && data["enabled"] != true {
+        return Ok(());
+    }
+    let r = &data["current"];
+    h.push_str(r#"<section class="comparison"><h2>설계 비교</h2>"#);
+    if let Some(tid) = r["task"].as_str() {
+        let status = match r["finding"].as_str() {
+            Some("미확인") | None if r["recheck"].is_array() => "현재 판정 보류",
+            Some("미확인") | None if r["phase"] == "측정 보고 · 검토 전" => {
+                "측정값 검토 전"
+            }
+            Some("미확인") | None => "아직 직접 비교하지 않음",
+            Some(label) => label,
+        };
+        write!(
+            h,
+            r#"<div class="row"><a href="/?lab={name}&amp;id={tid}">{tid} · {}</a><strong>{}</strong></div>"#,
+            text(r, "phase"),
+            esc(status)
+        )?;
+        if r["candidate"].is_string() {
+            write!(
+                h,
+                "<p><b>후보</b> {}<br><b>기준</b> {}</p>",
+                text(r, "candidate"),
+                text(r, "baseline")
+            )?;
+        }
+        write!(h, "<p>{}</p>", text(r, "question"))?;
+        if r["resume"].is_string() {
+            write!(h, "<p>다시 비교할 조건 · {}</p>", text(r, "resume"))?;
+        }
+        if let Some(prev) = r["after"].as_str() {
+            write!(
+                h,
+                r#"<a href="/?lab={name}&amp;id={prev}">출발 과제 {prev}</a>"#
+            )?;
+        }
+        for follow in data["followups"].as_array().into_iter().flatten() {
+            let id = text(follow, "task");
+            write!(
+                h,
+                r#"<p><a href="/?lab={name}&amp;id={id}">연결된 배정 {id}</a> · {}</p>"#,
+                text(follow, "reason")
+            )?;
+        }
+        for key in ["review", "next"] {
+            if r[key].is_string() {
+                write!(
+                    h,
+                    "<p><b>{}</b> {}</p>",
+                    if key == "review" {
+                        "검토"
+                    } else {
+                        "후속 질문"
+                    },
+                    text(r, key)
+                )?;
+            }
+        }
+        for exp in r["recheck"].as_array().into_iter().flatten() {
+            write!(
+                h,
+                r#"<a href="/?lab={name}&amp;id={}">{} 근거 다시 보기</a> "#,
+                val(exp),
+                val(exp)
+            )?;
+        }
+        let attempts = r["attempts"].as_array().context("시도 목록 필요")?;
+        write!(
+            h,
+            r#"<details{}><summary>판별 조건과 실행 근거 · {}건</summary><p>{}</p><p>{}</p>"#,
+            if detail { " open" } else { "" },
+            attempts.len(),
+            text(r, "observation"),
+            text(r, "reason")
+        )?;
+        for a in attempts.iter().rev() {
+            let exp = text(a, "experiment");
+            let link = if r["merged"].is_string() {
+                format!(
+                    r#"<a href="/?lab={name}&amp;id={exp}&amp;at={}">{exp}</a>"#,
+                    text(r, "merged")
+                )
+            } else {
+                exp
+            };
+            let badge = if r["recheck"].is_array() {
+                "과거 자료"
+            } else if r["measured"]
+                .as_array()
+                .is_some_and(|ids| ids.contains(&a["id"]))
+            {
+                "판정 근거"
+            } else {
+                "판정 외"
+            };
+            write!(
+                h,
+                r#"<h3>{link} · {} · {badge}</h3><p>{} · {}</p><p>{}</p>"#,
+                text(a, "id"),
+                a["outcome"]
+                    .as_str()
+                    .map(esc)
+                    .unwrap_or_else(|| "실행 중".into()),
+                text(a, "input"),
+                text(&a["plan"], "criterion")
+            )?;
+            for row in a["table"]["rows"].as_array().into_iter().flatten() {
+                write!(
+                    h,
+                    r#"<div class="measurement"><strong>{}</strong><small>{}</small><p>품질 · {}<br>비용 · {}<br>불확실성 · {}<br>작동 확인 · {}</p></div>"#,
+                    text(row, "method"),
+                    text(row, "setup"),
+                    text(row, "quality"),
+                    text(row, "cost"),
+                    text(row, "uncertainty"),
+                    text(row, "check")
+                )?;
+            }
+            write!(
+                h,
+                r#"<p>{}</p><small>{} · {}<br>코드 {}<br>결과 {}</small>"#,
+                text(a, "result"),
+                text(a, "log"),
+                text(&a["table"], "path"),
+                text(a, "code_commit"),
+                text(a, "result_commit")
+            )?;
+        }
+        write!(
+            h,
+            r#"<code>orf show comparison {tid} --json</code></details>"#
+        )?;
+    } else {
+        h.push_str("<p>아직 직접 비교하지 않음</p>");
+    }
+    if data["last"]["task"].is_string() && data["last"]["task"] != r["task"] {
+        let last = &data["last"];
+        let id = text(last, "task");
+        write!(
+            h,
+            r#"<p><a href="/?lab={name}&amp;id={id}">직전 비교 {id}</a> · {} {}<br>{}</p>"#,
+            text(last, "phase"),
+            text(last, "finding"),
+            text(last, "review")
+        )?;
+    }
+    if data["attention"].is_string() {
+        write!(h, "<p class=\"warn\">{}</p>", text(data, "attention"))?;
+    }
+    h.push_str("</section>");
     Ok(())
 }

@@ -352,3 +352,7 @@ orf list hypotheses --availability held --json
 첫 명령은 지금 연구할 수 있고 조건부 지지를 받은 가설만, 두 번째는 추가 연구를 보류한 가설만 보여 준다. `--availability`를 빼면 연구 가능 여부를 가리지 않는다. `--evidence`로 `unknown`(미판별), `supported`(조건부 지지), `mixed`(근거 상충), `refuted`(반증)를 고른다. 둘 다 빼면 전체다. `--related`, `--query`, `--limit`, `--cursor`와 함께 쓸 수 있다.
 
 `assessment`는 최근 검토에서 확인한 내용과 남은 의문이다. `assessment_task`가 있으면 해당 과제의 보고에서, 없으면 해당 판본의 가설 문서 머리말에서 온 판단이다. 필터는 연구실 설정이나 배정을 바꾸지 않는다.
+
+## 설계를 비교하는 연구실
+
+운영자가 `orf set comparison on`으로 켜거나 `orf set comparison off`로 끈다. 변경 전 `--preview`와 `--if-version`을 쓸 수 있다. 연구 방향은 기존 설정에서 지정한다. `orf show comparison`은 현재 주 과제와 직전 비교를, `orf show comparison T-1 --json`은 배정부터 검토까지 시도별 결과와 원자료 판본을 보여 준다. 근거를 재검토 중이면 이전 수치로 결론을 내리지 않는다.

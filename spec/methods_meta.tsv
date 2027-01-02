@@ -31,3 +31,4 @@ D-0328	SYS-EXP-012	Codex	제정 · 한 측정값을 다른 이름으로 기록�
 D-0330	SYS-LIT-003	Codex	보완 · D-0249의 판본 대조에서 원고 철회와 별도 출판을 구분한다. 공개 시점 때문에 내린 원고도 있었다.
 D-0332	SYS-METHOD-003	PI	변경 · D-0310·D-0323을 보완해 작은 실험에서 확인한 효과를 외부에서도 검증할 기회를 살핀다. "가장 최신의 선행연구 논문에서 성능을 제시하면서 쓴 벤치마크 데이터셋이 뭔지를 참조하면 돼"
 D-0333	ARC-EXP-010,SYS-EXP-011	Codex	→ execution_meta.tsv
+D-0349	ARC-EXP-013,ARC-EXP-014	Codex	→ selection_meta.tsv

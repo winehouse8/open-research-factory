@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설과 질문을 비교하고, 선행연구와 인용처를 찾고, 과제 이력을 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T08:14:18Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T09:15:40Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -334,3 +334,9 @@ Codex에 선택을 맡겼으면 기본값이라고 표시한다. 당시 기록�
 시스템은 사용자가 웹 설정에서 본인에게 사용 권한이 있는 모델 API를 연결할 수 있게 해야 한다.
 
 제공자마다 허용하는 연결 방식이 다르다. 연구실에 접속하는 계정과 연구 실행에 쓰는 계정은 용도가 다르다.
+
+### SYS-HAI-061
+
+[설계 비교](selection.md#arc-pick-074)를 켜면 시스템은 HAI 현황과 CLI에서 현재 질문과 [실행 근거](methods.md#arc-exp-013), 검토 단계와 설계 판단을 같은 과제와 판본으로 보여 줘야 한다.
+
+과제에서 이전 결정, 계획, 변경 이유와 시도별 표·실패·원자료 위치를 확인한다. 측정 보고만으로 직접 비교를 확정하지 않는다. [현재 쓸 수 없는 판정](methods.md#arc-exp-014)은 재검토할 원본을 연결한다.

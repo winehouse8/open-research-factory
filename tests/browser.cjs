@@ -30,6 +30,28 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await target.click();
     await target.and(p.locator('[aria-current=page]')).waitFor();
  }
+ if(x.scenario==='comparison'){
+   for(const width of [390,1280]){
+     const p=await open(width,width===390?x.pi:x.read);
+     await text(p,'설계 비교');
+     await p.locator('.comparison summary').click();
+     await text(p,'25ms');
+     await fit(p);
+     await p.locator('.comparison a').first().click();
+     await text(p,'불리');
+     await text(p,x.revision);
+     await fit(p);
+     await link(p,"설정");
+     if(width===390){
+       const mode=p.getByLabel('설계 비교 추적');
+       await mode.waitFor();
+       assert.equal(await mode.inputValue(),'on');
+     }else await text(p,'설계 비교 추적 켜짐');
+     await fit(p);
+     await p.close();
+   }
+   assert.deepEqual(errors,[]);return;
+ }
  if(x.scenario==='leads'){
     for(const width of [390,1280]){
       const p=await open(width,x.read);

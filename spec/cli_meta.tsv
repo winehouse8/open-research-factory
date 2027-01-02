@@ -34,3 +34,4 @@ D-0336	SYS-CLI-002	Codex	→ hai_meta.tsv
 D-0342	SYS-CLI-037	PI	→ evidence_meta.tsv
 D-0343	SYS-CLI-038	PI	제정 · 여러 문서를 각각 열어 관계를 복원하는 비용을 줄인다. "그거를 툴 제공하고 각 에이전트마다 지침에 그거를 사용하라고 가이드해두면 좋다고 쓸 것 같은데?"
 D-0344	SYS-CLI-039	PI	제정 · "그 그래프에 대한 쿼리를 우리가 제공해서 좀 심플한 쿼리 규칙을 정해서 쿼리를 쓸 수 있게 하면 알아서 원하는 대로 그 그래프를 탐색할 수 있게 할 수 있지 않아?"
+D-0349	ARC-CLI-001,SYS-CLI-040	Codex	→ selection_meta.tsv
