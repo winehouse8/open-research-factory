@@ -117,6 +117,34 @@ impl ServerState {
         })
     }
 
+    pub fn check_models(&self, token: &str, input: &mut Command) -> Result<Option<Value>> {
+        let owner = self.account(token).context("인증 실패")?;
+        let (name, _) = self.lab(input.lab.clone())?;
+        ensure!(self.runtime.uses_codex(), "Codex 역할 실행기 필요");
+        let settings = read(&self.db, &name)?.settings;
+        if input.args[0] == "list" {
+            ensure!(
+                input.args.len() == 2 && settings.provider == "codex",
+                "기존 Codex 구독을 먼저 연결하세요"
+            );
+            return Ok(None);
+        }
+        ensure!(owner, "운영자만 역할 모델을 변경할 수 있습니다");
+        let profile = crate::control::model_request(
+            input.args.get(2).context("역할 필요")?,
+            &input.args[3..],
+        )?;
+        ensure!(
+            profile.is_none() || settings.provider == "codex",
+            "기존 Codex 구독을 먼저 연결하세요"
+        );
+        if !input.args.iter().any(|s| s == "--if-version") {
+            input
+                .args
+                .extend(["--if-version".into(), settings.version.to_string()]);
+        }
+        Ok(profile)
+    }
     pub fn check_connection(&mut self, token: &str, input: &Command) -> Result<()> {
         ensure!(token == self.operator, "운영자만 연결 가능");
         let [_, _, flag, version] = input.args.as_slice() else {
@@ -520,11 +548,15 @@ impl Lab {
             ["show", "settings"] => {
                 let mut data = json!(self.settings);
                 data["usage"] = usage;
+                for role in [DIRECTOR, RESEARCHER, REVIEWER] {
+                    data["role_models"][role] = self.settings.role_model(role);
+                }
                 Ok(data)
             }
             ["show", "instructions", role] => {
                 let mut view = self.settings.instructions(role)?;
                 view["launch"] = json!(crate::provider::LAUNCH);
+                view["role_model"] = self.settings.role_model(role);
                 Ok(view)
             }
             ["show", "research-goal" | "intent"] => {

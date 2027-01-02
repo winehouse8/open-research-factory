@@ -52,6 +52,8 @@ pub struct Settings {
     pub scope: String,
     pub researchers: usize,
     pub instructions: BTreeMap<String, String>,
+    #[serde(default)]
+    pub role_models: BTreeMap<String, Value>,
     pub direction: String,
     pub inactive: BTreeSet<String>,
     pub exploration: f64,
@@ -65,13 +67,45 @@ impl Default for Settings {
             scope: String::new(),
             researchers: 2,
             instructions: BTreeMap::new(),
+            role_models: BTreeMap::new(),
             direction: String::new(),
             inactive: BTreeSet::new(),
             exploration: 30.,
         }
     }
 }
+const MODEL_FLAGS: &[&str] = &["preview", "if-version", "clear", "model", "effort"];
+pub fn model_change(opts: &Options) -> Result<Option<Value>> {
+    if opts.contains_key("clear") {
+        ensure!(
+            !opts.contains_key("model") && !opts.contains_key("effort"),
+            "복원할 때는 --clear만 지정하세요"
+        );
+        return Ok(None);
+    }
+    Ok(Some(
+        json!({"worker":"codex","model":opts.get("model").context("모델 필요")?,
+        "effort":opts.get("effort").context("Effort 필요")?}),
+    ))
+}
+pub fn model_request(role: &str, rest: &[String]) -> Result<Option<Value>> {
+    prompt(role)?;
+    let words: Vec<_> = rest.iter().map(String::as_str).collect();
+    model_change(&options(&words, MODEL_FLAGS)?)
+}
 impl Settings {
+    pub fn role_model(&self, role: &str) -> Value {
+        match std::env::var_os("ORF_WORKER") {
+            Some(p) if p == "codex" => self
+                .role_models
+                .get(role)
+                .cloned()
+                .unwrap_or_else(|| json!({"worker":"codex","model":null,"effort":null})),
+            Some(_) => json!({"worker":"external"}),
+            None => json!({"worker":"off"}),
+        }
+    }
+
     // 기존 연구실의 추가 지침은 역할 이름만으로 저장돼 있다.
     fn part_key(role: &str, part: &str) -> String {
         if part == "extra" {
@@ -110,6 +144,23 @@ impl Settings {
             ["limits"] => {
                 self.researchers = opts.get("researchers").context("연구자 수 필요")?.parse()?;
                 ensure!(self.researchers > 0, "양의 정수 필요")
+            }
+            ["model", role] => {
+                prompt(role)?;
+                ensure!(
+                    self.role_model(role)["worker"] == "codex",
+                    "Codex 역할 실행기 필요"
+                );
+                if let Some(profile) = model_change(opts)? {
+                    ensure!(
+                        self.provider == "codex",
+                        "기존 Codex 구독을 먼저 연결하세요"
+                    );
+                    self.role_models.insert(role.to_string(), profile);
+                } else {
+                    self.role_models.remove(*role);
+                }
+                return Ok("다음 실행부터 적용됩니다.");
             }
             ["instructions", role] => {
                 prompt(role)?;
@@ -207,6 +258,7 @@ impl Lab {
         let (what, rest) = args.split_at(i);
         let mut allowed = vec!["preview", "if-version"];
         match what.first().copied() {
+            Some("model") => allowed = MODEL_FLAGS.to_vec(),
             Some("instructions") => allowed.extend(["part", "text", "clear"]),
             Some("direction") => allowed.extend(["text", "clear"]),
             Some("scope") => allowed.push("text"),

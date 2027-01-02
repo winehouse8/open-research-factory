@@ -278,9 +278,12 @@ impl Runtime {
         let work = self.workspace(name).join("director");
         fs::create_dir_all(&work)?;
         ensure!(work.canonicalize()? == work, "Director 작업 경로 오류");
-        let summary = lab.director_context(root, &rev)?;
+        let mut summary = lab.director_context(root, &rev)?;
+        summary["role_model"] = lab.settings.role_model(crate::api::DIRECTOR);
         lab.rounds += 1;
-        let context = json!({"summary":summary,"basis":lab.basis(&rev)});
+        let mut basis = lab.basis(&rev);
+        basis["role_model"] = summary["role_model"].clone();
+        let context = json!({"summary":summary,"basis":basis});
         self.spawn(
             name,
             root,
@@ -441,7 +444,8 @@ impl Runtime {
         t.run = Some(run);
         t.stage = Stage::Running;
         t.base = rev.clone();
-        t.event("started",json!({"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposal_count":proposals.len()}));
+        let profile = lab.settings.role_model(&t.role);
+        t.event("started",json!({"role_model":profile,"commit":rev,"candidate":t.candidate,"settings":lab.settings.version,"proposal_count":proposals.len()}));
         let checks = if author {
             Default::default()
         } else {
@@ -458,7 +462,7 @@ impl Runtime {
         } else {
             vec![]
         };
-        let mut context = json!({"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
+        let mut context = json!({"role_model":profile,"files":files,"review_attempts":review_attempts,"review_checks":checks,"provider":lab.settings.provider,"research_goal":research_goal,"commit":rev,"diff":diff,"index":store::at(root,&rev,"index.md")?,
  "instructions":lab.settings.instructions(&t.role)?,"task":t.view(true),"scope":lab.settings.scope,
  "proposals":proposals,"history_command":format!("orf show {} --history",t.id)});
         if let Some(target) = &t.target {
@@ -512,7 +516,16 @@ impl Runtime {
         let worker = self.worker.as_ref().context("실행할 역할 프로그램 없음")?;
         let bin = env::current_exe()?;
         let mut cmd = match worker {
-            Worker::Codex => crate::provider::codex_session(&bin, author, idx.is_none())?,
+            Worker::Codex => crate::provider::codex_session(
+                &bin,
+                author,
+                idx.is_none(),
+                if idx.is_none() {
+                    &context["summary"]["role_model"]
+                } else {
+                    &context["role_model"]
+                },
+            )?,
             Worker::Program(path) => {
                 let mut cmd = isolated(path, work, &self.state, root, author)?;
                 cmd.env_clear().env("PATH", "/usr/bin:/bin:/usr/sbin");

@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T17:31:52Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:14:50Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -26,11 +26,22 @@ sources:
 | Exploration 목표 | [Director가 참고할 탐험 비율](selection.md#sys-pick-057) |
 | 연구자 수 | [동시에 실행할 연구자 수](execution.md#arc-run-010) |
 | 연구 범위 | [PI가 정한 연구 문제](mandate.md#arc-goal-005) |
+| 역할별 모델과 Effort | [모델 목록](#sys-cli-035)에서 선택하거나 [기본값으로 복원](#sys-cli-036) |
 | 역할별 지침 | [전문 확인과 부분별 작성·수정·초기화](framework.md#sys-frame-011) |
 | 기록 사용 여부 | [검토된 질문·가설·문헌의 비활성화와 해제](#sys-cli-028) |
 | 가동 상태 | [연구실 일시정지와 재개](execution.md#sys-run-006) |
 
 [개인 AI의 위임 범위](mandate.md#arc-goal-018)는 이보다 좁을 수 있다. 과제 배정, 근거 판정과 병합은 [연구 절차](cycle.md)를 따른다.
+
+### SYS-CLI-035
+
+Codex로 역할을 실행하는 연구실에서 모델 목록을 요청하면 시스템은 연결된 Codex가 현재 공개한 모델과 모델별 Effort 선택지를 제공해야 한다.
+
+### SYS-CLI-036
+
+PI가 역할의 모델과 Effort를 지정하거나 초기화하면 시스템은 해당 역할의 [다음 실행 설정](framework.md#arc-frame-028)만 변경해야 한다.
+
+초기화하면 Codex 기본값을 쓴다. 지정한 조합을 현재 목록에서 확인할 수 없으면 변경을 거절하고 기존 설정을 유지한다.
 
 ### SYS-CLI-031
 

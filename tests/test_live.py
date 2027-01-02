@@ -230,12 +230,15 @@ class Discovery(Live):
 
 
 class Allocation(Live):
-    @case("7.06", "ARC-PICK-062 ARC-PICK-065 ARC-PICK-070 SYS-PICK-064 ARC-STORE-027 ARC-RUN-016 ARC-FRAME-025")
+    @case("7.06", "ARC-FRAME-028 SYS-HAI-057 ARC-PICK-062 ARC-PICK-065 ARC-PICK-070 SYS-PICK-064 ARC-STORE-027 ARC-RUN-016 ARC-FRAME-025")
     def test_codex_director(self):
         """실제 Codex가 합성 연구실의 자료를 읽고 선택한 첫 과제까지만 확인한다."""
         self.seed(1,2)
         self.start(automatic=True,ORF_WORKER='codex',**codex_env())
         browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
+        if model:=os.environ.get('ORF_TEST_CODEX_MODEL'):
+            for role in ('director','researcher','research-reviewer'):
+                self.cli('set','model',role,'--model',model,'--effort',os.environ['ORF_TEST_CODEX_EFFORT'])
         self.cli('set','limits','--researchers',1)
         self.cli('set','direction','--text','두 집단의 관측이 독립적인지 우선 확인한다.')
         self.cli('set','instructions','director','--text','합성 연구실 시험이다. 외부 도구나 검색은 쓰지 않는다. 두 질문의 가치와 목적을 대조한 뒤 지금 할 한 과제를 정하고 종료한다.')
@@ -257,4 +260,12 @@ class Allocation(Live):
         self.assertEqual(task['choice']['direction'],'두 집단의 관측이 독립적인지 우선 확인한다.')
         self.assertEqual(task['choice']['commit'],self.git('rev-parse','main'))
         self.assertEqual(self.cli('show','assignments')['items'][0]['reason'],task['choice']['reason'])
+        profile=self.cli('show','settings')['role_models']['director']
+        self.assertEqual(task['choice']['role_model'],profile)
+        from urllib.request import Request
+        req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
+        page=urlopen(req,timeout=5).read().decode()
+        self.assertIn('배정 당시 설정',page)
+        for item in ('model','effort'):
+            if profile[item]: self.assertIn(profile[item],page)
         print('Director 실배정',task['action'],task['target'],task['choice']['reason'][:240],flush=True)

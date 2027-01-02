@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T02:53:41Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:14:50Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -285,6 +285,22 @@ Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [Dir
 PI가 지침을 편집할 때 시스템은 컴퓨터와 휴대폰에서 화면을 넓게 쓰는 편집기를 제공해야 한다.
 
 [작성·수정](framework.md#sys-frame-012)과 [기본값 복원](framework.md#sys-frame-027)은 다음 실행부터 반영한다. 저장에 실패해도 입력한 내용은 유지한다.
+
+### SYS-HAI-056
+
+설정을 열면 시스템은 Director, Researcher, Research Reviewer의 다음 실행에 지정된 모델과 Effort를 역할별로 표시해야 한다.
+
+### SYS-HAI-058
+
+PI가 Codex 역할 설정을 열면 시스템은 [현재 모델 목록](cli.md#sys-cli-035)과 선택한 모델에서 지원하는 Effort를 드롭다운으로 제공해야 한다.
+
+저장과 초기화는 CLI와 같은 [공용 API](framework.md#arc-frame-009)를 사용한다.
+
+### SYS-HAI-057
+
+과제 이력을 열면 시스템은 Director가 배정할 때와 Researcher, Research Reviewer가 각 실행을 시작할 때 지정한 모델과 Effort를 표시해야 한다.
+
+Codex에 선택을 맡겼으면 기본값이라고 표시한다. 당시 기록이 없으면 미확인으로 표시한다.
 
 ## 모델 연결
 

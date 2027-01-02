@@ -178,6 +178,21 @@ orf show R-17 --json
 
 `set`에 `--preview`를 붙이면 저장 없이 변경 전후와 적용 시점을 확인한다. 다른 편집을 덮어쓰지 않으려면 조회한 설정 판본을 `--if-version 값`으로 넘긴다. 판본이 달라지면 최신 값을 다시 읽는다. 응답이 끊겨 저장 여부가 불분명할 때도 먼저 조회한다.
 
+### 역할별 모델과 Effort
+
+Codex로 역할을 실행하는 경우 설정에서 역할을 선택한다. CLI에서도 같은 값을 읽고 바꿀 수 있다. 역할은 `director`, `researcher`, `research-reviewer`다.
+
+```sh
+orf list models --json
+orf show settings --json
+orf set model researcher --model MODEL --effort LEVEL
+orf set model researcher --clear
+```
+
+`MODEL`과 `LEVEL`에는 목록에 나온 모델 ID와 그 모델의 Effort를 넣는다. 저장한 값은 `role_models`에 표시되고 다음 실행부터 적용된다. `--clear`는 해당 역할을 Codex 기본값으로 돌린다. 이미 시작한 실행은 과제 이력에서 당시 설정을 확인한다.
+
+목록은 서버에서 연결한 Codex CLI의 `debug models` 결과를 사용한다. 목록을 읽지 못하면 서버의 CLI 버전과 해당 로그인 상태를 확인한다. 계정의 선택지가 바뀌면 화면에서 목록을 새로고침한다.
+
 ### 1. PI의 추가 요청
 
 연구 목적은 `research_goal.md` 한 곳에 둔다. PI가 지금 따로 집중할 일을 지정했을 때만 `set direction`을 쓴다. 이미 등록한 단서나 연구 목적을 이 설정에 다시 옮기지 않는다. 추가 요청은 지울 때까지 유지된다.

@@ -373,6 +373,11 @@ fn view(
             )?;
             let choice = &t["choice"];
             if choice["reason"].is_string() {
+                write!(
+                    html,
+                    r#"<div class="run-model">배정 당시 설정 · {}</div>"#,
+                    role_model(&choice["role_model"])
+                )?;
                 for (key, title) in [
                     ("question", "풀려던 의문"),
                     ("reason", "지금 고른 이유"),
@@ -498,6 +503,11 @@ fn view(
                     write!(html, " <small>{}</small>", text(detail, "id"))?;
                 }
                 match e["event"].as_str() {
+                    Some("started") => write!(
+                        html,
+                        r#"<div class="run-model">실행 당시 설정 · {}</div>"#,
+                        role_model(&detail["role_model"])
+                    )?,
                     Some("experiment") => write!(
                         html,
                         "<p>{} · {}</p>",
@@ -1186,6 +1196,18 @@ const ROLES: [(&str, &str); 3] = [
     (crate::api::REVIEWER, "근거 검토와 병합 판단"),
 ];
 
+fn role_model(v: &Value) -> String {
+    match v["worker"].as_str() {
+        Some("codex") => {
+            let setting = |key: &str| esc(v[key].as_str().unwrap_or("기본값"));
+            format!("{} · Effort {}", setting("model"), setting("effort"))
+        }
+        Some("external") => "외부 실행기 · 설정 미확인".into(),
+        Some("off") => "실행기 미연결".into(),
+        _ => "당시 모델·Effort 기록 없음".into(),
+    }
+}
+
 fn prompt_page(
     html: &mut String,
     name: &str,
@@ -1210,7 +1232,34 @@ fn prompt_page(
             label(&Value::from(r))
         )?;
     }
-    html.push_str(r#"</nav><div class="prompt-layout"><aside><b>이 페이지에서</b>"#);
+    let profile = &instructions["role_model"];
+    write!(
+        html,
+        r#"</nav><div class="run-model">다음 실행 설정 · {}</div>"#,
+        role_model(profile)
+    )?;
+    if owner && profile["worker"] == "codex" {
+        write!(
+            html,
+            r#"<form class="model-settings" data-cmd="set model {role}" data-version="{version}" data-model="{}" data-effort="{}">
+          <div class="row"><b>{role_name} 모델 설정</b><button type="button" class="reload">목록 새로고침</button></div>
+          <div class="model-options">
+            <label>모델<select name="model" required disabled></select></label>
+            <label>Effort<select name="effort" required disabled></select></label>
+          </div>
+          <p role="status"></p>
+          <div class="row"><button type="submit" disabled>모델 설정 저장</button>"#,
+            esc(profile["model"].as_str().unwrap_or("")),
+            esc(profile["effort"].as_str().unwrap_or(""))
+        )?;
+        if profile["model"].is_string() {
+            html.push_str(
+                r#"<button type="submit" value="clear" formnovalidate>Codex 기본값 사용</button>"#,
+            );
+        }
+        html.push_str("</div></form>");
+    }
+    html.push_str(r#"<div class="prompt-layout"><aside><b>이 페이지에서</b>"#);
     let parts = [
         ("startup", "시작 지침"),
         ("common", "역할 지침"),
@@ -1284,12 +1333,13 @@ fn settings(html: &mut String, c: &Value, owner: bool, name: &str) -> Result<()>
         c["usage"]["researchers"],
         c["researchers"]
     )?;
-    html.push_str(r#"<section class="prompt-list"><h2>역할별 프롬프트</h2>"#);
+    html.push_str(r#"<section class="prompt-list"><h2>역할별 프롬프트</h2><p class="meta">역할을 선택하면 모델, Effort와 지침을 확인하고 바꿀 수 있습니다. 변경은 다음 실행부터 적용됩니다.</p>"#);
     for (role, note) in ROLES {
+        let profile = role_model(&c["role_models"][role]);
         let title = label(&Value::from(role));
         write!(
             html,
-            r#"<a href="/?lab={name}&amp;id=prompt-{role}" aria-label="{title} 프롬프트"><b>{title}</b><small>{note}</small></a>"#
+            r#"<a href="/?lab={name}&amp;id=prompt-{role}" aria-label="{title} 프롬프트"><b>{title}</b><span><small>{note}</small><span class="run-model">{profile}</span></span></a>"#
         )?;
     }
     html.push_str("</section>");

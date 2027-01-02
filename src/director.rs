@@ -220,6 +220,7 @@ impl Lab {
             decision["strategy"].as_str().is_some_and(valid_strategy),
             "과제마다 먼저 orf agent strategy --text 로 최신 상황을 반영한 전략 초안을 1~1,000자로 제출한 뒤 이번 과제를 다시 제안하세요"
         );
+        decision["role_model"] = basis["role_model"].clone();
         decision["commit"] = json!(commit);
         decision["version"] = basis["version"].clone();
         decision["round"] = basis["round"].clone();

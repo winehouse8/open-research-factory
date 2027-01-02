@@ -157,6 +157,20 @@ select{display:block;font:inherit;padding:10px;border:1px solid #8ca59b;border-r
 .graph p{overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:360px){.tabs a{font-size:12px}}
 .prompt-list{max-width:640px;margin-bottom:18px}
+.run-model{display:block;color:var(--green);font-size:14px;font-weight:600;overflow-wrap:anywhere;line-height:1.55;margin-top:4px}
+.prompt-list .meta{margin:4px 0 14px}
+.prompt-list a>span{min-width:0}
+.prompts>.run-model{margin:15px 0}
+form.model-settings{max-width:none;margin:10px 0 18px;padding:16px}
+.model-settings button{width:auto;margin:0;font-size:14px}
+.model-settings button:disabled{opacity:.55}
+.model-settings .reload,.model-settings [value=clear]{background:transparent;color:var(--green);border:1px solid var(--rule)}
+.model-settings .row{flex-wrap:wrap}
+.model-settings p{font-size:14px;margin:0 0 12px}
+.model-options{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:6px 0 16px}
+.model-options select{width:100%;font-size:16px}
+.model-options label{min-width:0;margin:0}
+@media(max-width:540px){.model-options{grid-template-columns:1fr}}
 .prompt-list a{display:grid;grid-template-columns:6em 1fr auto;gap:10px;align-items:center;padding:14px 2px;text-decoration:none;border-top:1px solid var(--rule)}
 .prompt-list a:last-child{padding-bottom:0}
 .prompt-list a::after{content:"";border:solid currentColor;border-width:1.5px 1.5px 0 0;width:8px;height:8px;transform:rotate(45deg)}
@@ -215,7 +229,45 @@ body:has(#editor[open]){overflow:hidden}
 const main=document.querySelector('main'), form=main.querySelector('[name=key]')?.form, refresh=document.querySelector('#refresh');
 // 앞단에서 인증한 요청에는 브라우저가 별도 인증 헤더를 넣지 않는다.
 let auth={};
+async function api(args){
+  const response=await fetch('/api',{method:'POST',headers:{...auth,'Content-Type':'application/json'},
+    body:JSON.stringify({lab:main.querySelector('nav').dataset.lab,args})});
+  const data=await response.json();
+  if(!data.ok)throw Error(data.error);
+  return data;
+}
+async function loadModels(f){
+  const {model,effort}=f.elements;
+  const note=f.querySelector('[role=status]');
+  const save=f.querySelector('[type=submit]');
+  const reload=f.querySelector('.reload');
+  reload.onclick=()=>loadModels(f);
+  model.disabled=effort.disabled=save.disabled=reload.disabled=true;
+  note.textContent='연결된 Codex에서 목록을 가져오고 있습니다.';
+  try{
+    const {items}=(await api(['list','models'])).data;
+    model.replaceChildren(new Option('모델 선택',''),...items.map(m=>new Option(m.model,m.model)));
+    model.value=f.dataset.model;
+    model.disabled=false;
+    const update=initial=>{
+      const entry=items.find(m=>m.model===model.value);
+      const choices=entry?.efforts||[];
+      const chosen=initial?f.dataset.effort:entry?.default_effort;
+      effort.replaceChildren(new Option('Effort 선택',''),...choices.map(v=>new Option(v,v)));
+      effort.value=choices.includes(chosen)?chosen:'';
+      effort.disabled=!entry;
+      save.disabled=!effort.value;
+      note.textContent=initial&&f.dataset.model&&!effort.value?'저장한 조합이 현재 목록에 없습니다. 새 조합을 선택하거나 기본값으로 되돌리세요.':'';
+    };
+    model.onchange=()=>update(false);
+    effort.onchange=()=>{save.disabled=!effort.value;note.textContent=''};
+    update(true);
+  }catch(err){note.textContent=err.message}
+  finally{reload.disabled=false}
+}
 function showNavigation(){
+  const settings=main.querySelector('.model-settings');
+  if(settings)loadModels(settings);
   const nav=main.querySelector('nav[data-lab]');
   if(!nav)return;
   document.querySelector('#home').href='/?lab='+encodeURIComponent(nav.dataset.lab);
@@ -346,10 +398,7 @@ main.addEventListener('submit',async e=>{
   if(f.dataset.version)args.push('--if-version',f.dataset.version);
   const origin=location.href;
   try{
-    const response=await fetch('/api',{method:'POST',headers:{...auth,'Content-Type':'application/json'},
-      body:JSON.stringify({lab:main.querySelector('nav').dataset.lab,args})});
-    const data=await response.json();
-    if(!data.ok)throw Error(data.error);
+    const data=await api(args);
     if(f.isConnected&&location.href===origin&&!navigation&&await load(origin,false)){
       const message=document.createElement('p');
       message.setAttribute('role','status');

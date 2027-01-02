@@ -1,18 +1,32 @@
 """모델을 호출하지 않고 두 실행의 권한, 통신, 실제 Git 반영을 확인한다."""
-from lab import Lab, case, ROOT
+from lab import Lab, case, ROOT, READ
 from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
+    @case("3.10b", "ARC-FRAME-028 SYS-HAI-056 SYS-HAI-057 SYS-HAI-058 SYS-CLI-035 SYS-CLI-036 ARC-CLI-001 ARC-FRAME-009 ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
+        import json
+        catalog=self.base/'catalog.json'
+        def entry(slug,efforts,visibility='list'):
+            return dict(slug=slug,visibility=visibility,supported_reasoning_levels=[dict(effort=v) for v in efforts],
+                        default_reasoning_level=efforts[0],instructions='PRIVATE')
+        models=[entry('example-model',['low','xhigh']),entry('hidden',['high'],'hide')]
+        catalog.write_text(json.dumps(dict(models=models)))
         exe=self.base/'codex-mock'
         exe.write_text("""#!/usr/bin/python3 -IB
 import sys
 if sys.argv[1:]==['login','status']:
     print('Logged in using ChatGPT')
     sys.exit()
+if sys.argv[1:]==['debug','models']:
+    import pathlib
+    print(pathlib.Path(sys.argv[0]).with_name('catalog.json').read_text())
+    sys.exit()
+assert sys.argv[1]=='exec'
+assert sys.argv[sys.argv.index('--model')+1]=='example-model'
+assert 'model_reasoning_effort="xhigh"' in sys.argv
 if sys.argv[-1]=='-':
     import json
     message=sys.stdin.read()
@@ -74,8 +88,32 @@ else:
         private.mkdir()
         self.start(ORF_WORKER='codex', ORF_CODEX=str(exe),
                    ORF_TOOLS=str(common), ORF_RESEARCHER_TOOLS=str(private))
+        expected=dict(worker='codex',model='example-model',effort='xhigh')
+        initial=dict(worker='codex',model=None,effort=None)
+        def profiles():
+            return self.cli('show','settings')['role_models']
+        roles=['director','researcher','research-reviewer']
+        self.assertEqual(profiles(),dict.fromkeys(roles,initial))
         self.cli('set','mode','running',fail=True)
+        self.cli('list','models',fail=True)
         browser(self,'model',button='기존 Codex 구독 연결',connected='연결됨 · Codex')
+        self.assertEqual(self.cli('list','models',token=READ)['items'],
+            [dict(model='example-model',efforts=['low','xhigh'],default_effort='low')])
+        def set_model(role='researcher',model='example-model',effort='xhigh',*flags,**options):
+            return self.cli('set','model',role,'--model',model,'--effort',effort,*flags,**options)
+        set_model(token=READ,fail=True)
+        set_model(role='unknown',fail=True)
+        set_model(model='hidden',effort='high',fail=True)
+        set_model(effort='high',fail=True)
+        set_model('researcher','example-model','xhigh','--clear',fail=True)
+        set_model('researcher','example-model','xhigh','--preview')
+        self.assertEqual(profiles(),dict.fromkeys(roles,initial))
+        old=self.cli('show','settings')['version']
+        set_model('director')
+        set_model('researcher','example-model','xhigh','--if-version',old,fail=True)
+        self.assertEqual(profiles()['researcher'],initial)
+        for role in roles[1:]:set_model(role)
+        self.assertEqual(profiles(),dict.fromkeys(roles,expected))
         for role in ['researcher','research-reviewer']:
             self.cli('set','instructions',role,'--text','추가 안내')
             boot=self.cli('show','instructions',role)['startup']
@@ -91,6 +129,23 @@ else:
             private.mkdir()
             self.run_agent(role,stage)
         self.assertIn('자율 조사 기록',self.git('show','main:research/index.md'))
+        starts=[e for e in self.task()['history'] if e['event']=='started']
+        self.assertEqual([e['role'] for e in starts],['researcher','research-reviewer'])
+        self.assertTrue(all(e['detail']['role_model']==expected for e in starts))
+        self.start(ORF_WORKER='codex',ORF_CODEX=str(exe))
+        self.assertEqual(profiles(),dict.fromkeys(roles,expected))
+        models.append(entry('other-model',['high']))
+        catalog.write_text(json.dumps(dict(models=models)))
+        self.assertEqual(len(self.cli('list','models')['items']),2)
+        for role in roles:set_model(role,'other-model','high')
+        browser(self,'role-model')
+        self.assertEqual(profiles()['researcher'],expected)
+        self.assertEqual(profiles()['director']['model'],'other-model')
+        catalog.write_text('{}')
+        set_model(fail=True)
+        self.assertEqual(profiles()['researcher'],expected)
+        self.cli('set','model','researcher','--clear')
+        self.assertEqual(profiles()['researcher'],initial)
 
     @case("3.10c","ARC-FRAME-022 ARC-FRAME-013 SYS-HAI-012")
     def test_private_instructions_stay_out(self):

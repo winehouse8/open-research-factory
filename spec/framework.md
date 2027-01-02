@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T20:28:51Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T03:14:50Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -142,6 +142,12 @@ Director는 과제를 점유하지 않는다. 실행기의 [확정 절차](selec
 | Research Reviewer | 보완 요청 또는 [해당 판본의 병합 판정](review.md#sys-review-007) |
 
 [사용자 CLI의 변경 범위](cli.md#arc-cli-001)는 그대로다. [제출본 등록](review.md#arc-review-018), [인계](cycle.md#arc-cycle-024)와 [병합 집행](review.md#arc-merge-001)은 실행기가 맡는다.
+
+### ARC-FRAME-028
+
+Codex로 역할 실행을 시작하면 시스템은 그 시점에 [해당 역할에 지정된 모델과 Effort](cli.md#sys-cli-036)를 실행이 끝날 때까지 적용해야 한다.
+
+다음 실행에서 설정을 바꿔도 [기존 실행의 기록](hai.md#sys-hai-057)은 유지한다.
 
 ## 공통 지침과 연구실별 지침
 

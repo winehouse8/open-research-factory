@@ -519,6 +519,49 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert.match(replies[1],/R-2[\s\S]*거절/);
     assert.doesNotMatch(replies.join(' '),/접근 필요|발행 여부|연구자/);
     await fit(p);
+ }else if(x.scenario==='role-model'){
+    for(const v of [await open(1280,x.read),p]){
+       await link(v,'설정');
+       const roles=v.locator('.prompt-list a');
+       await roles.first().waitFor();
+       assert.equal(await roles.count(),3);
+       for(const row of await roles.all()){
+          assert.match(await row.innerText(),/other-model[\s\S]*Effort high/);
+       }
+       await fit(v);
+       await roles.nth(1).click();
+       await v.locator('.prompts>.run-model').filter({hasText:'other-model'}).waitFor();
+       if(v===p){
+          const form=v.locator('form.model-settings');
+          const model=form.locator('[name=model]');
+          const effort=form.locator('[name=effort]');
+          await form.locator('button[type=submit]:enabled').first().waitFor();
+          await model.locator('option[value="other-model"]').waitFor({state:'attached'});
+          assert.equal(await model.inputValue(),'other-model');
+          assert.equal(await effort.inputValue(),'high');
+          assert.equal(await model.locator('option[value=hidden]').count(),0);
+          await model.selectOption('example-model');
+          assert.deepEqual(await effort.locator('option').allTextContents(),['Effort 선택','low','xhigh']);
+          await effort.selectOption('xhigh');
+          await fit(v);
+          await form.getByRole('button',{name:'모델 설정 저장'}).click();
+          await v.locator('.prompts>.run-model').filter({hasText:'example-model'}).waitFor();
+       }else assert.equal(await v.locator('.model-settings').count(),0);
+       await fit(v);
+       await v.goBack();
+       await text(v,'역할별 프롬프트');
+       await v.goBack();
+       await switchTo(v,'과제 이력');
+       await v.locator('a[href*="id=T-1"]').first().click();
+       const runs=v.locator('[data-event="started"]');
+       await runs.first().waitFor();
+       assert.equal(await runs.count(),2);
+       for(const event of await runs.all()){
+          assert.match(await event.innerText(),/example-model[\s\S]*Effort xhigh/);
+       }
+       assert(!(await v.locator('main').innerText()).includes('other-model'));
+       await fit(v);
+    }
  }else if(x.scenario==='model'){
     await link(p,'설정');
     await p.getByRole('button',{name:x.button,exact:true}).click();
