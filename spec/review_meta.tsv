@@ -54,4 +54,4 @@ D-0317	ARC-MERGE-002,ARC-MERGE-012	PI	→ mandate_meta.tsv
 D-0323	ARC-REVIEW-023	PI	→ methods_meta.tsv
 D-0331	ARC-REVIEW-020,ARC-REVIEW-024	Codex	보완 · D-0271에서 main이 그대로면 색인 중복이 검토 인계 때까지 드러나지 않았다. 제출할 때 중복된 링크와 위치를 알려 같은 실행에서 고치게 한다.
 D-0332	ARC-REVIEW-023	PI	→ methods_meta.tsv
-D-0335	ARC-REVIEW-026	Codex	→ cycle_meta.tsv
+D-0335	ARC-REVIEW-027	Codex	→ cycle_meta.tsv

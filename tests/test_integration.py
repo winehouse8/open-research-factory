@@ -353,7 +353,7 @@ else:
         self.assertEqual([e['event'] for e in t['history']].count('started'),2)
         self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
 
-    @case('2.17d','SYS-CYCLE-042 ARC-PICK-069 SYS-METHOD-003 ARC-REVIEW-023 ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
+    @case('2.17d','SYS-CYCLE-042 SYS-CYCLE-045 ARC-PICK-069 SYS-METHOD-003 ARC-REVIEW-023 ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
     def test_changed_output_requires_distinct_attempt(self):
         self.seed()
         self.worker(STUDY + r"""
@@ -446,30 +446,38 @@ else:
             self.assertEqual(self.git('show',a['code_commit']+folder+'code/run.py'),f'print({i})')
             self.assertEqual(self.git('show',a['submission']+folder+'results.csv'),'value\n'+str(i))
 
-    @case('2.17x','ARC-REVIEW-026 SYS-CYCLE-042')
+    @case('2.17x','ARC-REVIEW-027 SYS-CYCLE-045')
     def test_review_shows_attempt_from_another_experiment(self):
-        self.seed()
+        self.seed(2)
         self.worker(STUDY+r"""
+first=task['id']=='T-1'
+exp='EXP-1-1' if first else 'EXP-2-1'
 if author:
-    a=call('agent','start','EXP-1-1','--gap','표본 독립성','--compare','반복','--control','기본',
-           '--criterion','증가','--code',task['base'],'--input','고정 입력')
-    call('agent','finish',a['id'],'--outcome','관측','--log','관측 기록','--result','반복 시 1')
-    for exp,results in [('EXP-1-1','A-1'),('EXP-1-2','R1, A-1')]:
-        folder=Path('research/experiments')/exp
-        folder.mkdir()
-        with (folder.parent/'index.md').open('a') as index:
-            index.write(f'- [{exp}]({exp}/experiment.md)\n')
-        (folder/'experiment.md').write_text(f'---\ntype: Experiment\nx-rf-id: {exp}\nx-rf-rev: 1\ntitle: 비교\ndescription: 입력 고정\nx-rf-results: [{results}]\n---\nEXP-1-1의 A-1을 비교 기준으로 사용했다.\n')
+    if first:
+        a=call('agent','start',exp,'--gap','표본 독립성','--compare','반복','--control','기본',
+               '--criterion','증가','--code',task['base'],'--input','고정 입력')
+        call('agent','finish',a['id'],'--outcome','관측','--log','관측 기록','--result','반복 시 1')
+    results='A-1' if first else 'R1, A-1'
+    folder=Path('research/experiments')/exp
+    folder.mkdir()
+    with (folder.parent/'index.md').open('a') as index:
+        index.write(f'- [{exp}]({exp}/experiment.md)\n')
+    (folder/'experiment.md').write_text(f'---\ntype: Experiment\nx-rf-id: {exp}\nx-rf-rev: 1\ntitle: 비교\ndescription: 입력 고정\nx-rf-results: [{results}]\n---\nEXP-1-1의 A-1을 비교 기준으로 사용했다.\n')
     offer(draft())
 else:
-    assert ctx['other_attempts']==[dict(id='A-1',experiment='EXP-1-1',task='T-1',listed_in='EXP-1-2')]
-    for exp in ctx['review_checks']:
-        call('agent','observe','--source',exp,'--alternative','두 번 측정했을 수 있다','--test','출처와 원자료 대조','--text','한 번 측정해 두 문서에서 비교했다')
+    if first:
+        assert 'other_attempts' not in ctx
+    else:
+        assert ctx['other_attempts']==[dict(id='A-1',experiment='EXP-1-1',task='T-1',listed_in='EXP-2-1')]
+    call('agent','observe','--source',exp,'--alternative','두 번 측정했을 수 있다','--test','출처와 원자료 대조','--text','기준값은 한 번 측정했다')
     approve()
 """)
         self.study()
         self.run_agent('record','assigned')
         self.run_agent('review','done')
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.run_agent('compare','assigned','T-2')
+        self.run_agent('review-comparison','done','T-2')
         # 비교 문서에만 남은 ID를 현재 원 실험의 결과로 표시하지 않는다.
         self.doc('EXP-1-1','x-rf-results: [R2]\n','비교 기준을 정정했다',2)
         self.commit()
