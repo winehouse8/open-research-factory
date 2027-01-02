@@ -40,7 +40,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
             'H-001':('행동 비용이 거리 순서를 결정한다', '조건과 비교 대상이 같다.'),
             'H-002':('반복이 오차를 낮춘다', '긴 용어 '+('LongTermMemory'*7)),
         }
-        self.seed(2,questions=3,multi=True)
+        first=self.seed(2,questions=3,multi=True)
         self.doc('H-002','x-rf-assessment: 표본을 바꿔도 효과가 남는지 확인해야 한다.\nx-rf-questions: [Q-002]\nx-rf-evidence: 미판별\nx-rf-hold: false\n',
                  '[질문](../questions/Q-002.md)')
         self.doc('Q-003','x-rf-uses: [{ref: "H-001@1", role: 발상}]\n',
@@ -57,13 +57,13 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.doc('H-002','x-rf-assessment: 반례 발견\nx-rf-questions: [Q-002]\nx-rf-evidence: 반증\nx-rf-hold: false\n',
                  '[질문](../questions/Q-002.md)',rev=2)
         current=self.commit()
-        for ref,peer,title in [('Q-002@1','H-002','반복이 오차를 낮춘다'),('H-002@1','Q-002','계획 비용을 예측할 수 있을까?')]:
+        for ref,peer,title,rev in [('Q-002@1','H-002','반복이 오차를 낮춘다',first),
+                                   ('H-002@1','Q-002','계획 비용을 예측할 수 있을까?',before)]:
             req=Request(f'{self.url}/?lab=demo&id={ref}&at={current}',headers={'Authorization':'Bearer '+READ})
             with urlopen(req,timeout=5) as response:
                 html=response.read().decode()
-            self.assertIn(f'id={peer}&amp;at={before}">{title}</a>',html)
-            self.assertEqual(self.cli('show',ref,'--links','--at',current)['related_commit'],before)
-
+            self.assertIn(f'id={peer}&amp;at={rev}">{title}</a>',html)
+            self.assertEqual(self.cli('show',ref,'--links','--at',current)['related_commit'],rev)
 
     @case("6.01c", "SYS-HAI-028 ARC-FRAME-013")
     def test_reader_guidance(self):
