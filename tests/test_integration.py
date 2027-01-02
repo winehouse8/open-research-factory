@@ -811,7 +811,7 @@ else:
         self.assertEqual([e['event'] for e in t['history']].count('report'),2)
         self.assertEqual(self.cli('status')['waiting'],0)
 
-    @case('2.24','ARC-STORE-011 ARC-STORE-026 ARC-CYCLE-037 SYS-HAI-023')
+    @case('2.24','ARC-FRAME-029 ARC-STORE-011 ARC-STORE-026 ARC-CYCLE-037 SYS-HAI-023')
     def test_diff_only_on_request(self):
         import json, sqlite3
         from lab import READ
@@ -843,7 +843,11 @@ else:
         data=json.loads(con.execute("SELECT data FROM lab WHERE name='demo'").fetchone()[0])
         event=data['tasks'][0]['history'][seq-1]
         event.pop('has_diff')
-        old+=('Z'*11_000_000+'끝')
+        more = 'diff --git a/두번째 b/두번째\n+한글 <button>🧪&\n'
+        old+='\n'+more+'Z'*11_000_000+'\ndiff --git a/세번째 b/세번째\n+마지막 끝'
+        # 파일 목록 자체가 소켓 버퍼보다 커도 다른 연결의 응답을 막지 않는다.
+        paths=['ablation b/fit.py','control b/fit.py']+[f'{i}/'+'z'*120 for i in range(15000)]
+        old+=''.join(f'\ndiff --git a/{path} b/{path}\n+본문' for path in paths)
         event['diff']=old
         con.execute("UPDATE lab SET data=? WHERE name='demo'",(json.dumps(data),))
         con.execute("DROP TABLE review_diff")
@@ -855,6 +859,46 @@ else:
         current=self.run_agent('check','done')
         self.assertEqual(old,self.cli('show','T-1','--diff',seq,token=READ)['diff'])
         self.assertNotIn('수정 후',old)
+        # 한 사람이 읽기를 멈춰도 다른 연결로 연구 요청이 처리된다.
+        import re
+        from urllib.request import Request, urlopen
+        download=Request(self.url+'/api',json.dumps(dict(lab='demo',args=['show','T-1','--diff',str(seq)])).encode(),
+                         headers={'Authorization':'Bearer '+READ,'Content-Type':'application/json'})
+        path=f'T-1&diff={seq}'
+        screen=Request(f'{self.url}/?lab=demo&id={path}',headers={'Authorization':'Bearer '+READ})
+        check=Request(self.url+'/api',json.dumps(dict(lab='demo',args=['status'])).encode(),
+                      headers={'Authorization':'Bearer '+READ,'Content-Type':'application/json'})
+        for request in (download,screen):
+            with urlopen(request,timeout=6) as transfer:
+                prefix=transfer.read(8192)
+                with urlopen(check,timeout=3) as response:
+                    self.assertEqual(json.load(response)['data']['lab'],'demo')
+                if request is download:
+                    self.assertEqual(json.loads(prefix+transfer.read())['data']['diff'],old)
+        # URL을 따라 파일로 건너뛸 수 있다. 다른 판정의 내용은 섞지 않는다.
+        overview=self.overview(page=path)
+        self.assertLess(len(overview),len(old)//5)
+        self.assertIn('+수정 전',overview)
+        self.assertIn('ablation b/fit.py',overview)
+        self.assertIn('control b/fit.py',overview)
+        self.assertNotIn(paths[-1],overview)
+        self.assertNotIn('+마지막 끝',overview)
+        pages=re.findall(r'&amp;cursor=(\d+)"[^>]*>[^<]*번째',overview)
+        self.assertEqual(len(pages),2)
+        def chunk(n):
+            return self.overview(page=f'{path}&cursor={n}')
+        next_group=chunk(re.search(r'cursor=(\d+)">다음 파일 목록',overview)[1])
+        self.assertIn('이전 파일 목록',next_group)
+        self.assertNotIn('ablation b/fit.py',next_group)
+        middle=chunk(pages[0])
+        self.assertIn('+한글 &lt;button&gt;🧪&amp;',middle)
+        self.assertIn('이전',middle)
+        self.assertIn('다음',middle)
+        last=chunk(pages[1])
+        self.assertIn('+마지막 끝',last)
+        self.assertNotIn('수정 후',last)
+        self.assertNotIn('+마지막 끝',chunk('99999999999999999999'))
+        self.assertNotIn('+수정 전',self.overview(page='T-1&diff=0'))
         latest=next(e['seq'] for e in current['history'] if e['detail'].get('decision')=='approve')
         self.assertIn('+수정 후',self.cli('show','T-1','--diff',latest)['diff'])
         self.assertNotIn('diff',self.task()['history'][seq-1])

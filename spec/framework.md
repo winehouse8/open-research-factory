@@ -3,7 +3,7 @@ type: "Specification"
 title: "프레임워크 구성과 설치"
 description: "프레임워크 구성, 설치 절차와 연구실별 역할 지침을 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T04:44:36Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T14:58:24Z"}
 sources:
   - id: decisions
     resource: "framework_meta.tsv"
@@ -58,6 +58,12 @@ open-research-factory/
 ### ARC-FRAME-009
 
 시스템은 웹 화면과 [명령줄 도구(CLI)](cli.md)가 같은 서버 API를 통해 연구 현황 조회, 연구 단서 제출과 [수정·삭제](cli.md#sys-cli-023), Inbox 처리와 운영 설정을 수행하도록 해야 한다.
+
+### ARC-FRAME-029
+
+[검토한 변경 원문](hai.md#sys-hai-023)을 한 연결로 전송하는 동안 시스템은 다른 연결의 연구 요청을 전송 완료까지 미루지 않고 처리해야 한다.
+
+변경을 읽는 데 걸리는 시간은 연구자와 무관하다. 예를 들어 사용자가 실험 기록을 내려받는 동안에도 연구자는 관측을 남길 수 있다. [과제 상태 변경](#arc-frame-008)은 실행기가 계속 맡는다.
 
 ### ARC-FRAME-010
 

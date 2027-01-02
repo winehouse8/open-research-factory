@@ -154,7 +154,7 @@ orf list proposals
 
 `orf show T-17`의 `mentions`는 선택 이유에 나온 이전 과제다. `mentioned_by`는 이 번호를 언급한 이후 배정이다. `orf list tasks --related T-17`로 그 배정을 찾을 수 있다. [주 과제와 함께 진행한 조사](../spec/selection.md#arc-pick-074)나 실제 인용과는 다를 수 있다.
 
-보완 이유는 `orf show T-17 --history`처럼 과제 이력에서 찾는다. 이력에 `has_diff`가 표시된 보고의 `seq`가 7이면 `orf show T-17 --diff 7`로 원문을 연다. [당시 검토한 두 커밋의 변경](../spec/hai.md#sys-hai-023)과 보완 이후의 변경을 대조한다.
+보완 이유는 `orf show T-17 --history`처럼 과제 이력에서 찾는다. 이력에 `has_diff`가 표시된 보고의 `seq`가 7이면 `orf show T-17 --diff 7`로 원문 전체를 연다. 큰 변경은 웹에서 파일을 골라 나눠 읽을 수 있다. [당시 검토한 두 커밋의 변경](../spec/hai.md#sys-hai-023)과 보완 이후의 변경을 대조한다.
 
 ## 연구에 기여하기
 

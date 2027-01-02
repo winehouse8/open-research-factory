@@ -326,8 +326,13 @@ else:
                  'x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}, {ref: "EXP-001@1", role: 반례, argument: 1}]\n',
                  '[문헌](../literature/LIT-001.md) [실험](../experiments/EXP-001/experiment.md) [질문](../questions/Q-001.md)')
         self.commit()
-        self.worker("""
-if author:submit('연구자 변경 부분')
+        self.worker(r"""
+if author:
+    path='research/literature/index.md'
+    with open(path,'a') as f:
+        f.write('\n목록 시작\n'+'한글🧪<&>'*3500+'\n목록 끝\n')
+    git('add',path)
+    submit('연구자 변경 부분')
 else:call('agent','approve',*pair,'--checked','--text','판정 사유')
 """)
         self.study()

@@ -104,7 +104,8 @@ fn alert(s: &Value) -> String {
         String::new()
     }
 }
-pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
+pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> (String, bool) {
+    let mut review = false;
     let field = |n: &'static str| {
         req.headers()
             .iter()
@@ -133,6 +134,7 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
     <a href="/?lab={name}&amp;id=proposals">연구 단서</a>
     <a href="/?lab={name}&amp;id=settings">설정</a></nav><p role="alert"></p>"#
             );
+            review = get("diff").is_some();
             content = view(
                 &s,
                 get("id"),
@@ -155,7 +157,99 @@ pub fn page(state: &mut ServerState, req: &Request, addr: &str) -> String {
             );
         }
     }
-    PAGE.replace("<!--content-->", &content)
+    (PAGE.replace("<!--content-->", &content), review)
+}
+// DB에 보존한 판정 당시 원문을 읽는다. 파일명은 표시만 하고 이동에는 쪽 번호만 쓴다.
+fn review_changes(name: &str, data: &Value, cursor: Option<&str>) -> Result<String> {
+    const PAGE_BYTES: usize = 32 * 1024;
+    let task = text(data, "task");
+    let changes = data["diff"].as_str().context("변경 원문 없음")?;
+    let mut starts = vec![0];
+    let mut files = vec![];
+    if changes.len() > PAGE_BYTES {
+        let mut pos = 0;
+        for line in changes.split_inclusive('\n') {
+            let header = line.strip_prefix("diff --git ");
+            let end = pos + line.len();
+            let last = *starts.last().unwrap();
+            if pos > last && (header.is_some() || end - last > PAGE_BYTES) {
+                starts.push(pos);
+            }
+            if let Some(label) = header {
+                let label = label.trim_end();
+                let path = label
+                    .strip_prefix("a/")
+                    .and_then(|pair| pair.split_once(" b/"))
+                    .filter(|(a, b)| a == b)
+                    .map_or(label, |(a, _)| a);
+                files.push((starts.len(), path));
+            }
+            while end - starts.last().unwrap() > PAGE_BYTES {
+                starts.push(changes.floor_char_boundary(starts.last().unwrap() + PAGE_BYTES));
+            }
+            pos = end;
+        }
+    }
+    let page = cursor.unwrap_or("1").parse::<usize>()?;
+    let count = starts.len();
+    anyhow::ensure!(
+        (1..=count).contains(&page),
+        "검토한 변경에 해당 쪽이 없습니다"
+    );
+    let url = format!(
+        "/?lab={name}&amp;id={task}&amp;diff={}&amp;cursor=",
+        data["diff_seq"]
+    );
+    let mut html = format!(
+        r#"<h1>{task} · 검토한 변경</h1><a href="/?lab={name}&amp;id={task}">과제 이력으로 돌아가기</a>"#
+    );
+    let mut nav = String::new();
+    if count > 1 {
+        if !files.is_empty() {
+            write!(
+                html,
+                "<details><summary>변경 파일 {}개</summary>",
+                files.len()
+            )?;
+            const GROUP: usize = 64;
+            let current = files.partition_point(|(i, _)| *i <= page).saturating_sub(1);
+            let begin = current / GROUP * GROUP;
+            if begin > 0 {
+                write!(
+                    html,
+                    r#"<p><a href="{url}{}">이전 파일 목록</a></p>"#,
+                    files[begin - GROUP].0
+                )?;
+            }
+            for (idx, file) in files[begin..].iter().take(GROUP) {
+                write!(
+                    html,
+                    r#"<p><a href="{url}{idx}">{}</a> · {idx}쪽</p>"#,
+                    esc(file)
+                )?;
+            }
+            if let Some((next, _)) = files.get(begin + GROUP) {
+                write!(html, r#"<p><a href="{url}{next}">다음 파일 목록</a></p>"#)?;
+            }
+            write!(
+                html,
+                "</details><p><code>{}</code></p>",
+                esc(files[current].1)
+            )?;
+        }
+        nav.push_str(r#"<p class="diff-pages">"#);
+        if page > 1 {
+            write!(nav, r#"<a rel="prev" href="{url}{}">이전 쪽</a>"#, page - 1)?;
+        }
+        write!(nav, "<span>{page} / {count}쪽</span>")?;
+        if page < count {
+            write!(nav, r#"<a rel="next" href="{url}{}">다음 쪽</a>"#, page + 1)?;
+        }
+        nav.push_str("</p>");
+    }
+    let chunk = &changes[starts[page - 1]..starts.get(page).copied().unwrap_or(changes.len())];
+    write!(html, "{nav}<pre><code>{}</code></pre>{nav}", esc(chunk))?;
+    Ok(html)
 }
 fn view(
     s: &Value,
@@ -388,12 +482,7 @@ fn view(
         Some(task) if task.starts_with("T-") => {
             if let Some(seq) = diff {
                 let d = read(&["show", task, "--diff", seq])?;
-                return Ok(format!(
-                    r#"<h1>{} · 검토한 변경</h1><a href="/?lab={name}&amp;id={}">과제 이력으로 돌아가기</a><pre>{}</pre>"#,
-                    text(&d, "task"),
-                    text(&d, "task"),
-                    text(&d, "diff")
-                ));
+                return review_changes(&name, &d, cursor);
             }
             let t = read(&["show", task, "--history", "--limit", "1000000"])?;
             let action = label(&t["action"]);

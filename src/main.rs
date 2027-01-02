@@ -118,6 +118,8 @@ fn serve(args: &[String]) -> Result<()> {
     io::stdout().flush()?;
     let (send, receive) = std::sync::mpsc::channel::<(Request, String, api::Command, Result<()>)>();
     let mut auto = std::time::Instant::now();
+    // 서버는 판본과 권한을 확정한다. 원문을 전송하는 동안 DB나 실행기를 점유하지 않는다.
+    let mut downloads = Vec::<std::thread::JoinHandle<()>>::new();
     let mut busy = std::collections::HashMap::<String, std::thread::JoinHandle<()>>::new();
     loop {
         let tick = auto.elapsed().as_millis() >= 250;
@@ -134,10 +136,11 @@ fn serve(args: &[String]) -> Result<()> {
         let Some(mut req) = server.recv_timeout(std::time::Duration::from_millis(80))? else {
             continue;
         };
-        let (mime, body) = if req.method() == &Method::Get
+        let (mime, body, review) = if req.method() == &Method::Get
             && req.url().split('?').next() == Some("/")
         {
-            ("text/html", web::page(&mut server_state, &req, &addr))
+            let (body, review) = web::page(&mut server_state, &req, &addr);
+            ("text/html", body, review)
         } else {
             busy.retain(|_, h| !h.is_finished());
             let result = parse(&mut req, &addr).and_then(|(token, mut input)| {
@@ -208,26 +211,45 @@ fn serve(args: &[String]) -> Result<()> {
                 Ok(Reply::Ready(v)) => json!({"ok":true,"data":v}),
                 Err(e) => error(e),
             };
-            ("application/json", data.to_string())
+            let review = data["data"]["diff_seq"].is_u64();
+            ("application/json", data.to_string(), review)
         };
-        let _ = req.respond(
-            Response::from_string(body)
-                .with_header(
-                    Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap(),
-                )
-                .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
-        );
+        if review {
+            // 느린 연결이 붙잡을 수 있는 원문 사본 수를 제한한다.
+            downloads.retain(|job| !job.is_finished());
+            if downloads.len() < 4 {
+                downloads.push(std::thread::spawn(move || deliver(req, mime, body)));
+            } else {
+                let msg = "다른 변경 원문을 전송 중입니다. 잠시 뒤 다시 열어 주세요.";
+                if mime == "text/html" {
+                    deliver(
+                        req,
+                        mime,
+                        format!("<!doctype html><html lang=ko><main>{msg}</main></html>"),
+                    );
+                } else {
+                    respond(req, Err(anyhow::anyhow!(msg)));
+                }
+            }
+        } else {
+            deliver(req, mime, body);
+        }
     }
+}
+fn deliver(req: Request, mime: &str, body: String) {
+    let _ = req.respond(
+        Response::from_string(body)
+            .with_header(
+                Header::from_bytes("Content-Type", format!("{mime}; charset=utf-8")).unwrap(),
+            )
+            .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
+    );
 }
 fn respond(req: Request, value: Result<Value>) {
     let body = value
         .map(|v| json!({"ok":true,"data":v}))
         .unwrap_or_else(error);
-    let _ = req.respond(
-        Response::from_string(body.to_string())
-            .with_header(Header::from_bytes("Content-Type", "application/json").unwrap())
-            .with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()),
-    );
+    deliver(req, "application/json", body.to_string());
 }
 enum Reply {
     Connection(String, api::Command),

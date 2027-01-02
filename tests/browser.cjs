@@ -457,6 +457,22 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     assert(!(await p.content()).includes('+연구자 변경 부분'));
     await link(p,'검토한 변경');
     await text(p,'+연구자 변경 부분');
+    await p.locator('summary').filter({hasText:'변경 파일'}).click();
+    await link(p,'research/literature/index.md');
+    await text(p,'+목록 시작');
+    await fit(p);
+    let file='';
+    for(;;){
+      file+=await p.locator('pre code').textContent();
+      if(!await p.getByRole('link',{name:'다음 쪽'}).count())break;
+      const url=p.url();
+      await link(p,'다음 쪽');
+      await p.waitForURL(u=>u.href!==url);
+    }
+    assert(file.includes('한글🧪<&>'.repeat(3500)+'\n+목록 끝'));
+    await fit(p);
+    await link(p,'이전 쪽');
+    await text(p,'한글🧪');
     await link(p,'과제 이력으로 돌아가기');
     await text(p,'판정 사유');
     await fit(p);

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설과 질문을 비교하고, 선행연구와 인용처를 찾고, 과제 이력을 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T12:14:48Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T14:58:24Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -219,6 +219,8 @@ Director가 제안한 과제에서는 [배정 당시의 전략과 PI의 추가 �
 ### SYS-HAI-023
 
 과제 이력에서 보완 요청이나 판정을 열면 시스템은 [당시 검토한 두 커밋](review.md#arc-review-013)의 변경 내용을 표시해야 한다.
+
+변경이 크면 파일을 골라 필요한 부분부터 읽고, 앞뒤로 이동해 끝까지 확인할 수 있다. [저장한 원문](records.md#arc-store-026)은 그대로 둔다.
 
 ### SYS-HAI-043
 
