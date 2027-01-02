@@ -204,7 +204,7 @@ pub fn codex_session(bin: &Path, author: bool, director: bool, profile: &Value) 
         r#"web_search="live""#,
         "project_doc_max_bytes=0",
         "shell_environment_policy.ignore_default_excludes=true",
-        r#"shell_environment_policy.include_only=["PATH","LANG","HOME","TMPDIR","GIT_*","ORF_BIN","ORF_LAB","ORF_URL","ORF_TOKEN"]"#,
+        r#"shell_environment_policy.include_only=["PATH","LANG","HOME","TMPDIR","PYTHONDONTWRITEBYTECODE","GIT_*","ORF_BIN","ORF_LAB","ORF_URL","ORF_TOKEN"]"#,
     ] {
         cmd.args(["-c", setting]);
     }

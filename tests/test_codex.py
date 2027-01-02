@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-FRAME-028 SYS-HAI-056 SYS-HAI-057 SYS-HAI-058 SYS-CLI-035 SYS-CLI-036 ARC-CLI-001 ARC-FRAME-009 ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
+    @case("3.10b", "ARC-CYCLE-034 ARC-FRAME-028 SYS-HAI-056 SYS-HAI-057 SYS-HAI-058 SYS-CLI-035 SYS-CLI-036 ARC-CLI-001 ARC-FRAME-009 ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         import json
@@ -39,6 +39,8 @@ if sys.argv[-1]=='-':
     sys.exit()
 """+(ROOT/'tests/actor.py').read_text()+"""
 assert sys.argv[1]=='exec' and '--ephemeral' in sys.argv
+assert os.environ['PYTHONDONTWRITEBYTECODE']=='1'
+assert any(a.startswith('shell_environment_policy.include_only=') and '"PYTHONDONTWRITEBYTECODE"' in a for a in sys.argv)
 assert 'web_search="live"' in sys.argv and 'shell_tool' not in sys.argv
 assert 'default_permissions="orf"' in sys.argv and 'permissions.orf.network.enabled=true' in sys.argv
 assert 'agent context' in sys.argv[-1] and ctx['instructions']['extra']=='추가 안내'

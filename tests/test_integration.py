@@ -909,6 +909,22 @@ else:
         self.start()
         self.assertFalse(copy.exists())
 
+    @case('2.27b','ARC-CYCLE-034')
+    def test_python_import_does_not_retain_finished_copy(self):
+        self.seed()
+        self.worker("""
+if author:
+    sp.run(['python3','-c','import csv,json,sys; assert sys.dont_write_bytecode'],check=True)
+    submit()
+else:
+    call('agent','approve',*pair,'--checked','--text','검토 완료')
+""")
+        self.study()
+        self.run_agent('write','assigned')
+        self.run_agent('review','done')
+        self.start()
+        self.assertFalse((self.base/'state/copies/demo/T-1').exists())
+
     @case('2.28','ARC-CYCLE-020 ARC-CYCLE-032 SYS-CYCLE-019')
     def test_fetch_interruption(self):
         self.seed()

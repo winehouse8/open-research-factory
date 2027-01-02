@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 한 사이클"
 description: "다음 연구 선택부터 검토와 기록까지 한 과제에서 무엇을 이어받는지 설명한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T03:52:12Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T04:34:27Z"}
 sources:
   - id: decisions
     resource: "cycle_meta.tsv"
@@ -123,6 +123,13 @@ T-1이 끝남 → 그때의 판정과 보류 여부로 H-1의 다음 연구 기�
 ### ARC-CYCLE-034
 
 과제가 [완료](#arc-cycle-010)되거나 취소되면 시스템은 미반영 작업이 안전하게 보존된 경우에만 작업 사본을 정리해야 한다.
+
+작업 사본에 이미 남아 있는 파일은 이름만으로 삭제 여부를 정하지 않는다.
+
+```text
+기본 설정으로 Python 모듈을 읽음 → 새 bytecode cache를 쓰지 않는다.
+작업자가 미등록 파일을 남김 → 확장자가 .pyc여도 작업 사본을 보존한다.
+```
 
 ### SYS-CYCLE-003
 

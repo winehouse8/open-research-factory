@@ -541,6 +541,7 @@ impl Runtime {
             }
         };
         cmd.current_dir(work)
+            .env("PYTHONDONTWRITEBYTECODE", "1")
             .env("HOME", work)
             .env("TMPDIR", work)
             .env("GIT_CONFIG_GLOBAL", "/dev/null")

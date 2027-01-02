@@ -406,7 +406,7 @@ exec /usr/bin/git "$@"
         self.seed()
         self.worker("""
 if author:
-    Path('scratch').write_text('미등록 메모')
+    Path('scratch.pyc').write_text('미등록 메모')
     submit()
 else:
     call('agent','approve',*pair,'--checked','--text','검토 완료')
@@ -415,7 +415,7 @@ else:
         self.run_agent('write','assigned')
         self.run_agent('review','done')
         copy=self.base/'state/copies/demo/T-1'
-        note=copy/'scratch'
+        note=copy/'scratch.pyc'
         self.assertEqual(note.read_text(),'미등록 메모')
 
         # 완료된 작업 사본에 대해 서버가 Git을 부르는 횟수만 센다.
