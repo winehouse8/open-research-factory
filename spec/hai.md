@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설과 질문을 비교하고, 선행연구와 인용처를 찾고, 과제 이력을 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T05:39:16Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T08:14:18Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -246,7 +246,7 @@ Director가 제안한 과제에서는 [배정 당시의 전략과 PI의 추가 �
 
 에이전트가 PI에게 정보·권한·판단을 요청하면 시스템은 Inbox에 요청과 그 근거를 함께 표시해야 한다.
 
-Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [Director의 논문 작성 제안](mandate.md#sys-goal-016)은 근거로 든 연구 기록에 연결한다.
+Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [논문 작성 제안](mandate.md#sys-goal-016)은 Novelty와 Importance를 구분해 보여 주고 추천한 과제와 제안 당시 근거 원문에 연결한다.
 
 ### SYS-HAI-016
 

@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T07:19:25Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T08:14:18Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -69,7 +69,7 @@ Director가 새로 실행되면 시스템은 [PI의 현재 방향](mandate.md#sy
 
 실험 종료 요약에는 [시도 ID](methods.md#arc-exp-003)를 포함한다. 같은 실험을 여러 번 수행해도 그 관측의 출처를 바로 찾을 수 있다.
 
-Director는 답이 바뀐 질문, 예상과 달랐던 결과, [전제가 반증된 논증](evidence.md#sys-evid-020)과 아직 풀리지 않은 반례를 살핀다.
+병합된 결과에는 최종 제출본의 [후속 질문이나 판단](cycle.md#sys-cycle-014) 요약과 [독립 추천](mandate.md#sys-goal-026)이 있으면 해당 결과 ID를 함께 보여 준다. Director는 답이 바뀐 질문, 예상과 달랐던 결과, [전제가 반증된 논증](evidence.md#sys-evid-020)과 아직 풀리지 않은 반례를 살핀다.
 
 ### SYS-PICK-061
 
@@ -93,7 +93,7 @@ Director가 새 과제를 제안하면 시스템은 네 활동 중 하나, 그�
 
 관련 과제의 [검토된 결과](records.md#arc-store-001)가 있으면 시스템은 Director가 처음 알아내려던 것과 실제로 알아낸 것을 대조해 연구 전략을 유지하거나 바꿀 이유를 밝히도록 해야 한다.
 
-예상이 틀린 경우와 실험으로 두 설명을 구분할 수 없었던 경우를 구별한다. 같은 질문을 계속 연구한다면 이번에는 무엇을 더 알 수 있는지 설명한다. 최종 목표에 다가가기 위해 다음으로 알아낼 일을 [연구실 전략](records.md#arc-store-027)으로 정한다.
+예상이 틀린 경우와 실험으로 두 설명을 구분할 수 없었던 경우를 구별한다. 결과에서 나온 [후속 질문](cycle.md#sys-cycle-014)을 다른 연구 기회와 비교한다. 같은 질문을 계속 연구한다면 이번에는 무엇을 더 알 수 있는지 설명한다. 최종 목표에 다가가기 위해 다음으로 알아낼 일을 [연구실 전략](records.md#arc-store-027)으로 정한다.
 
 여러 연구가 같은 측정법을 썼다면 그 방법의 한계도 공유하는지 살핀다. 핵심 설명을 구별할 수 없었다면 같은 비교를 확대하기 전에 어떤 관측이 의문을 해소할지 제시한다.
 

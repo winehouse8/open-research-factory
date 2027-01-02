@@ -48,6 +48,25 @@ pub struct Task {
 pub const WORKSPACE_BLOCKED: &str =
     "작업 사본을 열 수 없습니다 · 해당 과제의 Git 작업 폴더를 복원하면 자동으로 재개합니다";
 impl Task {
+    // 병합 전에 판본이 바뀌면 앞선 승인의 추천은 이어받지 않는다.
+    pub fn paper_candidate(&self) -> Option<&str> {
+        if !self.done() {
+            return None;
+        }
+        let review = &self
+            .history
+            .iter()
+            .rev()
+            .find(|e| e["event"] == "report" && e["role"] == crate::api::REVIEWER)?["detail"];
+        if review["decision"] == "approve"
+            && review["base"] == self.base
+            && review["submitted"].as_str() == self.submitted.as_deref()
+        {
+            review["paper"].as_str()
+        } else {
+            None
+        }
+    }
     pub fn report_for(&self, submitted: &str) -> Option<&Value> {
         self.history
             .iter()
@@ -218,11 +237,20 @@ pub fn crash(point: &str) {
     }
 }
 #[derive(Serialize, Deserialize)]
+pub struct Paper {
+    pub review: String,
+    pub novelty: String,
+    pub importance: String,
+}
+
+#[derive(Serialize, Deserialize)]
 pub struct Request {
     pub id: String,
     pub task: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub paper: Option<Paper>,
     pub text: String,
     pub reason: String,
     pub resume: String,
@@ -634,6 +662,7 @@ impl Lab {
                     id: id.clone(),
                     task: Some(task.id.clone()),
                     commit: None,
+                    paper: None,
                     text: need(&o, "text")?.into(),
                     reason: need(&o, "reason")?.into(),
                     resume: need(&o, "resume")?.into(),
@@ -742,7 +771,10 @@ impl Lab {
                     [base, sha, rest @ ..] => (*base, *sha, rest),
                     _ => anyhow::bail!("검토한 판본 지정 필요 · --current 또는 기준ID 제출ID"),
                 };
-                let o = options(rest, &["text", "reason", "checked", "advice", "preview"])?;
+                let o = options(
+                    rest,
+                    &["text", "reason", "checked", "advice", "preview", "paper"],
+                )?;
                 ensure!(
                     base == task.base && Some(sha) == task.submitted.as_deref(),
                     "현재 판본 쌍 필요 · agent context에서 검토할 변경을 확인하고 --current를 사용하세요"
@@ -766,7 +798,20 @@ impl Lab {
                 if let Some(note) = o.get("advice") {
                     task.event("advice", json!({"text":note,"commit":sha}));
                 }
-                let detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
+                let mut detail = json!({"decision":op,"base":base,"submitted":sha,"reason":o.get("reason"),"checked":o.contains_key("checked"),"text":need(&o,"text")?});
+                if let Some(&id) = o.get("paper") {
+                    ensure!(approved, "승인할 때만 논문 추천 가능");
+                    let docs =
+                        store::load(root, task.candidate.as_deref().context("검토 판본 필요")?)?;
+                    let doc = docs.get(id).context("추천할 핵심 결과 ID 필요")?;
+                    ensure!(
+                        docs.last_edit.get(&doc.path) == Some(&0)
+                            && (matches!(doc.kind(), "Hypothesis" | "Experiment")
+                                || doc.kind() == "Question" && doc.meta["x-rf-answer"].is_string()),
+                        "이번에 변경한 가설, 실험 또는 답이 있는 질문만 추천할 수 있습니다"
+                    );
+                    detail["paper"] = json!(id);
+                }
                 finish = Some((
                     if approved {
                         Stage::Approved

@@ -3,7 +3,7 @@ use crate::{
     api::{DIRECTOR, Lab},
     control::{options, page},
     store,
-    task::Request,
+    task::{Paper, Request},
 };
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
@@ -114,6 +114,10 @@ impl Lab {
                 if reviewed {
                     item["question"] = brief(&t.choice["question"]);
                     item["limit"] = brief(&report["study"]["limit"]);
+                    item["next"] = brief(&report["study"]["next"]);
+                    if let Some(id) = t.paper_candidate() {
+                        item["paper"] = json!(id);
+                    }
                 }
                 changes.push(item);
             }
@@ -184,6 +188,12 @@ impl Lab {
             json!({"id":"R-0","text":"새 연구 배정 보류","reason":reason,"resume":resume,"basis":self.basis(commit)}),
         );
     }
+    fn director_updates(&self) -> Vec<Value> {
+        let mut changes = self.updates(&self.seen);
+        // 관측이 연달아 도착해도 검토를 마친 결과부터 보여 준다. 다음 쪽도 같은 순서를 쓴다.
+        changes.sort_by_key(|u| u["reviewed"] != true);
+        changes
+    }
     pub fn director_context(&self, root: &Path, commit: &str) -> Result<Value> {
         let records = store::load(root, commit)?;
         let ongoing:Vec<_>=self.tasks.iter().filter(|t|!t.done()).map(|t|json!({"id":t.id,"target":t.target,"role":t.role,"stage":t.stage,"action":t.action,"question":t.choice["question"],"problem":t.problem})).collect();
@@ -194,7 +204,7 @@ impl Lab {
             .filter(|p| !p.cancelled)
             .map(|p| p.view(false))
             .collect();
-        let changes = self.updates(&self.seen);
+        let changes = self.director_updates();
         let mut summary = json!({"role":DIRECTOR,"provider":self.settings.provider,"commit":commit,"slots":self.vacancies(),"scope":self.settings.scope,
        "research_goal":store::research_goal(root,commit)?,"instructions":self.settings.instructions(DIRECTOR)?,
        "recent":self.recent(),"ongoing":page(ongoing,&opts)?,
@@ -281,7 +291,7 @@ impl Lab {
             ["agent", "context"] | ["agent", "context", "--summary"] => Ok(ctx["summary"].clone()),
             ["show" | "list" | "status", ..] => self.role_read(name, root, args, DIRECTOR),
             ["agent", "updates", rest @ ..] => page(
-                self.updates(&self.seen),
+                self.director_updates(),
                 &options(rest, &["limit", "cursor"])?,
             ),
             ["agent", "strategy", "--text", text] => {
@@ -337,9 +347,44 @@ impl Lab {
                 Ok(json!({"deferred":true}))
             }
             ["agent", "paper", rest @ ..] => {
-                let o = options(rest, &["text", "reason", "sources", "preview"])?;
+                let o = options(
+                    rest,
+                    &[
+                        "text",
+                        "reason",
+                        "sources",
+                        "preview",
+                        "review",
+                        "novelty",
+                        "importance",
+                    ],
+                )?;
                 let title = o.get("text").context("논문 제안 필요")?.trim();
-                let reason = o.get("reason").context("기여와 반론 및 한계 필요")?;
+                let reason = o
+                    .get("reason")
+                    .context("검증 근거와 핵심 반론 및 한계 필요")?;
+                let review = *o.get("review").context("--review 추천한 과제 ID 필요")?;
+                let task = self
+                    .tasks
+                    .iter()
+                    .find(|t| t.id == review)
+                    .context("추천 과제 없음")?;
+                let result = task
+                    .paper_candidate()
+                    .context("독립 추천을 받은 병합 결과가 없습니다. 후속 연구를 검토하세요")?;
+                let paper = Paper {
+                    review: review.to_owned(),
+                    novelty: o
+                        .get("novelty")
+                        .context("--novelty 가장 가까운 연구를 넘어선 발견 필요")?
+                        .trim()
+                        .into(),
+                    importance: o
+                        .get("importance")
+                        .context("--importance 현재 결과로 달라질 결정 필요")?
+                        .trim()
+                        .into(),
+                };
                 let commit = store::head(root)?;
                 ensure!(
                     basis["version"] == self.settings.version && basis["commit"] == commit,
@@ -362,10 +407,34 @@ impl Lab {
                     );
                     related.push(id.to_string());
                 }
+                ensure!(
+                    related.iter().any(|id| id == result),
+                    "추천 결과 {result}를 근거에 포함하세요"
+                );
+                let merge = task
+                    .candidate
+                    .as_ref()
+                    .and_then(|sha| records.commits.get(sha))
+                    .context("추천 판본이 현재 main에 없습니다")?;
+                ensure!(
+                    records.last_edit.get(&records[result].path) == Some(merge),
+                    "추천한 결과의 판본이 바뀌었습니다"
+                );
+                ensure!(
+                    related.iter().any(|id| {
+                        let doc = &records[id];
+                        doc.kind() == "Literature"
+                            && doc.meta["x-rf-results"]
+                                .as_array()
+                                .is_some_and(|v| !v.is_empty())
+                    }),
+                    "비교 결과가 있는 선행연구 LIT 기록을 포함하세요"
+                );
                 if let Some(old) = self.requests.values().find(|r| {
-                    r.task.is_none()
-                        && r.text == title
-                        && (r.commit.as_ref() == Some(&commit) || r.reason == **reason)
+                    r.paper.as_ref().is_some_and(|p| p.review == review)
+                        || (r.task.is_none()
+                            && r.text == title
+                            && (r.commit.as_ref() == Some(&commit) || r.reason == **reason))
                 }) {
                     return Ok(json!(old));
                 }
@@ -373,6 +442,7 @@ impl Lab {
                 let r = Request {
                     id: id.clone(),
                     task: None,
+                    paper: Some(paper),
                     text: title.into(),
                     reason: reason.to_string(),
                     resume: "연구 계속".into(),

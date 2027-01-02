@@ -77,3 +77,5 @@ D-0322	SYS-PICK-059,ARC-PICK-060	Codex	변경 · D-0294의 최근 선택에 과�
 D-0332	ARC-PICK-071	PI	→ methods_meta.tsv
 D-0335	ARC-PICK-069	Codex	→ cycle_meta.tsv
 D-0345	ARC-PICK-066	Codex	변경 · D-0284에서 배정 전에 전략 제출이나 보류가 거절되면 이유가 사라졌다. 같은 이력에 판단 기준이 달라진 시점과 이유를 남긴다.
+D-0347	ARC-PICK-069	Codex	→ mandate_meta.tsv
+D-0348	ARC-PICK-069,ARC-PICK-071	PI	→ cycle_meta.tsv

@@ -259,8 +259,22 @@ fn view(
                 };
                 write!(
                     html,
-                    r#"<section><small>{rid}</small><h2>{}</h2><p>{}</p><p>{}</p>"#,
-                    text(item, "text"),
+                    r#"<section><small>{rid}</small><h2>{}</h2>"#,
+                    text(item, "text")
+                )?;
+                let paper = &item["paper"];
+                if paper.is_object() {
+                    let review = text(paper, "review");
+                    write!(
+                        html,
+                        r#"<p><b>Novelty</b> · 무엇이 새로운가?</p><p>{}</p><p><b>Importance</b> · 어떤 결정이 달라지는가?</p><p>{}</p><p><b>검증 근거와 남은 한계</b> · <a href="/?lab={name}&amp;id={review}">{review} 검토 기록</a></p>"#,
+                        text(paper, "novelty"),
+                        text(paper, "importance")
+                    )?;
+                }
+                write!(
+                    html,
+                    "<p>{}</p><p>{}</p>",
                     text(item, "reason"),
                     text(item, "resume")
                 )?;
@@ -566,6 +580,9 @@ fn view(
                         "<p><b>검토한 다른 설명</b> {}</p>",
                         text(detail, "alternative")
                     )?;
+                }
+                if detail["paper"].is_string() {
+                    write!(html, "<p><b>논문 추천</b> · {}</p>", text(detail, "paper"))?;
                 }
                 for field in ["reason", "test", "text", "source", "resume"] {
                     if detail[field].is_string() {

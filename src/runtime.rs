@@ -170,6 +170,7 @@ impl Runtime {
                             id: id.clone(),
                             task: Some(task.id.clone()),
                             commit: None,
+                            paper: None,
                             text: "역할 실행 환경을 점검해 주세요".into(),
                             reason: format!("{} 연속 종료 · {reason}", task.role),
                             resume: "실행 환경 점검 후 답변".into(),

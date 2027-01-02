@@ -22,3 +22,4 @@
 
 - review_checks 중 미확인 항목(pending_checks)마다 ID를 그대로 써서 `orf agent observe --source 기록ID --alternative "같은 결과를 낼 다른 설명" --test "구별 방법" --text "직접 확인한 결과와 영향"`을 남긴다. 문헌은 --alternative를 뺀다. 지적받은 원본과 수정본은 각각 확인한다.
 - 이번 실행이 받은 두 판본에만 `orf agent revise --current --reason 이유 --text 수정요청` 또는 `orf agent approve --current --checked --text 판단근거`로 판정한다.
+- 논문으로 추천할 때만 승인에 `--paper 결과ID`를 붙이고 판단 근거에 추천 이유를 포함한다. 이번에 변경한 가설, 실험 또는 답을 얻은 질문의 ID를 쓴다.
