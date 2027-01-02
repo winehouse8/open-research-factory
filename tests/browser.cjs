@@ -498,9 +498,22 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await p.locator('[data-cmd="reply R-1"]').getByText('거절').click();
     await text(p,'답변 완료 · 거절');
     assert.equal(await p.locator('.badge').innerText(),'1');
+ }else if(x.scenario==='task-state'){
+    for(const v of [p,await open(1280,x.read)]){
+       await switchTo(v,'과제 이력');
+       const state=v.locator('.task-state');
+       assert.deepEqual(await state.allInnerTexts(),['검토자']);
+       assert.equal((await v.locator('.entry').innerText()).split('검토자').length,2);
+       await fit(v);
+       await v.locator('.entry a').first().click();
+       await v.locator('h1').filter({hasText:'T-1'}).waitFor();
+       assert.deepEqual(await state.allInnerTexts(),['검토자']);
+       await fit(v);
+    }
  }else if(x.scenario==='inbox'){
     await link(p,'받은 편지함');
     await text(p,'접근 필요');
+    assert.deepEqual(await p.locator('.task-state').allInnerTexts(),['대기','대기']);
     await text(p,'자료 부족');
     await text(p,'원문 확인 후 재개');
     assert.equal(await p.locator('a[href*="id=T-1"]').count(),2);

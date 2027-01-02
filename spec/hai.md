@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T04:16:29Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T04:35:39Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -183,7 +183,9 @@ HAI에서 연구 목적을 열면 시스템은 PI가 원본을 찾을 수 있도
 
 과제 탭을 열면 시스템은 각 과제의 연구 대상과 [담당자의 실행 상태](cycle.md#sys-cycle-003)를 이력을 펼치기 전에 표시해야 한다.
 
-진행 중인 일과 완료된 이력을 구분한다. 질문과 가설의 Revisit은 대상의 종류로 구별한다. 같은 질문을 맡은 두 사람은 [각자 확인할 의문](selection.md#arc-pick-068)으로 구분한다. 막힌 일은 [원인과 재개 조건](cycle.md#sys-cycle-019)을 보여 준다. [선택 이유](#sys-hai-007)는 해당 과제를 열어 확인한다.
+실행 중에는 일하는 역할 이름을, 실행 전에는 인계 중인지 다음 담당자가 시작할 차례를 기다리는지 표시한다. 완료한 과제는 완료로 표시한다. 한 과제의 현재 상태는 한 번만 보여 준다. [과제 상세](#sys-hai-006)와 [받은 편지함](#sys-hai-018)도 같은 표시를 쓴다.
+
+질문과 가설의 Revisit은 대상의 종류로 구별한다. 같은 질문을 맡은 두 사람은 [각자 확인할 의문](selection.md#arc-pick-068)으로 구분한다. 막힌 일은 [원인과 재개 조건](cycle.md#sys-cycle-019)을 보여 준다. [선택 이유](#sys-hai-007)는 해당 과제를 열어 확인한다.
 
 ### SYS-HAI-006
 

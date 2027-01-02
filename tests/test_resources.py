@@ -373,13 +373,20 @@ wait_for_input('확인')
         self.study()
         self.run_agent('invalid','assigned')
 
-    @case("5.10c","ARC-STORE-025 ARC-RUN-014")
+    @case("5.10c","ARC-STORE-025 ARC-RUN-014 SYS-HAI-046")
     def test_disabled_while_running(self):
+        from lab import READ
+        from urllib.request import Request,urlopen
+        def check(kind,state):
+            req=Request(self.url+'/?lab=demo&id=T-1',headers={'Authorization':'Bearer '+READ})
+            with urlopen(req,timeout=4) as res:
+                self.assertIn(f'data-state="{kind}">{state}</span>',res.read().decode())
         self.seed()
-        self.worker(PLAN+"""
+        self.worker(PLAN+f"""
 a=begin()
 observe('점유')
-while call('show','H-001')['active']:time.sleep(.05)
+deadline=time.monotonic()+15
+while not Path({str(self.base/'stop')!r}).exists() and time.monotonic()<deadline:time.sleep(.05)
 end(a,'중단')
 begin(fail=True)
 call('agent','report','--text','재시작 불허')
@@ -388,7 +395,11 @@ call('agent','report','--text','재시작 불허')
         self.pulse('start')
         self.await_task(lambda t:t['history'][-1]['event']=='observation')
         self.cli('set','active','H-001','false')
-        self.await_task(lambda t:t['history'][-1]['event']=='report')
+        self.await_task(lambda t:t['problem'] and t['run'])
+        check('active','연구자')
+        (self.base/'stop').touch()
+        self.await_task(lambda t:t['history'][-1]['event']=='report' and not t['run'])
+        check('pending','대기')
         self.assertEqual(self.cli('list','attempts')['total'],1)
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
 

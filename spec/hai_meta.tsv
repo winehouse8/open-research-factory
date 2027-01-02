@@ -58,3 +58,4 @@ D-0326	SYS-HAI-019	Codex	→ execution_meta.tsv
 D-0333	SYS-HAI-007,SYS-HAI-019	Codex	→ execution_meta.tsv
 D-0334	SYS-HAI-056,SYS-HAI-057,SYS-HAI-058	PI	추가. "모델과 effort 를 HAI 화면에서 확인뿐만 아니라 수정도 할 수 있게 고쳐야 되고 수정할 수 있는 목록은 드롭다운으로 있어야 돼." "너도 알다시피 API를 만들고 그 같은 API를 HAI 웹에서도 쓰고 CLI에서도 써야 되는 구조인 거 알지?"
 D-0336	SYS-HAI-059,SYS-HAI-044	Codex	추가·변경. 첫 배정 전에 과제가 0건이어도 Director가 실행 중임을 표시한다. D-0303의 안내에서 초안 작성과 전략 확정을 구분한다.
+D-0338	SYS-HAI-046,SYS-HAI-006,SYS-HAI-018	PI	변경. D-0300의 과제 목록에서 중복 상태를 없애고 현재 일하는 역할과 인계를 구분한다. "그냥 저기에 어떤 에이전트가 작업중인지를 적어주는게 통일성있고좋지 않아?"

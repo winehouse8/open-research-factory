@@ -26,6 +26,23 @@ fn usage(v: &Value) -> &'static str {
         "미사용"
     }
 }
+// 담당자가 정해져도 실행을 시작하기 전에는 대기로 보여 준다.
+fn task_state(t: &Value) -> String {
+    let stage = t["stage"].as_str().unwrap_or("");
+    let (kind, title) = match stage {
+        "done" => ("done", "완료".into()),
+        "approved" => ("pending", "승인 · 반영 대기".into()),
+        "running" if t["run"].is_number() => ("active", label(&t["role"])),
+        _ if t["problem"].is_string() => ("pending", "대기".into()),
+        "assigned" | "running" => ("pending", format!("{} 대기", label(&t["role"]))),
+        "register" | "review" | "revise" => ("pending", "인계 중".into()),
+        _ => ("pending", label(&t["stage"])),
+    };
+    format!(
+        r#"<span class="pill task-state" data-state="{kind}">{}</span>"#,
+        esc(&title)
+    )
+}
 fn label(v: &Value) -> String {
     match v.as_str().unwrap_or("") {
         "researcher" => "연구자",
@@ -246,7 +263,7 @@ fn view(
                     write!(
                         html,
                         r#"<div class="meta"><a href="/?lab={name}&amp;id={tid}">{tid}</a> · 과제 {}</div>{}"#,
-                        label(&t["stage"]),
+                        task_state(&t),
                         alert(&t["problem"])
                     )?;
                 }
@@ -361,10 +378,10 @@ fn view(
             let target = text(&t, "target");
             write!(
                 html,
-                r#"<div class="top"><h1>{} · {action} {target}</h1><span class="pill">{}</span></div>
+                r#"<div class="top"><h1>{} · {action} {target}</h1>{}</div>
     <p>{}</p>{}<section><h2>선택 근거</h2><p>설정 {}판 · {}</p>"#,
                 text(&t, "id"),
-                label(&t["stage"]),
+                task_state(&t),
                 text(&t, "condition"),
                 alert(&t["problem"]),
                 t["choice"]["version"],
@@ -670,20 +687,14 @@ fn view(
                 for t in tasks["items"].as_array().into_iter().flatten().rev() {
                     write!(
                         html,
-                        r#"<div class="entry"><div class="row"><a href="/?lab={name}&amp;id={}">{} · {} {}</a><b>{}</b></div>
-       <p>{}</p><small>{} · {}</small>{}</div>"#,
+                        r#"<div class="entry"><div class="row"><a href="/?lab={name}&amp;id={}">{} · {} {}</a>{}</div>
+       <p>{}</p>{}</div>"#,
                         text(t, "id"),
                         text(t, "id"),
                         label(&t["action"]),
                         text(t, "target"),
-                        label(&t["stage"]),
+                        task_state(&t),
                         text(&t["choice"], "question"),
-                        label(&t["role"]),
-                        if t["problem"].is_string() {
-                            "대기".into()
-                        } else {
-                            label(&t["stage"])
-                        },
                         alert(&t["problem"])
                     )?;
                 }

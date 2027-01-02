@@ -34,6 +34,9 @@ nav{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px;margin-bottom:20px}
 nav a{font-weight:550;text-decoration:none;padding:4px 0;overflow-wrap:anywhere}
 nav a:hover,.question a:hover,.tags a:hover,.claim-link:hover .title{text-decoration:underline}
 a,button,summary{touch-action:manipulation;scroll-margin-top:52px}
+.task-state{display:inline-block;flex:none;letter-spacing:0}
+.task-state[data-state=pending]{color:#77500c;background:#fff1d4}
+.task-state[data-state=done]{color:#445357;background:#e9eeee}
 .overview{gap:4px;flex-wrap:wrap}
 .overview h1{display:flex;gap:10px;align-items:center}
 .overview .pill{letter-spacing:0}

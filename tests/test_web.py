@@ -239,6 +239,46 @@ call('agent','report','--text','대기')
         self.assertIsNone(self.task()['problem'])
         self.assertEqual(len([e for e in self.task()['history'] if e['event']=='reply']),2)
 
+    @case("6.02e","SYS-HAI-046 SYS-HAI-006 SYS-CYCLE-003 SYS-HAI-014")
+    def test_role_and_handoff(self):
+        from urllib.request import Request,urlopen
+        def check(state):
+            for route in ('tasks','T-1'):
+                req=Request(self.url+'/?lab=demo&id='+route,headers={'Authorization':'Bearer '+READ})
+                with urlopen(req,timeout=4) as res:
+                    page=res.read().decode()
+                self.assertIn('class="pill task-state"',page)
+                self.assertIn('>'+state+'</span>',page)
+                self.assertNotIn('연구자 · 진행 중',page)
+                self.assertNotIn('검토자 · 배정',page)
+
+        self.seed()
+        self.worker(f"""
+gate=Path({str(self.base)!r})/('write' if author else 'review')
+deadline=time.monotonic()+25
+while not gate.exists() and time.monotonic()<deadline:
+    time.sleep(.05)
+if author:submit()
+else:call('agent','approve',*pair,'--checked','--text','검토 완료')
+""")
+        self.study()
+        check('연구자 대기')
+        self.pulse('write')
+        check('연구자')
+        self.cli('set','mode','paused')
+        (self.base/'write').touch()
+        self.await_task(lambda t:t['stage']=='review')
+        check('인계 중')
+        self.cli('set','mode','running')
+        self.await_task(lambda t:t['stage']=='assigned')
+        check('검토자 대기')
+        self.pulse('review')
+        check('검토자')
+        browser(self,'task-state')
+        (self.base/'review').touch()
+        self.await_task(lambda t:t['stage']=='done')
+        check('완료')
+
     @case("6.02b","SYS-HAI-007 SYS-CYCLE-007 SYS-CYCLE-014")
     def test_full_report(self):
         from urllib.request import Request,urlopen
