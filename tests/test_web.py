@@ -213,7 +213,7 @@ else:
         self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
         self.assertEqual(self.cli('list','literature')['items'][0]['id'],'LIT-1-1')
 
-    @case("6.01i","SYS-CLI-039 SYS-CLI-038 SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013 ARC-STORE-017")
+    @case("6.01i","SYS-STORE-024 SYS-CLI-039 SYS-CLI-038 SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013 ARC-STORE-017")
     def test_connections(self):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1, R2]\nx-rf-causal: [{cause: 예시 추가, effect: 새 문제의 오답 감소, result: R1}]\n','첫 자료')
@@ -278,7 +278,14 @@ else:
         self.assertNotIn('EXP-001',graph('LIT-001','^인용/질문'))
         self.assertIn('발상→LIT-001@1#R2',graph('LIT-001','^인용/질문'))
         self.assertIn('반례→',graph('H-001','전제/^반례'))
+        self.assertNotIn('R1 예시 추가',graph('H-001','발상'))
         self.assertIn('경로 없음',graph('H-001','발상/^반례'))
+        self.cli('set','active','LIT-001','false')
+        limited=graph('Q-001','^질문')
+        self.assertNotIn('\nLIT-001@',limited)
+        self.assertIn('사용 제한 · 비활성 · LIT-001',limited)
+        self.cli('set','active','LIT-001','true')
+        self.assertNotIn('사용 제한',graph('Q-001','^질문'))
         self.assertIn('경로 없음',graph('Q-001','질문'))
         for bad in ('전제/','^^반례','인용*','유사','^질문//발상'):
             self.cli('show','graph','Q-001',bad,fail=True)

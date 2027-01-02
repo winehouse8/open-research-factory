@@ -172,21 +172,24 @@ impl Lab {
                 if m["x-rf-hold"] == true {
                     parts.push("보류".into());
                 }
-                if restricted.contains_key(id) {
-                    parts.push("사용 제한".into());
+                if let Some(cause) = restricted.get(id) {
+                    parts.push(format!("사용 제한 · 비활성 · {cause}"));
                 }
                 if !records.provenance[id].changes.is_empty() {
                     parts.push("근거 변경".into());
                 }
                 parts.extend(links.remove(id.as_str()).unwrap_or_default());
-                for pair in m["x-rf-causal"].as_array().into_iter().flatten() {
-                    let result = pair["result"].as_str().unwrap_or("");
-                    parts.push(format!(
-                        "{} {} ?→ {}",
-                        result,
-                        pair["cause"].as_str().unwrap(),
-                        pair["effect"].as_str().unwrap()
-                    ));
+                // 경로를 지정하면 다른 결과를 설명하는 인과 주석은 함께 내보내지 않는다.
+                if args.len() < 2 {
+                    for pair in m["x-rf-causal"].as_array().into_iter().flatten() {
+                        let result = pair["result"].as_str().unwrap_or("");
+                        parts.push(format!(
+                            "{} {} ?→ {}",
+                            result,
+                            pair["cause"].as_str().unwrap(),
+                            pair["effect"].as_str().unwrap()
+                        ));
+                    }
                 }
                 lines.push(
                     parts
