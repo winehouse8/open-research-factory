@@ -4,7 +4,7 @@ from test_web import browser
 
 
 class NativeAgent(Lab):
-    @case("3.10b", "ARC-CYCLE-034 ARC-FRAME-028 SYS-HAI-056 SYS-HAI-057 SYS-HAI-058 SYS-CLI-035 SYS-CLI-036 ARC-CLI-001 ARC-FRAME-009 ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
+    @case("3.10b", "ARC-CYCLE-034 ARC-RUN-015 ARC-FRAME-028 SYS-HAI-056 SYS-HAI-057 SYS-HAI-058 SYS-CLI-035 SYS-CLI-036 ARC-CLI-001 ARC-FRAME-009 ARC-FRAME-025 SYS-METHOD-007 SYS-METHOD-003 ARC-REVIEW-023 ARC-FRAME-015 ARC-FRAME-016 ARC-CYCLE-001 ARC-FRAME-013 ARC-METHOD-006 SYS-METHOD-001 ARC-EVID-004 SYS-EXP-008 ARC-EVID-023 SYS-CYCLE-041")
     def test_codex_worker(self):
         self.seed()
         import json
@@ -58,6 +58,8 @@ if author:
     assert all(k in boot for k in ('refs/orf/base','agent guide experiment','확인한 내용과 남은 의문','새 질문·가설을 추가','같은 제출본'))
     experiment=call('agent','guide','experiment')['text']
     assert all(k in experiment for k in ('agent start','--gap','--previous','본 측정 전에','agent observe --source 시도ID','agent finish','--outcome','equal_columns'))
+    assert all(k in experiment for k in ('같은 도구','종료(ended)','대신 보내지 않는다'))
+    assert 'agent execution' not in experiment
     assert all(k not in str(ctx['instructions']) for k in ('--gap','--previous','--criterion','--outcome'))
     assert call('agent','guide')['text']==guide
 else:
