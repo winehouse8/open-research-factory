@@ -15,17 +15,21 @@ class Science(Lab):
         self.assertEqual(a['submitted'],b['submitted'])
         return b
 
-    @case("3.13", "ARC-PICK-005 SYS-PICK-006 SYS-PICK-025 SYS-METHOD-001 ARC-METHOD-002 ARC-METHOD-005 ARC-METHOD-006")
+    @case("3.13", "SYS-CLI-038 SYS-CLI-039 ARC-PICK-005 SYS-PICK-006 SYS-PICK-025 SYS-METHOD-001 ARC-METHOD-002 ARC-METHOD-005 ARC-METHOD-006")
     def test_design(self):
         self.seed()
-        self.doc('EXP-001','','대조군에서 효과 없음')
+        self.doc('EXP-001','x-rf-uses: [{ref: "H-001@1", role: 발상}]\n',
+                 '[가설](../../hypotheses/H-001.md) 대조군에서 효과 없음')
         self.commit()
         t=self.one("""
 if author:
     guide=ctx['instructions']['common']
     for term in ('기존 문헌·실험·반례','이전 과제','미해결 질문','제안한 실험','판단을 바꿀','예상 비용','정보 가치'):
         assert term in guide,term
-    assert '효과 없음' in call('show','EXP-001')['text']
+    view=call('show','graph','H-001','^발상','--at',task['base'])
+    assert '효과 없음' not in view
+    source,=[line.split('@')[0] for line in view.splitlines() if '발상→H-001@1' in line]
+    assert source=='EXP-001' and '효과 없음' in call('show',source,'--at',task['base'])['text']
     d=draft(method='문헌 조사 후 재분석',reason='기존 대조군으로 방향을 구분할 수 있어 실험 생략')
     with open('research/index.md','a') as f:f.write(d['reason']+' [이전 실험](experiments/EXP-001/experiment.md)')
     for key in ['method','reason','observation','limit','next']:
