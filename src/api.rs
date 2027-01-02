@@ -576,6 +576,9 @@ impl Lab {
                 };
                 Ok(json!({"text":goal,"commit":commit}))
             }
+            ["show", "graph", rest @ ..] if rest.len() <= 2 => {
+                self.graph(store::load(root, &commit)?.as_ref(), &commit, rest)
+            }
             ["show", "index"] => {
                 Ok(json!({"text":store::at(root,&commit,"index.md")?,"commit":commit}))
             }
@@ -589,21 +592,14 @@ impl Lab {
                 let basis = commit.clone();
                 let requested = *id;
                 let snapshot = store::load(root, &basis)?;
-                let (id, older) = if requested.contains('@') {
-                    let (key, rev, _) = store::reference(requested)?;
+                let id = if requested.contains('@') {
                     commit = store::historical(root, &basis, requested)?.0;
-                    (
-                        key,
-                        snapshot.get(key).is_none_or(|r| r.meta["x-rf-rev"] != rev),
-                    )
+                    store::reference(requested)?.0
                 } else {
-                    (requested, false)
+                    requested
                 };
-                let records = if older {
-                    store::load(root, &commit)?
-                } else {
-                    snapshot.clone()
-                };
+                // 문서 판본이 같아도 나중 과제의 판단이나 소속 가설이 추가됐을 수 있다.
+                let records = store::load(root, &commit)?;
                 if let Some(e) = records.problems.get(id) {
                     bail!("{e}")
                 }
@@ -611,9 +607,9 @@ impl Lab {
                 // 원문은 인용한 판본으로 고정하되, 그 뒤에 등록된 인용처는 조회 기준에서 구한다.
                 v["links_commit"] = json!(basis);
                 // 소속 카드의 제목과 판정은 records와 같은 시점에서만 연다.
-                v["related_commit"] = json!(if older { &commit } else { &basis });
+                v["related_commit"] = json!(commit);
                 if requested != id {
-                    if older {
+                    if commit != basis {
                         v["recheck"] =
                             json!(records.provenance[id].changes_at(&snapshot.withdrawn));
                         for group in v["arguments"].as_object_mut().unwrap().values_mut() {

@@ -29,7 +29,7 @@ class Director(Lab):
     def tasks(self,count):
         return self.until(lambda:self.cli('list','tasks'),lambda x:x['total']>=count)['items']
 
-    @case('7.01','ARC-PICK-065 ARC-PICK-066 SYS-PICK-064 ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
+    @case('7.01','SYS-CLI-038 ARC-PICK-065 ARC-PICK-066 SYS-PICK-064 ARC-PICK-060 ARC-PICK-062 ARC-PICK-063 ARC-PICK-068 ARC-PICK-070 ARC-RUN-017 ARC-RUN-018 ARC-FRAME-024 ARC-STORE-027 ARC-STORE-028 ARC-STORE-029 ARC-FRAME-025 ARC-FRAME-026')
     def test_parallel(self):
         self.seed(0,12)
         self.cli('propose','question','--text','처음 제시한 질문')
@@ -52,6 +52,7 @@ else:
         call(*op,fail=True)
     q=call('list','questions','--limit',3)
     assert 'hypotheses' not in q['items'][0] and 'text' not in q['items'][0]
+    assert 'Q-012@1' in call('show','graph','--at',q['items'][0]['commit'])
     assert 'hypotheses' in call('show', q['items'][0]['id'],'--at',q['items'][0]['commit'])
     assert len(q['items'])==3 and q['next']==3 and q['total']==12
     assert call('list','questions','--cursor',q['next'])['items'][0]['id']=='Q-004'

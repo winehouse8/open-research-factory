@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T05:39:16Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T06:09:05Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -60,6 +60,18 @@ Director가 실행 중인지는 과제 수와 별도로 알린다. [Director는 
 ### SYS-CLI-021
 
 사용자가 연구 목적을 조회하면 시스템은 [기준 저장소](records.md#arc-store-001)의 최신 `main`에서 읽은 `research_goal.md` 원문과 커밋 ID를 제공해야 한다.
+
+### SYS-CLI-038
+
+사용자나 에이전트가 연구 관계도를 요청하면 시스템은 [같은 커밋](records.md#arc-store-017)의 질문·가설·문헌·실험과 그 연결을 본문 없이 한 번에 보여 줘야 한다.
+
+전체 또는 지정한 기록과 그에 직접 연결된 가설을 중심으로 [양방향 연결](evidence.md#sys-evid-019)을 본다. 제목은 한 번씩만 표시한다. 인용한 판본·결과와 논증별 용도를 보존하고 [검토할 인과관계](evidence.md#arc-evid-024)를 인용과 구분한다. 각 역할은 관계도에서 필요한 기록을 골라 [직접 연결](#sys-cli-037)과 원문을 확인한다.
+
+### SYS-CLI-039
+
+[관계도](#sys-cli-038)에 출발 기록과 따라갈 관계를 순서대로 지정하면 시스템은 방향과 용도가 끝까지 일치하는 경로의 연결만 한 번씩 표시해야 한다.
+
+질문 소속과 인용을 구별한다. 거꾸로 찾아도 실제 인용 방향을 유지한다. 다른 판본이나 다른 결과로 경로를 이어 붙이지 않는다. [조회 예](../content/personal-ai.md#선행연구와-인용처-찾기)
 
 ### SYS-CLI-037
 

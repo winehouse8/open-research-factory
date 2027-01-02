@@ -172,7 +172,7 @@ impl Lab {
        "hypotheses":records.values().filter(|r|r.kind()=="Hypothesis").count(),
        "experiments":records.values().filter(|r|r.kind()=="Experiment").count(),
        "literature":records.values().filter(|r|r.kind()=="Literature").count(),
-       "lookup":"show index, show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list attempts --related T-번호, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 찾고 show ID --links --at 커밋으로 연결을 본다. 원문은 --links를 뺀다. 지난 판단 이후 변경분은 agent updates"});
+       "lookup":"show index, show graph [ID [경로]] [--at 커밋], show selection, list ongoing, list tasks, list proposals, list inbox, list questions, list hypotheses [--evidence unknown|supported|mixed|refuted] [--availability ready|held], list experiments, list attempts --related T-번호, list literature. 목록은 --limit N --cursor next. 연구 기록은 --query 검색어로 찾고 show ID --links --at 커밋으로 연결을 본다. 원문은 --links를 뺀다. 지난 판단 이후 변경분은 agent updates"});
         if let Some(text) = self.current_strategy() {
             summary["strategy"] = json!(text);
         }

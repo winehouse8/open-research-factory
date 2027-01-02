@@ -2,6 +2,7 @@ mod api;
 mod control;
 mod director;
 mod evidence;
+mod graph;
 mod merge;
 mod provider;
 mod resources;

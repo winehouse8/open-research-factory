@@ -14,10 +14,13 @@ def browser(lab, scenario, **expect):
 class Web(Lab):
     stage='웹'
 
-    @case("6.01", "SYS-HAI-044 SYS-HAI-001 SYS-HAI-051 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
+    @case("6.01", "SYS-CLI-039 SYS-CLI-038 SYS-HAI-044 SYS-HAI-001 SYS-HAI-051 SYS-HAI-003 SYS-HAI-004 SYS-HAI-014 SYS-PICK-004 SYS-PICK-044 SYS-STORE-024")
     def test_dashboard(self):
         self.seed(2,questions=2,multi=True,hold=(1,),evidence={1:'근거 상충',2:'조건부 지지'})
         self.worker("""
+diagram=call('show','graph','Q-002','^질문','--at',task['base'] if author else task['submitted'])
+assert 'H-001@1' in diagram and '질문→Q-002' in diagram
+assert '보류' in diagram and '근거 상충' in diagram
 if author:submit()
 else:call('agent','approve',*pair,'--checked','--text','판정 유지')
 """)
@@ -25,6 +28,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 유지')
         self.run_agent('write','assigned')
         self.run_agent('review','done')
         self.cli('set','active','H-002','false')
+        self.assertIn('사용 제한',self.cli('show','graph','H-002'))
         q=self.cli('show','Q-002')
         self.assertEqual([(h['id'], h['cycles'],h['evidence']) for h in q['hypotheses']],
                          [('H-001',0,'근거 상충'), ('H-002',1,'조건부 지지')])
@@ -209,7 +213,7 @@ else:
         self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
         self.assertEqual(self.cli('list','literature')['items'][0]['id'],'LIT-1-1')
 
-    @case("6.01i","SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013 ARC-STORE-017")
+    @case("6.01i","SYS-CLI-039 SYS-CLI-038 SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013 ARC-STORE-017")
     def test_connections(self):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1, R2]\nx-rf-causal: [{cause: 예시 추가, effect: 새 문제의 오답 감소, result: R1}]\n','첫 자료')
@@ -243,6 +247,41 @@ else:
         self.assertFalse(links('LIT-002')['causal'])
         index=self.git('show',head+':research/literature/index.md')
         self.assertIn('[LIT-001](LIT-001.md) — '+links('LIT-001')['description'],index)
+        # 각 역할이 읽는 관계도는 본문이나 일반 Markdown 링크를 인용으로 섞지 않는다.
+        def graph(*args,at=head):
+            return self.cli('show','graph',*args,'--at',at,token=READ)
+        all_rows=graph()
+        self.assertIn(head,all_rows)
+        self.assertIn('Q-002@1',all_rows)
+        self.assertNotIn('첫 자료',all_rows)
+        self.assertNotIn('읽을거리',all_rows)
+        self.assertNotIn('LIT-002',graph(at=initial))
+        for focus in ['H-001','Q-001','LIT-001']:
+            view=graph(focus)
+            self.assertNotIn('Q-002',view)
+            self.assertEqual(view.count('\nH-001@2 '),1)
+            self.assertEqual(view.count('\nLIT-001@1 '),1)
+            h=next(line for line in view.splitlines() if line.startswith('H-001@2 '))
+            for edge in ['질문→Q-001','전제[1]→LIT-001@1#R1','발상→LIT-001@1#R2','반복 제시 ?→ 오답 감소']:
+                self.assertIn(edge,h)
+            self.assertIn('반례→LIT-001@1#R1',view)
+        self.assertIn('원자료→LIT-001@1#R2',graph('LIT-001'))
+        self.assertIn('R1 예시 추가 ?→ 새 문제의 오답 감소',all_rows)
+        # 같은 질문과 같은 문헌에 연결된 발상·반례가 전제 경로에 끼어들지 않는다.
+        self.cli('show','graph','Q-404',fail=True)
+        path=graph('Q-001','^질문/전제')
+        for edge in ['질문→Q-001','전제[1]→LIT-001@1#R1']:
+            self.assertIn(edge,path)
+        for other in ['반례→','발상→','LIT-002','EXP-001','#R2']:
+            self.assertNotIn(other,path)
+        self.assertEqual(path.splitlines()[1:],graph('LIT-001','^전제/질문').splitlines()[1:])
+        self.assertNotIn('EXP-001',graph('LIT-001','^인용/질문'))
+        self.assertIn('발상→LIT-001@1#R2',graph('LIT-001','^인용/질문'))
+        self.assertIn('반례→',graph('H-001','전제/^반례'))
+        self.assertIn('경로 없음',graph('H-001','발상/^반례'))
+        self.assertIn('경로 없음',graph('Q-001','질문'))
+        for bad in ('전제/','^^반례','인용*','유사','^질문//발상'):
+            self.cli('show','graph','Q-001',bad,fail=True)
         old='LIT-001@1#R1'
         self.doc('LIT-001','x-rf-results: [R1, R2]\n','새 자료',2)
         self.doc('Q-002','x-rf-uses: [{ref: "LIT-001@2#R1", role: 전제}]\n','[새 자료](../literature/LIT-001.md)',2)
@@ -255,6 +294,12 @@ else:
             self.assertEqual({r['ref'] for r in refs['used_by']},{old})
         self.assertEqual(len(self.cli('show','LIT-001@1','--links','--at',updated)['used_by']),5)
         self.assertEqual(len(links('LIT-001',updated)['used_by']),6)
+        self.assertIn('전제[1]→LIT-001@1#R1',graph(at=updated))
+        self.assertIn('전제→LIT-001@2#R1',graph(at=updated))
+        self.assertNotIn('전제→LIT-001@2#R1',graph())
+        self.assertNotIn('Q-002',graph('H-001','전제/^전제',at=updated))
+        self.assertIn('Q-002@2',graph('LIT-001','^전제',at=updated))
+        self.assertIn('경로 없음',graph('Q-002','전제/^반례',at=updated))
         browser(self,'connections',updated=updated)
         for bad in ('{cause: 예시}', '{cause: 예시, effect: 성적, result: R9}'):
             self.doc('LIT-002','x-rf-results: [R1]\nx-rf-causal: ['+bad+']\n',rev=2)
