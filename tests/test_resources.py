@@ -145,7 +145,7 @@ wait_for_input('확인')
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
         self.assertNotIn('bench',str(self.cli('list','inbox')))
 
-    @case("5.09a", "ARC-RUN-015 ARC-RUN-003 ARC-EXP-010 SYS-EXP-011 SYS-HAI-007")
+    @case("5.09a", "ARC-RUN-015 ARC-RUN-003 ARC-EXP-010 SYS-EXP-011 SYS-HAI-007 SYS-HAI-019")
     def test_execution_confirmation(self):
         """실행 도구가 맡은 시도는 담당자 교체 뒤에도 종료 신호부터 확인한다."""
         from urllib.request import Request, urlopen
@@ -169,24 +169,39 @@ elif not any(e['event']=='reply' for e in task['history']):
     wait_for_input('연결 종료 후 같은 시도 확인')
 else:
     a,=call('agent','context','--summary')['task']['unfinished_attempts']
-    assert a['id']=='A-1' and a['execution']=='running'
+    assert a['id']=='A-1'
+    if a['execution']=='ended':
+        assert not a['unknown']
+        end(a,'관측')
+        signal('ended',fail=True)
+        end(begin('EXP-1-2'),'실행 실패')
+        wait_for_input('회수 완료')
+        raise SystemExit()
+    assert a['execution']=='running'
     assert '실행 도구' in end(a,'중단',fail=True)
     signal('ended')
     signal('ended')
     signal('running',fail=True)
     begin('EXP-1-2',fail=True)
-    end(a,'관측')
-    signal('ended',fail=True)
-    end(begin('EXP-1-2'),'실행 실패')
-    wait_for_input('회수 완료')
+    msg=call('agent','submit','HEAD','--preview',fail=True)
+    assert '결과 보고 대기' in msg and '종료 미확인' not in msg
+    wait_for_input('로그 확인')
 """)
         self.study()
         self.run_agent('watch','assigned')
         self.start(ORF_WORKER=str(self.base/'actor'))
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],1)
+        self.pulse('new-task')
         self.run_agent('other','assigned','T-2')
+        self.assertEqual(self.task('T-2')['history'][-1]['event'],'report')
         self.cli('reply','R-1','--text','같은 실행의 종료를 확인하세요')
         self.run_agent('recover','assigned')
+        inbox=str(self.cli('list','inbox'))
+        self.assertIn('실행 종료 확인 · 결과 보고 대기 · 자원 점유 유지',inbox)
+        self.assertNotIn('종료 미확인',inbox)
+        self.cli('reply','R-3','--text','결과 회수 확인')
+        self.run_agent('report','assigned')
+        self.assertNotIn('결과 보고 대기',str(self.cli('list','inbox')))
         a=self.cli('list','attempts','--related','T-1')['items']
         self.assertEqual([(r.get('execution'),r['outcome']) for r in a],[('ended','관측'),(None,'실행 실패')])
         self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)

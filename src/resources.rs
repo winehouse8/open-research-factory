@@ -94,10 +94,10 @@ impl crate::task::Task {
             .iter()
             .filter(|a| experiment.is_none_or(|id| a["experiment"] == id))
             .map(|a| {
-                let hint = if a["execution"] == "running" {
-                    " · 실행 도구에서 같은 시도의 종료 확인 필요"
-                } else {
-                    ""
+                let hint = match a["execution"].as_str() {
+                    Some("running") => " · 실행 도구에서 종료 확인 필요",
+                    Some("ended") => " · 실행 종료 확인 · 결과 보고 대기",
+                    _ => " · 종료 확인 필요",
                 };
                 format!(
                     "{} · {}{hint}",
@@ -108,7 +108,7 @@ impl crate::task::Task {
             .collect();
         ensure!(
             pending.is_empty(),
-            "실험 종료 미확인 · {} · agent context --summary에서 unfinished_attempts를 확인하세요. 새로 시작하지 말고 실제 종료를 확인한 각 시도에 agent finish 시도ID --outcome 분류 --log 위치 --result 관측을 기록하세요",
+            "실험 보고 미완료 · {} · agent context --summary에서 unfinished_attempts를 확인하세요. 새로 시작하지 말고 실제 종료를 확인한 각 시도에 agent finish 시도ID --outcome 분류 --log 위치 --result 관측을 기록하세요",
             pending.join(", ")
         );
         Ok(())
@@ -132,7 +132,7 @@ impl crate::task::Task {
             } else if matches!(event["event"].as_str(), Some("execution" | "finished"))
                 && let Some(a) = attempts.iter_mut().find(|a| a["id"] == detail["id"])
             {
-                if event["event"] == "finished" {
+                if event["event"] == "finished" || detail["execution"] == "ended" {
                     a["unknown"] = json!(false);
                 }
                 a.as_object_mut()

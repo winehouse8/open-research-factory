@@ -368,18 +368,26 @@ impl Lab {
         for a in self
             .active_experiments()
             .iter()
-            .filter(|a| a["unknown"] == true)
+            .filter(|a| a["unknown"] == true || a["execution"] == "ended")
         {
-            let text = if a["resource"].is_string() {
-                "실험 종료 미확인 · 자원 점유 유지"
+            let (status, action) = if a["execution"] == "ended" {
+                (
+                    "실행 종료 확인 · 결과 보고 대기",
+                    "저장된 결과와 로그를 확인하고 같은 과제에서 보고",
+                )
             } else {
-                "실험 종료 미확인"
+                ("실험 종료 미확인", "종료 확인 후 같은 과제에서 보고")
+            };
+            let text = if a["resource"].is_string() {
+                format!("{status} · 자원 점유 유지")
+            } else {
+                status.to_owned()
             };
             let resource = a["resource"]
                 .as_str()
                 .map(|name| format!("{name} · "))
                 .unwrap_or_default();
-            notes.push(json!({"id":a["id"],"task":a["task"],"text":text,"reason":format!("{resource}{} 종료 확인 후 같은 과제에서 보고",a["experiment"])}))
+            notes.push(json!({"id":a["id"],"task":a["task"],"text":text,"reason":format!("{resource}{} {action}",a["experiment"])}))
         }
         notes
     }
