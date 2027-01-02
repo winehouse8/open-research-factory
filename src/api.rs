@@ -534,6 +534,8 @@ impl Lab {
                 }
                 let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
                 let mut v = task.view(false);
+                v["mentions"] = json!(self.mentions(task));
+                v["mentioned_by"] = json!(self.mentioned_by(id));
                 if opts.contains_key("history") {
                     let page = crate::control::page(task.history.clone(), &opts)?;
                     v["history"] = page["items"].clone();

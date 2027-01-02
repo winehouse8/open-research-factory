@@ -6,7 +6,7 @@ use std::path::Path;
 
 const GUIDE: &str = "배정마다 --design direct|replace|unblock|parallel. 첫 배정 이후 --after 직전 주 과제 ID. direct는 직접 비교, replace는 근거를 제시하고 대체 비교를 시작한다. 둘 다 --candidate 후보 --baseline 비교군. 장애 해결은 unblock --resume 복귀조건, 별도 조사 parallel은 주 과제가 진행 중일 때만. 중단된 주 과제는 장애 해소 또는 새 비교로 이을 수 있다. --observation에 결과별 설계 결정, --reason에 직전 결과·복귀조건을 다시 판단한 이유. show comparison [T-번호]로 확인.";
 pub const RUN: &str = "비교를 실제 측정했으면 agent finish에 --table 파일명.csv를 붙인다. 실험 폴더 바로 아래에 새로 commit한 요약 CSV. 첫 행 method,setup,quality,cost,uncertainty,check 순서. 방법별 설정과 seed, 분모와 성능, 단위별 비용, 불확실성, 실제 작동 증거를 각 셀에 쓴다. --result에 원자료와 재현 명령. 제출 시 시도를 실험 문서에 연결한다. 전체 판정은 show comparison T-번호.";
-pub const REVIEW: &str = "설계 과제 승인 시 --finding 유리|불리|차이불명|비교불가|미확인. 실제 비교를 판정한다면 --measured A-번호[,A-번호]로 검증한 관측 표를 지정한다. --text에 작동·비교 조건·독립성 검증, 핵심 반론, 설계 결정과 남은 비교를 쓴다. 이론·단일 점검은 미확인. show comparison T-번호로 표와 판본을 본다.";
+pub const REVIEW: &str = "설계 과제 승인 시 --finding 유리|불리|차이불명|비교불가|미확인. 미확인 외에는 --reason에 무엇과 비교해 어떤 조건에서 어디까지 말할 수 있는지 짧게 쓴다. 실제 비교를 판정한다면 --measured A-번호[,A-번호]로 검증한 관측 표를 지정한다. --text에 작동·비교 조건·독립성 검증, 핵심 반론, 설계 결정과 남은 비교를 쓴다. 이론·단일 점검은 미확인. show comparison T-번호로 표와 판본을 본다.";
 
 pub fn table(work: &Path, exp: &str, code: &str, end: &str, file: &str) -> Result<Value> {
     ensure!(
@@ -56,6 +56,10 @@ impl Task {
         ensure!(
             matches!(label, "미확인" | "비교불가" | "차이불명" | "유리" | "불리"),
             REVIEW
+        );
+        ensure!(
+            label == "미확인" || opts.get("reason").is_some_and(|s| !s.trim().is_empty()),
+            "비교 판정에는 --reason으로 비교 대상과 결론이 성립하는 범위를 요약하세요"
         );
         let ids: Vec<_> = opts
             .get("measured")
@@ -146,7 +150,18 @@ impl Task {
             }
             row["merged"] = json!(self.candidate);
             row["measured"] = ids.clone();
-            row["review"] = brief(&r["text"]);
+            // 옛 검토문 앞부분만 보면 결론의 조건이나 반례를 놓칠 수 있다.
+            if r["reason"].as_str().is_some_and(|s| !s.trim().is_empty()) {
+                row["review"] = r["reason"].clone();
+            } else if detail {
+                row["review"] = r["text"].clone();
+                row["review_is_report"] = json!(true);
+            } else {
+                row["review"] = json!(format!(
+                    "범위 요약 없음 · orf show comparison {}에서 검토 원문 확인",
+                    self.id
+                ));
+            }
             if let Some(s) = study {
                 row["next"] = brief(&s["study"]["next"]);
             }

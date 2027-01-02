@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T09:15:40Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T10:51:19Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -84,7 +84,7 @@ Director가 실행 중인지는 과제 수와 별도로 알린다. [Director는 
 
 목록을 조회하면 시스템은 질문, 가설, 문헌, 실험, 과제, Inbox 또는 제출한 단서를 검색어나 연결된 기록으로 좁힐 수 있게 해야 한다.
 
-제출한 단서는 문헌·질문·가설로 좁힐 수 있다. 가설은 [근거 상태와 연구 가능 여부](selection.md#sys-pick-073)로도 좁힐 수 있다. [사용 예](../content/personal-ai.md#가설-찾기)에서 조건을 확인한다.
+과제 ID로 과제 목록을 좁히면 [그 ID를 선택 이유에 쓴 배정](selection.md#sys-pick-076)도 찾는다. 제출한 단서는 문헌·질문·가설로 좁힐 수 있다. 가설은 [근거 상태와 연구 가능 여부](selection.md#sys-pick-073)로도 좁힐 수 있다. [사용 예](../content/personal-ai.md#가설-찾기)에서 조건을 확인한다.
 
 ### SYS-CLI-004
 

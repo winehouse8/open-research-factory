@@ -40,6 +40,66 @@ wait_for_input('실험 네 차례')
                             and r['code']==self.git('rev-parse','main') for r in a))
         self.assertEqual(self.cli('list','attempts','--related','EXP-1-2')['items'][0]['previous'],'EXP-1-1')
 
+    @case("5.10f","SYS-EXP-015 SYS-EXP-001 ARC-EXP-003 ARC-CYCLE-032")
+    def test_parallel_versions(self):
+        self.seed(2)
+        self.cli('set','limits','--researchers',2)
+        self.worker(PLAN+r"""
+folder=Path('research/experiments/EXP-1-1')
+fetch=['agent','fetch','A-1']
+if task['id']=='T-1' and author:
+    (folder/'code').mkdir(parents=True)
+    (folder/'code/count.py').write_text('print(2)')
+    git('add','research');git('commit','-qm','코드')
+    a=begin()
+    (folder/'rows.csv').write_text('측정\n2\n')
+    git('add','research');git('commit','-qm','결과')
+    end(a)
+    call(*fetch,fail=True)
+    observe('등록 전')
+    while call('status')['tasks']<2:time.sleep(.06)
+    (folder/'experiment.md').write_text('---\ntype: Experiment\ntitle: 측정\ndescription: 표본 수\nx-rf-id: EXP-1-1\nx-rf-rev: 1\nx-rf-results: [A-1]\n---\n두 표본\n')
+    git('add',str(folder))
+    submit('[측정](EXP-1-1/experiment.md)','research/experiments/index.md')
+elif task['id']=='T-2':
+    while not call('show','T-1')['submitted']:time.sleep(.06)
+    old=call('list','attempts','--related','T-1')['items'][0]
+    assert old['submission'] and not old['task_merge']
+    assert sp.run(['git','cat-file','-e',old['result_commit']],capture_output=True).returncode
+    Path('research/index.md').write_text('미제출 작업')
+    git('add','research/index.md')
+    Path('research/index.md').write_text('추가 수정')
+    def state():
+        return [git(*args) for args in [('rev-parse','HEAD','refs/orf/base'),('diff',),('diff','--cached')]]
+    before=state()
+    for bad in ['A-9',old['result_commit'],'../../main']:
+        call('agent','fetch',bad,fail=True)
+    call(*fetch,'--at',old['result_commit'],fail=True)
+    got=call(*fetch)
+    assert call(*fetch)==got and state()==before and not folder.exists()
+    assert got['submission']==old['submission']
+    assert git('show',got['code_commit']+':'+str(folder/'code/count.py'))=='print(2)'
+    assert git('show',got['result_commit']+':'+str(folder/'rows.csv'))=='측정\n2'
+    wait_for_input('이전 시도 대조 완료')
+else:
+    assert call(*fetch)['submission']==task['submitted']
+    revise()
+""")
+        self.study()
+        head=self.git('rev-parse','main')
+        self.pulse('one')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.pulse('two')
+        self.await_task(lambda t:t['role']=='research-reviewer')
+        self.await_task(lambda t:t['history'][-1]['event']=='report','T-2')
+        if self.task()['role']=='research-reviewer' and not self.task()['run']:
+            self.pulse('judge')
+        self.await_task(lambda t:t['role']=='researcher' and not t['run'])
+        self.assertEqual(self.git('rev-parse','main'),head)
+        self.assertIsNone(self.cli('list','attempts')['items'][0]['task_merge'])
+        self.cli('agent','fetch','A-1',fail=True)
+
     @case("5.11", "SYS-EXP-005 SYS-CYCLE-007")
     def test_four_outcomes(self):
         self.seed()

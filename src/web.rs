@@ -424,6 +424,23 @@ fn view(
                     "Director 배정"
                 }
             )?;
+            for (key, caption) in [
+                ("mentions", "선택 이유에 나온 과제"),
+                ("mentioned_by", "이 과제를 언급한 배정"),
+            ] {
+                if let Some(ids) = t[key].as_array().filter(|ids| !ids.is_empty()) {
+                    write!(
+                        html,
+                        "<details><summary>{caption} · {}건</summary>",
+                        ids.len()
+                    )?;
+                    for id in ids {
+                        let peer = val(id);
+                        write!(html, r#"<a href="/?lab={name}&amp;id={peer}">{peer}</a> "#)?;
+                    }
+                    html.push_str("</details>");
+                }
+            }
             let choice = &t["choice"];
             if choice["reason"].is_string() {
                 write!(
@@ -1731,33 +1748,41 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
         if r["resume"].is_string() {
             write!(h, "<p>다시 비교할 조건 · {}</p>", text(r, "resume"))?;
         }
-        if let Some(prev) = r["after"].as_str() {
+        if r["review_is_report"] == true && r["review"].is_string() {
             write!(
                 h,
-                r#"<a href="/?lab={name}&amp;id={prev}">출발 과제 {prev}</a>"#
+                "<details><summary>판정 범위 확인 · 검토 원문</summary><p>{}</p></details>",
+                text(r, "review")
+            )?;
+        } else if r["review"].is_string() {
+            write!(h, "<p><b>판정 범위</b> {}</p>", text(r, "review"))?;
+        }
+        if r["next"].is_string() {
+            write!(h, "<p><b>후속 질문</b> {}</p>", text(r, "next"))?;
+        }
+        if let Some(prev) = r["after"].as_str() {
+            let title = if r["design"] == "parallel" {
+                "배정 당시 주 과제"
+            } else {
+                "직전 주 과제"
+            };
+            write!(
+                h,
+                r#"<a href="/?lab={name}&amp;id={prev}">{title} {prev}</a>"#
             )?;
         }
         for follow in data["followups"].as_array().into_iter().flatten() {
             let id = text(follow, "task");
+            let title = if follow["design"] == "parallel" {
+                "병행 배정"
+            } else {
+                "후속 배정"
+            };
             write!(
                 h,
-                r#"<p><a href="/?lab={name}&amp;id={id}">연결된 배정 {id}</a> · {}</p>"#,
+                r#"<p><a href="/?lab={name}&amp;id={id}">{title} {id}</a> · {}</p>"#,
                 text(follow, "reason")
             )?;
-        }
-        for key in ["review", "next"] {
-            if r[key].is_string() {
-                write!(
-                    h,
-                    "<p><b>{}</b> {}</p>",
-                    if key == "review" {
-                        "검토"
-                    } else {
-                        "후속 질문"
-                    },
-                    text(r, key)
-                )?;
-            }
         }
         for exp in r["recheck"].as_array().into_iter().flatten() {
             write!(

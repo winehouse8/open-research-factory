@@ -80,3 +80,4 @@ D-0345	ARC-PICK-066	Codex	변경 · D-0284에서 배정 전에 전략 제출이�
 D-0347	ARC-PICK-069	Codex	→ mandate_meta.tsv
 D-0348	ARC-PICK-069,ARC-PICK-071	PI	→ cycle_meta.tsv
 D-0349	ARC-PICK-074,SYS-PICK-075	Codex	제정 · 작은 결과의 승인만으로 원래 설계 비교가 잊히지 않게 한다. 과제 중단 시 다른 비교로 이어갈 수 있게 하고, 미해결 비교가 반복되면 배정 보류로 전략을 덮지 않는다.
+D-0351	SYS-PICK-076	Codex	제정 · 병행 조사는 같은 주 과제에 연결돼도 선택 이유에서 다른 과제를 언급할 수 있다. 기존 결정문에서 두 방향으로 찾아가되 언급과 증거를 구분한다.

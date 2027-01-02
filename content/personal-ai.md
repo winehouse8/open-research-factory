@@ -151,6 +151,8 @@ orf list proposals
 
 연구 근거는 [해당 커밋의 연구 문서](../spec/cli.md#sys-cli-005)를 HAI에서 열어 확인한다. 최신 판본을 확인하지 못했으면 그 사실을 알린다. 진행 중인 과제의 미검토 관측은 구분해서 설명한다.
 
+`orf show T-17`의 `mentions`는 선택 이유에 나온 이전 과제다. `mentioned_by`는 이 번호를 언급한 이후 배정이다. `orf list tasks --related T-17`로 그 배정을 찾을 수 있다. [주 과제와 함께 진행한 조사](../spec/selection.md#arc-pick-074)나 실제 인용과는 다를 수 있다.
+
 보완 이유는 `orf show T-17 --history`처럼 과제 이력에서 찾는다. 이력에 `has_diff`가 표시된 보고의 `seq`가 7이면 `orf show T-17 --diff 7`로 원문을 연다. [당시 검토한 두 커밋의 변경](../spec/hai.md#sys-hai-023)과 보완 이후의 변경을 대조한다.
 
 ## 연구에 기여하기
@@ -355,4 +357,4 @@ orf list hypotheses --availability held --json
 
 ## 설계를 비교하는 연구실
 
-운영자가 `orf set comparison on`으로 켜거나 `orf set comparison off`로 끈다. 변경 전 `--preview`와 `--if-version`을 쓸 수 있다. 연구 방향은 기존 설정에서 지정한다. `orf show comparison`에서 현재 주 과제의 시도 요약과 직전 판정을 확인한다. 측정표가 필요하면 `orf show comparison T-1 --json`처럼 과제 ID를 붙인다. 해당 과제의 모든 행과 원자료 판본을 볼 수 있다. 근거를 재검토 중이면 이전 수치로 결론을 내리지 않는다.
+운영자가 `orf set comparison on`으로 켜거나 `orf set comparison off`로 끈다. 변경 전 `--preview`와 `--if-version`을 쓸 수 있다. 연구 방향은 기존 설정에서 지정한다. `orf show comparison`에서 현재 주 과제의 시도 요약과 직전 판정을 확인한다. 판정이 어느 조건에만 적용되는지 먼저 읽는다. 요약이 없거나 측정표가 필요하면 `orf show comparison T-1 --json`처럼 과제 ID를 붙인다. 해당 과제의 모든 행과 원자료 판본을 볼 수 있다. 근거를 재검토 중이면 이전 수치로 결론을 내리지 않는다.

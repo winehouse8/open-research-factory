@@ -126,6 +126,14 @@ impl Task {
         }
         Ok(pending)
     }
+    // 과제 번호 뒤의 한국어 조사를 허용하되 GPT-1, T-1a, T-1-2는 분리하지 않는다.
+    fn reason_ids(&self) -> impl Iterator<Item = &str> {
+        self.choice["reason"]
+            .as_str()
+            .unwrap_or_default()
+            .split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
+            .filter(|part| part.starts_with("T-"))
+    }
     pub fn view(&self, history: bool) -> Value {
         let mut v = json!(self);
         let mut waits = vec![];
@@ -161,6 +169,25 @@ pub fn fault(name: &str) -> bool {
     cfg!(debug_assertions) && env::var("ORF_FAULT").as_deref() == Ok(name)
 }
 impl Lab {
+    // 배정 순서상 이미 존재한 과제만 연결한다. 언급은 배정 순서나 연구 문서 인용을 바꾸지 않는다.
+    pub fn mentions(&self, task: &Task) -> Vec<&str> {
+        let ids = task.reason_ids().collect::<std::collections::BTreeSet<_>>();
+        self.tasks
+            .iter()
+            .take_while(|t| t.id != task.id)
+            .filter(|t| ids.contains(t.id.as_str()))
+            .map(|t| t.id.as_str())
+            .collect()
+    }
+    pub fn mentioned_by(&self, id: &str) -> Vec<&str> {
+        self.tasks
+            .iter()
+            .skip_while(|t| t.id != id)
+            .skip(1)
+            .filter(|t| t.reason_ids().any(|s| s == id))
+            .map(|t| t.id.as_str())
+            .collect()
+    }
     pub fn plan(&self, records: &Records, commit: &str) -> Plan {
         selection::plan(records, &self.settings, commit, &self.tasks)
     }
@@ -490,6 +517,12 @@ impl Lab {
             let mut changes = self.updates(&[]);
             changes.retain(|v| v["task"] != self.tasks[idx].id);
             return crate::control::page(changes, &opts);
+        }
+        if let [agent, op, id] = args
+            && agent == "agent"
+            && op == "fetch"
+        {
+            return self.fetch_attempt(root, &workspace.join(&self.tasks[idx].id), id);
         }
         if let [agent, op, id, rest @ ..] = args
             && agent == "agent"

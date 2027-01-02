@@ -39,6 +39,7 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
      await card.getByRole('link',{name:/T-1/}).first().click();
      await p.locator('h1').filter({hasText:'T-1'}).waitFor();
      await text(card,'불리');
+     await text(card,'상온은 미확인.');
      await text(card,'오차가 더 크다');
      await text(card,'실행 실패');
      await text(card,'판정 근거');

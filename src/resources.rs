@@ -248,6 +248,44 @@ impl Lab {
         }
         Ok(pairs)
     }
+    // 같은 연구실의 등록된 시도만 허용한다. 판본은 사용자가 아닌 제출 이력에서 구한다.
+    pub fn fetch_attempt(
+        &self,
+        root: &std::path::Path,
+        work: &std::path::Path,
+        id: &str,
+    ) -> Result<Value> {
+        let a = self
+            .tasks
+            .iter()
+            .flat_map(|t| t.attempts())
+            .find(|a| a["id"] == id)
+            .context("실험 시도 없음")?;
+        let submission = a["submission"]
+            .as_str()
+            .context("등록된 제출본이 없습니다. 제출 후 다시 확인하세요")?;
+        let code = a["code_commit"].as_str().context("코드 판본 없음")?;
+        let mut refs = vec![code];
+        if let Some(result) = a["result_commit"].as_str().filter(|s| *s != code) {
+            refs.push(result);
+        }
+        ensure!(
+            store::oid(submission)
+                && refs.iter().all(|rev| store::oid(rev)
+                    && store::git(root, &["merge-base", "--is-ancestor", rev, submission]).is_ok()),
+            "제출본에서 판본을 확인할 수 없습니다"
+        );
+        let repo = work.join(".git");
+        ensure!(
+            repo.is_dir() && repo.canonicalize()? == repo,
+            "작업 사본 경로 오류"
+        );
+        // 참조 대상이나 작업 파일을 바꾸지 않는다. git show로 당시 파일을 확인한다.
+        store::fetch(root, work, &refs)?;
+        Ok(
+            json!({"id":id,"submission":submission,"code_commit":code,"result_commit":a["result_commit"]}),
+        )
+    }
     pub fn active_experiments(&self) -> Vec<Value> {
         self.tasks
             .iter()

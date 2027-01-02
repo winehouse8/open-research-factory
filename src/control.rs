@@ -708,8 +708,13 @@ impl Lab {
             }
         }
         if let Some(&id) = opts.get("related") {
+            let mut mentions = BTreeSet::new();
+            if matches!(group, "tasks" | "ongoing") && id.starts_with("T-") {
+                mentions.extend(self.mentioned_by(id));
+            }
             rows.retain(|x| {
-                x["related"] == id
+                x["id"].as_str().is_some_and(|s| mentions.contains(s))
+                    || x["related"] == id
                     || x["related"]
                         .as_array()
                         .is_some_and(|a| a.iter().any(|k| k == id))

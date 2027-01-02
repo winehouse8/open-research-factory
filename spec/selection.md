@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T09:15:40Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T10:59:28Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -133,6 +133,12 @@ Director가 새 과제를 제안하면 시스템은 네 활동 중 하나, 그�
 ### SYS-PICK-064
 
 확정된 과제의 선택 이유를 조회하면 시스템은 [Director의 제안](#arc-pick-062)과 그때 사용한 연구실 전략, 기준 커밋, PI의 연구 방향과 탐험 목표를 해당 판본으로 제시해야 한다.
+
+### SYS-PICK-076
+
+Director가 [선택 이유](#sys-pick-064)에 이미 배정된 과제의 ID를 쓰면 시스템은 두 과제의 상세에서 서로 찾아갈 수 있게 해야 한다.
+
+언급은 [배정 당시의 주 과제](#arc-pick-074)와 구분한다. 다른 연구와의 차이를 설명하려고 언급할 수도 있다. 인용이나 과학적 의존 관계를 추정하지 않는다.
 
 ## 가설을 좁혀 볼 때
 

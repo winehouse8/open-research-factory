@@ -660,6 +660,33 @@ else:defer()
         self.assertIn('다시 비교',self.cli('show','comparison','T-1')['current']['resume'])
         self.cli('show','comparison','T-1',lab='absent',fail=True)
 
+    @case("7.07a", "SYS-PICK-076 SYS-CLI-003 SYS-HAI-007")
+    def test_assignment_mentions(self):
+        self.cli("set","comparison","on")
+        self.run_lab("""
+if ctx['recent']['total']:
+    defer()
+else:
+    for i,reason in enumerate(['계획 중인 T-2', '독립 측정', 'T-2에서 나온 오차와 (T-2)를 대조. GPT-1 / T-1x / T-10 / T-1-2 / T-3 / T-99']):
+        call('agent','strategy','--text','비교 계획')
+        call('agent','assign','discover-question','--question',f'다른 표본 {i}인가','--reason',reason,'--observation','독립된 관측',
+             *(['--design','parallel','--after','T-1'] if i else ['--design','unblock','--resume','표본 도착']))
+""",slots=3)
+        self.tasks(3)
+        self.cli('set','mode','paused')
+        self.assertEqual(self.task('T-1')['mentioned_by'],[])
+        self.assertEqual(self.task('T-1')['mentions'],[])
+        self.assertEqual(self.task('T-3')['mentions'],['T-2'])
+        self.assertEqual(self.cli('show','T-2')['mentioned_by'],['T-3'])
+        self.assertEqual([r['id']for r in self.cli('list','tasks','--related','T-2')['items']],['T-3'])
+        self.assertEqual(self.cli('show','comparison','T-3')['current']['after'],'T-1')
+        self.assertEqual(self.cli('show','comparison','T-2')['followups'],[])
+        self.assertIn('배정 당시 주 과제 T-1',self.overview(page='T-3'))
+        for current,peer,caption in [('T-2','T-3','이 과제를 언급한 배정'),('T-3','T-2','선택 이유에 나온 과제')]:
+            page=self.overview(page=current)
+            self.assertIn(caption,page)
+            self.assertIn(f'&amp;id={peer}"', page)
+
     @case("7.08", "SYS-HAI-061 ARC-PICK-074 SYS-PICK-075 ARC-EXP-013 ARC-EXP-014")
     def test_design_measurement(self):
         from test_web import browser
@@ -667,6 +694,7 @@ else:defer()
         self.run_lab("""
 if ctx['recent']['total']:
     assert ctx['comparison']['last']['finding']=='불리'
+    assert ctx['comparison']['last']['review']=='저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.'
     assert '센서 교체' in ctx['comparison']['last']['next']
     defer()
 else:
@@ -702,9 +730,12 @@ if author:
 else:
     call('agent','observe','--source','EXP-1-1','--alternative','센서 입력이 다르다','--test','두 행의 신호 대조','--text','둘 다 동일')
     approve(fail=True)
-    approve('대조','--finding','유리','--measured','A-1',fail=True)
-    approve('대조','--finding','불리',fail=True)
-    approve('두 표본에서 보정 오차가 크다','--finding','불리','--measured','A-2')
+    approve('대조','--finding','유리','--measured','A-1','--reason','기준보다 오차가 작다',fail=True)
+    approve('대조','--finding','불리','--reason','기준보다 오차가 크다',fail=True)
+    assert '--reason' in task['comparison_guide']
+    approve('검산','--finding','불리','--measured','A-2',fail=True)
+    approve('검산','--finding','불리','--measured','A-2','--reason',' ',fail=True)
+    approve('대조 완료. '*70+'원문 끝','--finding','불리','--measured','A-2','--reason','저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.')
 """,slots=1)
         self.tasks(1)
         self.await_task(lambda t:t['stage']=='done',timeout=19)
@@ -714,6 +745,9 @@ else:
         c=self.cli('show','comparison')['current']
         self.assertEqual(c['finding'],'불리')
         self.assertEqual(c['measured'],['A-2'])
+        self.assertEqual(c['review'],'저온의 두 표본에서만 오차가 크다. '+'측정 범위 설명. '*24+'상온은 미확인.')
+        self.assertNotIn('원문 끝',str(c))
+        self.assertIn('원문 끝',str(self.task()['history']))
         summary=c['attempts']
         self.assertNotIn('rows',str(summary))
         self.assertEqual(summary[1]['result'],'오차가 더 크다')
@@ -728,6 +762,7 @@ else:
         row=self.cli('show','comparison')['current']
         self.assertEqual(row['recheck'],['EXP-1-1'])
         self.assertNotIn('finding',row)
+        self.assertNotIn('저온의 두 표본',str(row.get('review')))
 
 
     @case("7.08a", "SYS-HAI-061 SYS-HAI-006 SYS-HAI-007 ARC-RUN-015")
@@ -785,7 +820,7 @@ if task['id']=='T-3':
 elif author:
     submit('측정 전제 검토 '+task['id'])
 else:
-    call('agent','approve',*pair,'--checked','--finding','미확인','--text','전제에 관한 판단만 승인')
+    call('agent','approve',*pair,'--checked','--finding','미확인','--text','검토 내용. '*60+'전제에 관한 판단만 승인')
 """,slots=1)
         self.until(lambda:self.cli('status'),lambda x:x['tasks']==2 and not x['director_active'] and '다음 자료 도착' in str(x['inbox']) and self.task('T-2')['stage']=='done')
         self.assertEqual(self.cli('show','strategy')['task'],'T-2')
@@ -794,6 +829,8 @@ else:
         self.cli('set','mode','paused')
         v=self.cli('show','comparison')
         self.assertEqual(v['current']['after'],'T-2')
+        self.assertIn('전제에 관한 판단만 승인',str(self.cli('show','comparison','T-2')['current']))
+        self.assertIn('검토 원문',self.overview(page='T-2'))
         self.assertNotIn('attention',v)
         self.assertEqual(self.cli('show','comparison','T-2')['followups'][0]['task'],'T-3')
         self.assertEqual(self.cli('show','comparison','T-1')['current']['finding'],'미확인')
