@@ -548,7 +548,7 @@ impl Lab {
                     return Ok(json!({"task":id,"diff_seq":seq}));
                 }
                 let opts = crate::control::options(tail, &["history", "limit", "cursor"])?;
-                let mut v = task.view(false);
+                let mut v = task.detail();
                 v["mentions"] = json!(self.mentions(task));
                 v["mentioned_by"] = json!(self.mentioned_by(id));
                 if opts.contains_key("history") {

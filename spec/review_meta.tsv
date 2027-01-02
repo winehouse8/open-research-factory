@@ -55,3 +55,4 @@ D-0323	ARC-REVIEW-023	PI	→ methods_meta.tsv
 D-0331	ARC-REVIEW-020,ARC-REVIEW-024	Codex	보완 · D-0271에서 main이 그대로면 색인 중복이 검토 인계 때까지 드러나지 않았다. 제출할 때 중복된 링크와 위치를 알려 같은 실행에서 고치게 한다.
 D-0332	ARC-REVIEW-023	PI	→ methods_meta.tsv
 D-0335	ARC-REVIEW-027	Codex	→ cycle_meta.tsv
+D-0360	ARC-REVIEW-028	Codex	제정·변경 · 먼저 등록한 제출본이 일시정지 후 과제 생성 순서 때문에 밀렸다. 검토 가능한 제출본은 등록 순서를 지키고 D-0299의 검토 대기에 인계 전 시간도 구분해 표시한다.

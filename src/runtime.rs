@@ -224,12 +224,21 @@ impl Runtime {
         }
         if self.worker.is_some() {
             lab.refresh_targets(store::load(root, &store::head(root)?)?.as_ref());
-            for idx in 0..lab.tasks.len() {
-                let t = &lab.tasks[idx];
-                if lab.waiting_for_target(idx) {
-                    continue;
+            // 실행 가능한지 확인하는 순서만 바꾼다. 과제와 세션의 인덱스는 그대로 둔다.
+            let mut assigned: Vec<_> = (0..lab.tasks.len())
+                .filter(|&i| lab.tasks[i].stage == Stage::Assigned)
+                .collect();
+            let review = |i: usize| lab.tasks[i].role == REVIEWER;
+            let mut queue: Vec<_> = assigned.iter().copied().filter(|&i| review(i)).collect();
+            if queue.len() > 1 && lab.usage(REVIEWER) == 0 {
+                queue.sort_by_cached_key(|&i| lab.tasks[i].review_order());
+                for (slot, i) in assigned.iter_mut().filter(|i| review(**i)).zip(queue) {
+                    *slot = i;
                 }
-                if t.stage != Stage::Assigned
+            }
+            for idx in assigned {
+                let t = &lab.tasks[idx];
+                if lab.waiting_for_target(idx)
                     || (t.problem.is_some() && t.problem.as_deref() != Some(WORKSPACE_BLOCKED))
                     || self
                         .sessions

@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T03:52:12Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T15:42:17Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -35,6 +35,12 @@ sources:
 ### ARC-REVIEW-004
 
 시스템은 연구실마다 한 명의 Research Reviewer가 한 번에 한 건만 검토하도록 해야 한다.
+
+### ARC-REVIEW-028
+
+여러 제출본의 검토를 시작할 수 있으면 시스템은 현재 제출본이 [등록](#arc-review-018)된 순서대로 검토를 시작해야 한다.
+
+보완본은 새로 등록한 시점부터 기다린다. 이미 검토를 시작했던 판본은 다시 검토를 요청한 때부터 기다린다. [인계를 보류](execution.md#arc-run-009)해도 등록 순서는 유지한다. 시작할 수 없는 과제가 다른 검토를 막지 않는다.
 
 ## 제출과 검토 인계
 

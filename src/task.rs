@@ -47,6 +47,18 @@ pub struct Task {
 }
 pub const WORKSPACE_BLOCKED: &str =
     "작업 사본을 열 수 없습니다 · 해당 과제의 Git 작업 폴더를 복원하면 자동으로 재개합니다";
+// 과제 이력에서 복원한다. 같은 판본을 다시 검토할 때는 새 인계부터 센다.
+#[derive(Default, Serialize)]
+struct ReviewTime {
+    registered: Option<u64>,
+    handoff: Option<u64>,
+    started: Option<u64>,
+}
+impl ReviewTime {
+    fn since(&self) -> Option<u64> {
+        self.registered.or(self.handoff)
+    }
+}
 impl Task {
     // 같은 제출도 검토 기준이 바뀌면 이전 승인으로 대체할 수 없다.
     pub fn approval(&self) -> Option<&Value> {
@@ -182,24 +194,64 @@ impl Task {
             .split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_')
             .filter(|part| part.starts_with("T-"))
     }
-    pub fn view(&self, history: bool) -> Value {
-        let mut v = json!(self);
-        let mut waits = vec![];
-        let mut waiting = None;
+    fn review_times(&self) -> Vec<ReviewTime> {
+        let mut times = vec![];
+        let mut wait = ReviewTime::default();
         for e in &self.history {
-            if e["event"] == "handoff" && e["role"] == crate::api::REVIEWER {
-                waiting = e["time"].as_u64();
-            }
-            if e["event"] == "started"
-                && e["role"] == crate::api::REVIEWER
-                && let Some(since) = waiting.take()
-            {
-                waits.push(e["time"].as_u64().unwrap_or_default().saturating_sub(since));
+            let time = e["time"].as_u64();
+            let reviewer = e["role"] == REVIEWER;
+            match e["event"].as_str() {
+                Some("registered") => {
+                    wait = ReviewTime {
+                        registered: time,
+                        ..Default::default()
+                    }
+                }
+                Some("handoff") if reviewer => wait.handoff = time,
+                Some("started") if reviewer && wait.handoff.is_some() => {
+                    wait.started = time;
+                    times.push(std::mem::take(&mut wait));
+                }
+                Some("handoff" | "started") => wait = ReviewTime::default(),
+                _ => {}
             }
         }
+        if wait.since().is_some() && !self.done() {
+            times.push(wait);
+        }
+        times
+    }
+    pub fn review_order(&self) -> u64 {
+        self.review_times()
+            .last()
+            .filter(|t| t.started.is_none())
+            .and_then(ReviewTime::since)
+            .or_else(|| self.history.last()?["time"].as_u64())
+            .unwrap_or_default()
+    }
+    pub fn view(&self, history: bool) -> Value {
+        self.read_view(history, false)
+    }
+    pub fn detail(&self) -> Value {
+        self.read_view(false, true)
+    }
+    fn read_view(&self, history: bool, timing: bool) -> Value {
+        let mut v = json!(self);
+        let times = self.review_times();
+        let waits: Vec<_> = times
+            .iter()
+            .filter_map(|t| Some(t.started?.saturating_sub(t.handoff?)))
+            .collect();
         v["review_wait_ms"] = json!(waits);
-        v["waiting_since"] =
-            json!(waiting.filter(|_| self.role == crate::api::REVIEWER && !self.done()));
+        v["waiting_since"] = json!(
+            times
+                .last()
+                .filter(|t| t.started.is_none())
+                .and_then(|t| t.handoff)
+        );
+        if timing {
+            v["review_timing"] = json!(times);
+        }
         v["record_prefix"] = json!(self.id.trim_start_matches("T-"));
         if !history {
             v.as_object_mut().unwrap().remove("history");

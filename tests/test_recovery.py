@@ -193,6 +193,67 @@ else:
                          ['researcher','research-reviewer'])
         self.assertEqual(self.cli('status')['tasks'],1)
 
+    def paused_reviews(self):
+        self.seed(2)
+        self.worker("""
+if author:
+    observe('제출 준비')
+    while call('status')['mode']=='running':
+        time.sleep(.04)
+    if task['id']=='T-1':
+        while not any(e['event']=='registered' for e in call('show','T-2','--history')['history']):
+            time.sleep(.04)
+    submit()
+else:
+    revise()
+""")
+        self.study()
+        self.pulse('launch-first')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation')
+        self.assertEqual(self.pulse('second')['task'],'T-2')
+        self.pulse('launch-second')
+        self.await_task(lambda t:t['history'][-1]['event']=='observation','T-2')
+        self.cli('set','mode','paused')
+        second=self.await_task(lambda t:t['stage']=='review','T-2')
+        first=self.await_task(lambda t:t['stage']=='review')
+        stamp=second['history'][-1]['time']
+        self.assertLess(stamp,first['history'][-1]['time'])
+        self.assertEqual(second['review_timing'],[dict(registered=stamp,handoff=None,started=None)])
+        self.assertIsNone(second['waiting_since'])
+        self.assertIn('제출 등록 후 대기 중',self.overview(page='T-2'))
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.assertIsNone(self.pulse('keep-paused')['task'])
+        self.cli('set','mode','running')
+        return stamp
+
+    @case("5.05c", "ARC-REVIEW-028 SYS-CYCLE-043 SYS-HAI-007 ARC-RUN-009 ARC-RUN-004")
+    def test_review_queue_after_pause(self):
+        stamp=self.paused_reviews()
+        self.assertEqual(self.pulse('next')['task'],'T-2')
+        t=self.await_task(lambda t:t['role']=='researcher' and t['stage']=='assigned','T-2')
+        hand=next(e['time'] for e in t['history'] if e['event']=='handoff')
+        start=next(e['time'] for e in t['history'] if e['event']=='started' and e['role']=='research-reviewer')
+        self.assertEqual(t['review_wait_ms'],[start-hand])
+        self.assertEqual(t['review_timing'],[dict(registered=stamp,handoff=hand,started=start)])
+        self.assertEqual(self.task('T-1')['waiting_since'],self.task('T-1')['review_timing'][0]['handoff'])
+        page=self.overview(page='T-2')
+        self.assertIn('등록부터 검토 시작까지',page)
+        self.assertIn('인계 전 ',page)
+        self.assertIn('인계 후 ',page)
+        self.assertEqual(self.pulse('other')['task'],'T-1')
+        self.await_task(lambda t:t['role']=='researcher' and t['stage']=='assigned')
+
+    @case("5.05d", "ARC-REVIEW-028 ARC-REVIEW-004 ARC-RUN-004")
+    def test_review_skips_held_copy(self):
+        import fcntl
+        self.paused_reviews()
+        with (self.base/'state/demo-T-2.lock').open('r+b') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            self.assertEqual(self.pulse('available')['task'],'T-1')
+            self.await_task(lambda t:t['role']=='researcher' and t['stage']=='assigned')
+            self.assertIsNone(self.task('T-2')['run'])
+
+
     @case("5.03b", "ARC-CYCLE-017 ARC-CYCLE-018 ARC-CYCLE-025 ARC-RUN-002 SYS-CYCLE-019")
     def test_repeat_interruption(self):
         self.seed(2)

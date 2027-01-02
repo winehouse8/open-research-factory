@@ -19,6 +19,16 @@ fn val(v: &Value) -> String {
 fn text(v: &Value, k: &str) -> String {
     val(&v[k])
 }
+fn elapsed(ms: u64) -> String {
+    match ms / 1000 {
+        0 => "1초 미만".into(),
+        secs @ 1..=59 => format!("{secs}초"),
+        _ => {
+            let rounded = ms.saturating_add(500) / 1000;
+            format!("{}분 {}초", rounded / 60, rounded % 60)
+        }
+    }
+}
 fn usage(v: &Value) -> &'static str {
     if v["use"] == "yes" {
         "사용"
@@ -577,25 +587,47 @@ fn view(
                     );
                 }
             }
-            for (i, ms) in t["review_wait_ms"]
+            for (i, span) in t["review_timing"]
                 .as_array()
                 .into_iter()
                 .flatten()
                 .enumerate()
             {
+                let registered = span["registered"].as_u64();
+                let handoff = span["handoff"].as_u64();
+                let started = span["started"].as_u64();
+                let end = started.unwrap_or_else(crate::task::now);
+                let Some(start) = registered.or(handoff) else {
+                    continue;
+                };
+                let from = if registered.is_some() {
+                    "제출 등록"
+                } else {
+                    "인계"
+                };
+                let label = if started.is_some() {
+                    format!("{from}부터 검토 시작까지")
+                } else {
+                    format!("{from} 후 대기 중")
+                };
                 write!(
                     html,
-                    "<small>검토 {}차 대기 {}초</small>",
+                    "<small>검토 {}차 · {label} {}",
                     i + 1,
-                    ms.as_u64().unwrap_or(0) / 1000
+                    elapsed(end.saturating_sub(start))
                 )?;
-            }
-            if let Some(since) = t["waiting_since"].as_u64() {
-                write!(
-                    html,
-                    "<small>검토 대기 중 {}초</small>",
-                    crate::task::now().saturating_sub(since) / 1000
-                )?;
+                if let (Some(reg), Some(assigned)) = (registered, handoff) {
+                    let prior = assigned.saturating_sub(reg);
+                    write!(
+                        html,
+                        " (인계 전 {} · 인계 후 {})",
+                        elapsed(prior),
+                        elapsed(end.saturating_sub(assigned))
+                    )?;
+                } else if handoff.is_none() {
+                    html.push_str(" · 인계 전");
+                }
+                html.push_str("</small>");
             }
             write!(
                 html,

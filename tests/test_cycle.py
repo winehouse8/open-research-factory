@@ -137,7 +137,7 @@ else:
                                               text='내용과 구조 확인',checked=True,reason=None))
         self.assertIn('이미 반영',(self.root/'research_goal.md').read_text())
 
-    @case("2.06", "ARC-CYCLE-005 ARC-CYCLE-006 ARC-CYCLE-035 ARC-CYCLE-036 ARC-CYCLE-024 ARC-PICK-012 ARC-FRAME-025 SYS-CYCLE-021")
+    @case("2.06", "ARC-CYCLE-005 ARC-CYCLE-006 ARC-CYCLE-035 ARC-CYCLE-036 ARC-CYCLE-024 ARC-PICK-012 ARC-FRAME-025 SYS-CYCLE-021 SYS-CYCLE-043")
     def test_return(self):
         self.seed()
         self.worker(CORRECT)
@@ -157,6 +157,15 @@ else:
         # 완료 뒤 목록에서 해당 과제만 열어 첫 보완의 근거와 당시 판본을 찾는다.
         summary,=self.cli('list','tasks')['items']
         self.assertNotIn('history',summary)
+        self.assertNotIn('review_timing',summary)
+        self.assertEqual([x['registered'] for x in t['review_timing']],
+                         [e['time'] for e in t['history'] if e['event']=='registered'])
+        self.assertEqual([x['started']-x['handoff'] for x in t['review_timing']],t['review_wait_ms'])
+        self.assertEqual(len(t['review_timing']),2)
+        page=self.overview(page='T-1')
+        self.assertEqual(page.count('인계 전 '),2)
+        self.assertEqual(page.count('인계 후 '),2)
+        self.assertIsNone(t['waiting_since'])
         past=self.cli('show',summary['id'],'--history')['history']
         revisions=[e['detail'] for e in past if e['detail'].get('decision')=='revise']
         self.assertEqual(revisions,[report])
