@@ -285,14 +285,14 @@ defer()
         self.assertIsNone(self.cli('show','strategy')['text'])
         self.assertFalse((self.base/'state/strategies/demo/strategy.md').exists())
 
-    @case('7.02b','ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')
+    @case('7.02b','ARC-PICK-023 ARC-PICK-066 ARC-PICK-069 ARC-RUN-016')
     def test_observation_during_assignment(self):
         self.run_lab("""
 if not ctx['recent']['total']:
     call('agent','strategy','--text','두 표본이 다른지 확인한다')
     assign()
     while not call('show','T-1')['problem']: time.sleep(.05)
-    assert '새 자료' in call('agent','defer','--reason','표본 요청 중','--resume','관측 도착',fail=True)
+    call('agent','defer','--reason','표본 요청 중','--resume','관측 도착',fail=True)
 else:
     assert any(item['summary']=='두 표본이 같다' for item in ctx['updates']['items'])
     call('agent','strategy','--text','중복 표본 대조')
@@ -302,7 +302,12 @@ observe('두 표본이 같다')
 wait_for_input('새 표본 요청')
 """)
         self.until(lambda:self.cli('show','strategy'),lambda x:x['text']=='중복 표본 대조')
-        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        refusal,=self.cli('list','rejected')['items']
+        self.assertEqual((refusal['round'],refusal['action']),(1,'defer'))
+        self.assertIn('과제 이력 변경',refusal['reason'])
+        self.assertFalse(refusal.get('interrupted'))
+        hold,=[r for r in self.cli('status')['inbox'] if r['id']=='R-0']
+        self.assertEqual(hold['resume'],'다음 자료 도착')
         self.assertEqual(self.cli('show','assignments')['total'],1)
 
     @case('7.02c','ARC-STORE-027 ARC-PICK-023 ARC-PICK-069 ARC-RUN-016')

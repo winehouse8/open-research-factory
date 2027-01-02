@@ -32,8 +32,16 @@ class Lab(unittest.TestCase):
                         GIT_CONFIG_NOSYSTEM='1', GIT_AUTHOR_NAME='Lab', GIT_COMMITTER_NAME='Lab',
                         GIT_AUTHOR_EMAIL='lab@example.invalid', GIT_COMMITTER_EMAIL='lab@example.invalid')
         self.root = self.install('demo')
+        self.addCleanup(self.check_actor_assertions)
         self.addCleanup(self.stop)
         self.start()
+
+    def check_actor_assertions(self):
+        # 합성 역할이 검사에 실패해도 다음 실행이 같은 과제를 끝낼 수 있다.
+        log=(self.base/'server.log').read_text(errors='replace')
+        failure=re.search(r'(?m)^AssertionError(?::.*)?$',log)
+        if failure:
+            self.fail('합성 역할의 검사 실패 · '+failure[0][:240])
 
     def install(self, name):
         path = self.base / name
