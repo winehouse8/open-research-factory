@@ -11,7 +11,7 @@
 
 `orf`는 `"$ORF_BIN"`이다. 명령 끝에 `--json`을 붙인다. 판단이 달라질 부분만 `lookup`으로 연다.
 
-- `orf list ongoing`과 최근 과제의 stage를 확인한다. `orf show T-번호 --history`에서 결정 이유를, 목록의 설명과 `orf show ID --links --at 커밋`에서 근거와 인용처를 찾는다. 원문은 `--links`를 빼고 읽는다. 미검토 관측은 단서다. `orf list attempts --related T-번호`의 task_merge는 과제가 병합된 판본이고 listed_in_main은 결과 목록에 포함됐는지 뜻한다. 결론은 검토된 main 원문에서 확인한다.
+- `orf list ongoing`과 최근 과제의 stage를 확인한다. `orf show T-번호 --history`에서 결정 이유를 확인한다. 목록의 설명과 `orf show ID --links --at 커밋`에서 근거와 인용처를 찾는다. 원문은 `orf show ID --at 커밋`으로 읽는다. 미검토 관측은 단서다. `orf list attempts --related T-번호`의 task_merge는 과제가 병합된 판본이고 listed_in_main은 결과 목록에 포함됐는지 뜻한다. 결론은 검토된 main 원문에서 확인한다.
 - PI의 leads는 `orf show P-번호`에서 확인한다. `uses`와 `origin_discovery`에 빠진 비교, 아직 연결되지 않은 결과와 반례도 `--query`로 찾는다. 이전 전략보다 최신 근거를 우선한다.
 
 ## 배정 한 건마다 전략을 다시 판단한다

@@ -586,17 +586,42 @@ impl Lab {
             }
             ["show", id] if id.starts_with("P-") => self.proposal_view(id, owner),
             ["show", id] | ["show", id, "--links"] => {
-                let id = if id.contains('@') {
-                    commit = store::historical(root, &commit, id)?.0;
-                    store::reference(id)?.0
+                let basis = commit.clone();
+                let requested = *id;
+                let id = if requested.contains('@') {
+                    commit = store::historical(root, &basis, requested)?.0;
+                    store::reference(requested)?.0
                 } else {
-                    *id
+                    requested
                 };
                 let records = store::load(root, &commit)?;
                 if let Some(e) = records.problems.get(id) {
                     bail!("{e}")
                 }
                 let mut v = self.document(id, &records, &commit, name, owner)?;
+                // 원문은 인용한 판본으로 고정하되, 그 뒤에 등록된 인용처는 조회 기준에서 구한다.
+                v["links_commit"] = json!(basis);
+                if requested != id {
+                    let snapshot = store::load(root, &basis)?;
+                    let citations = snapshot
+                        .provenance
+                        .get(id)
+                        .into_iter()
+                        .flat_map(|t| &t.used_by);
+                    v["used_by"] = json!(
+                        citations
+                            .filter(|edge| {
+                                let key = edge["ref"].as_str().unwrap_or("");
+                                key == requested
+                                    || key.split_once('#').is_some_and(|(doc, _)| doc == requested)
+                            })
+                            .collect::<Vec<_>>()
+                    );
+                    let route: String =
+                        form_urlencoded::byte_serialize(requested.as_bytes()).collect();
+                    v["url"] = json!(format!("/?lab={name}&id={route}&at={basis}"));
+                    v["reference"] = json!(requested);
+                }
                 v["causal"] = records[id]
                     .meta
                     .get("x-rf-causal")
@@ -623,6 +648,8 @@ impl Lab {
                                 | "commit"
                                 | "url"
                                 | "origin"
+                                | "links_commit"
+                                | "reference"
                                 | "questions"
                                 | "hypotheses"
                                 | "uses"

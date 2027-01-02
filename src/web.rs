@@ -1221,6 +1221,15 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         esc(title)
     )?;
     html.push_str(&record_notice(d));
+    if let Some(reference) = d["reference"].as_str() {
+        write!(
+            html,
+            r#"<p class="meta">인용한 원문 {} · 인용처는 이 판본에 한정합니다. <a href="/?lab={name}&amp;id={}&amp;at={}">조회 시점의 모든 인용처 보기</a></p>"#,
+            esc(reference),
+            text(d, "id"),
+            text(d, "links_commit")
+        )?;
+    }
     origin_link(html, name, d)?;
     if d["type"] == "Hypothesis" {
         related_research(
@@ -1521,13 +1530,7 @@ fn strategy(html: &mut String, value: &Value) -> Result<()> {
 
 fn citation(html: &mut String, name: &str, commit: &str, item: &Value) -> Result<()> {
     let source = item["ref"].as_str().context("인용 ID 필요")?;
-    let (id, rev, _) = crate::store::reference(source)?;
-    // 같은 판본이면 조회 중인 시점에 남아 있는 후속 연구까지 따라갈 수 있다.
-    let route = if item["current_version"] == rev {
-        id.into()
-    } else {
-        form_urlencoded::byte_serialize(source.as_bytes()).collect::<String>()
-    };
+    let route: String = form_urlencoded::byte_serialize(source.as_bytes()).collect();
     write!(
         html,
         r#"<p>{} · <a href="/?lab={name}&amp;id={route}&amp;at={commit}">{}</a> {}</p>"#,
@@ -1557,7 +1560,7 @@ fn relationships(html: &mut String, name: &str, d: &Value) -> Result<()> {
         }
         return Ok(());
     }
-    let commit = text(d, "commit");
+    let commit = text(d, "links_commit");
     let id = text(d, "id");
     let title = if d["type"] == "Hypothesis" {
         "논증과 연결된 기록"

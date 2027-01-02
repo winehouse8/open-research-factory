@@ -164,6 +164,7 @@ call('agent','defer','--reason','자료 요청','--resume','표본 도착')
     @case("6.01h","SYS-HAI-060 SYS-HAI-034 SYS-HAI-035 SYS-HAI-050 SYS-HAI-014 SYS-CLI-003 SYS-HAI-029")
     def test_literature(self):
         self.seed()
+        self.descriptions={'LIT-1-2':('>-\n  Folded\n  Title', '>-\n  Folded\n  Description')}
         for i in range(21):
             self.doc(f'LIT-1-{i+2}','x-rf-results: [R1]\n','R1 이전 논문 A+B & C')
         self.commit()
@@ -181,6 +182,9 @@ else:
         self.run_agent('review','done')
         self.cli('propose','literature','--source','SeedOnly')
         self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
+        for q in ('Folded Title','folded Description'):
+            rows=self.cli('list','literature','--query',q)
+            self.assertEqual([r['id'] for r in rows['items']],['LIT-1-2'])
         for q in ['LIT-1-1','두 조건','효과가 사라졌다','Kim','sample study','paper?a=1&b=2']:
             rows=self.cli('list','literature','--query',q)
             self.assertEqual(rows['items'][0]['origin']['task'],'T-1')
@@ -192,7 +196,7 @@ else:
         self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
         self.assertEqual(self.cli('list','literature')['items'][0]['id'],'LIT-1-1')
 
-    @case("6.01i","SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013")
+    @case("6.01i","SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013 ARC-STORE-017")
     def test_connections(self):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1, R2]\nx-rf-causal: [{cause: 예시 추가, effect: 새 문제의 오답 감소, result: R1}]\n','첫 자료')
@@ -224,7 +228,21 @@ else:
         self.assertEqual(links('Q-001')['hypotheses'][0]['id'],'H-001')
         self.assertEqual(links('LIT-001')['causal'][0]['result'],'R1')
         self.assertFalse(links('LIT-002')['causal'])
-        browser(self,'connections')
+        index=self.git('show',head+':research/literature/index.md')
+        self.assertIn('[LIT-001](LIT-001.md) — '+links('LIT-001')['description'],index)
+        old='LIT-001@1#R1'
+        self.doc('LIT-001','x-rf-results: [R1, R2]\n','새 자료',2)
+        self.doc('Q-002','x-rf-uses: [{ref: "LIT-001@2#R1", role: 전제}]\n','[새 자료](../literature/LIT-001.md)',2)
+        updated=self.commit()
+        for base in [head,updated]:
+            refs=self.cli('show',old,'--links','--at',base)
+            self.assertEqual(refs['commit'],initial)
+            self.assertEqual(refs['links_commit'],base)
+            self.assertCountEqual([r['id'] for r in refs['used_by']],['Q-001','H-001'])
+            self.assertEqual({r['ref'] for r in refs['used_by']},{old})
+        self.assertEqual(len(self.cli('show','LIT-001@1','--links','--at',updated)['used_by']),5)
+        self.assertEqual(len(links('LIT-001',updated)['used_by']),6)
+        browser(self,'connections',updated=updated)
         for bad in ('{cause: 예시}', '{cause: 예시, effect: 성적, result: R9}'):
             self.doc('LIT-002','x-rf-results: [R1]\nx-rf-causal: ['+bad+']\n',rev=2)
             self.commit()

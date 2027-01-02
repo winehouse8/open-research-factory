@@ -1,7 +1,7 @@
 ---
 type: "Specification"
 title: "연구 현황과 사람의 개입"
-description: "가설로 예측을 비교하고, 질문에서 현재 답을 읽고, 과제에서 경과를 확인하고, 받은 편지함에서 답한다."
+description: "가설과 질문을 비교하고, 선행연구와 인용처를 찾고, 과제 이력을 확인하고, 받은 편지함에서 답한다."
 status: "draft"
 generated: {"by": "process:codex", "at": "2027-01-02T05:39:16Z"}
 sources:

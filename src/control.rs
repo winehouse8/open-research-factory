@@ -661,8 +661,14 @@ impl Lab {
                                 && ready.as_ref().is_none_or(|ids| ids.contains(*id))
                                 && opts.get("related").is_none_or(|i| r.related.contains(*i))
                                 && query.as_ref().is_none_or(|q| {
-                                    id.to_lowercase().contains(q)
-                                        || r.text.to_lowercase().contains(q)
+                                    [id.as_str(), &r.text]
+                                        .into_iter()
+                                        .chain(
+                                            ["title", "description"]
+                                                .into_iter()
+                                                .filter_map(|key| r.meta[key].as_str()),
+                                        )
+                                        .any(|s| s.to_lowercase().contains(q))
                                 })
                         })
                         .collect();

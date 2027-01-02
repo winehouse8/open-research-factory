@@ -19,7 +19,7 @@ class Opening(Lab):
             finally:
                 p.kill()
 
-    @case("1.01", "ARC-FRAME-001 ARC-FRAME-007 ARC-FRAME-003 ARC-FRAME-006")
+    @case("1.01", "SYS-CLI-037 ARC-FRAME-001 ARC-FRAME-007 ARC-FRAME-003 ARC-FRAME-006")
     def test_layout(self):
         from lab import ROOT
         for directory in ('src','content','spec','tests','web'):
@@ -35,6 +35,7 @@ class Opening(Lab):
                 self.assertRegex(guide,r'research_goal\.md[\s\S]*?(?:show index|index\.md)[^\n]*(?:요약|개요)')
                 commands=parts['startup']+'\n'+guide
                 self.assertRegex(commands,r'orf show T-\S+ --history\b')
+                self.assertRegex(commands,r'orf show \S+ --links --at \S+')
                 self.assertRegex(commands,r'orf show \S+ --at \S+')
         self.assertTrue(self.server.poll() is None)
 
