@@ -382,9 +382,9 @@ if author:
         with (d.parent/'index.md').open('a') as f:
             f.write('- [실험](EXP-1-1/experiment.md)\n')
     code.write_text('print(%d)\n'%n)
-    args=['agent','start','EXP-1-1','--code','run.py','--input','고정 입력']
+    args=['agent','start','EXP-1-1','--code','run.py','--input','자료 v2 · 공식 test split']
     if first:
-        args+=['--gap','원인','--compare','반복','--control','기본','--criterion','증가']
+        args+=['--gap','LIT-1 표 3 · 표본이 바뀌어도 효과가 남는가','--compare','반복','--control','공개 baseline','--criterion','정확도']
     assert 'commit' in call(*args,fail=True)
     git('add',str(code))
     git('commit','-qm','실행 코드')
@@ -415,7 +415,10 @@ elif sum(e['event']=='registered' for e in task['history'])<3:
     if sum(e['event']=='registered' for e in task['history'])==1:
         measured=call('agent','context','--summary')['review_attempts'][0]
         assert measured['id']=='A-1' and measured['experiment']=='EXP-1-1'
-        assert measured['gap']=='원인'
+        assert measured['gap']=='LIT-1 표 3 · 표본이 바뀌어도 효과가 남는가'
+        attempt=next(row for row in call('list','attempts','--related','T-1')['items'] if row['id']==measured['id'])
+        assert attempt['input']=='자료 v2 · 공식 test split'
+        assert attempt['plan']['control']=='공개 baseline' and attempt['plan']['criterion']=='정확도'
         assert measured['changed']==['research/experiments/EXP-1-1/code/run.py']
         assert git('show',measured['code_commit']+':research/experiments/EXP-1-1/code/run.py')=='print(1)'
         assert git('show',measured['result_commit']+':research/experiments/EXP-1-1/results.csv')=='value\n1'

@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T01:56:02Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -121,6 +121,8 @@ Researcher가 지정한 커밋과 등록된 최신 제출본이 다르면 시스
 연구 변경을 검토할 때 시스템은 Research Reviewer가 [처음 의문에 대한 답](cycle.md#sys-cycle-007)과 [질문을 다시 살핀 판단](cycle.md#sys-cycle-014)이 이번 관측과 한계에 비춰 타당한지 독립적으로 검토하도록 해야 한다.
 
 검토자는 [선행연구 대조](methods.md#sys-method-007)와 [실험에서 풀려는 의문](methods.md#sys-method-003)을 해당 제출본에서 확인한다. 빠진 결과나 구현 차이가 새로움이나 비교의 타당성을 바꿀 수 있는지 원문에서 확인한다.
+
+[공개 benchmark](methods.md#sys-method-003) 결과를 인용하면 원 논문과 같은 조건에서 비교했는지, 일부 표본을 쓴 예비 실험을 본 평가로 해석하지 않았는지 확인한다.
 
 [같은 과제에서 나온 제안](cycle.md#sys-cycle-041)은 원래 연구의 결론과 구분한다. 이번 관측이 왜 새 문제나 예측으로 이어지는지, [이전 질문](questions.md#sys-question-008)이나 [같은 명제](questions.md#arc-hyp-002)가 있는지 최신 `main`과 대조한다. 두 과제가 [같은 명제를 제안했다면](questions.md#arc-hyp-003) 중복 등록을 피하도록 검토한다. 먼저 등록된 가설이 활성이면 새로 얻은 근거만 연결한다. 비활성이면 과제에 중복 사실만 남긴다. 추가 근거가 없어도 기존 조사와 한계를 보고할 수 있다. 새 제안이 없다는 이유로 보완을 요구하지 않는다. [보완과 권고의 구분](#sys-review-008)은 그대로 적용한다.
 

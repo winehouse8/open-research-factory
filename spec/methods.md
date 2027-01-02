@@ -3,7 +3,7 @@ type: "Specification"
 title: "문헌 조사와 실험"
 description: "연구 방법을 고르고 외부의 연구 결과와 직접 얻은 관측을 다시 쓸 수 있게 기록한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T00:45:41Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
 sources:
   - id: decisions
     resource: "methods_meta.tsv"
@@ -93,6 +93,8 @@ sources:
 직접 실험을 선택하면 시스템은 가장 가까운 선행연구에서 확인한 내용과 이번 비교로 새로 알아낼 점을 실행 전에 기록해야 한다.
 
 [기존 조사](records.md#sys-store-008)로 충분하면 그 기록을 연결한다. 새로운 비교가 구현에 달려 있으면 [가장 가까운 방법](#arc-method-006)과 무엇이 같은지, 어떤 차이가 해석을 바꾸는지 밝힌다. 직접 비교할 근거를 찾지 못했다면 [조사한 범위](#sys-lit-005)를 밝힌다.
+
+성능을 비교할 때는 가장 가까운 최신 논문의 결과표와 공개된 평가 코드에서 실제로 쓴 benchmark를 찾는다. 확인할 효과에 맞는지 판단하고 출처와 평가 조건을 기존 실험 계획에 남긴다. 적합한 benchmark가 없으면 한계와 대안의 근거를 적는다.
 
 ## 문헌과 실험의 기록
 

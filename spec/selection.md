@@ -3,7 +3,7 @@ type: "Specification"
 title: "다음 연구 선택"
 description: "Director가 독립적으로 할 연구를 고르고 실행기가 과제와 가설의 점유를 확인한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T20:09:44Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T02:24:57Z"}
 sources:
   - id: decisions
     resource: "selection_meta.tsv"
@@ -94,6 +94,8 @@ Director가 새 과제를 제안하면 시스템은 네 활동 중 하나, 그�
 예상이 틀린 경우와 실험으로 두 설명을 구분할 수 없었던 경우를 구별한다. 같은 질문을 계속 연구한다면 이번에는 무엇을 더 알 수 있는지 설명한다. 최종 목표에 다가가기 위해 다음으로 알아낼 일을 [연구실 전략](records.md#arc-store-027)으로 정한다.
 
 여러 연구가 같은 측정법을 썼다면 그 방법의 한계도 공유하는지 살핀다. 핵심 설명을 구별할 수 없었다면 같은 비교를 확대하기 전에 어떤 관측이 의문을 해소할지 제시한다.
+
+작은 실험에서 대조 후에도 효과가 남으면 그 효과가 [공개 benchmark](methods.md#sys-method-003)에서도 나타나는지 검증할 기회를 검토한다. 다른 능력까지 함께 좋아질 필요는 없다. 작은 실험을 더 고르면 먼저 풀어야 할 의문을 선택 이유에 남긴다.
 
 ### ARC-PICK-072
 

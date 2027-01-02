@@ -45,6 +45,10 @@ else:
 guide=ctx['instructions']['common']
 assert 'origin_discovery' in boot
 assert '코드와 설정' in guide and '가장 가까운' in guide
+if author:
+    assert all(k in guide for k in ('최신 논문','결과표','평가 코드','dataset','split','metric','baseline','예비 실험','본 평가','benchmark가 없'))
+else:
+    assert all(k in guide for k in ('benchmark','원 논문','split','metric','예비 실험','본 평가'))
 assert ('--gap' if author else '실험 중 추가한') in guide
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
