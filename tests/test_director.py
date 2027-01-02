@@ -368,8 +368,10 @@ while call('show','strategy')['text']!='실험 결과 도착': time.sleep(.05)
         from test_web import browser
         self.seed(1,2)
         self.doc('Q-001','x-rf-answer: 중복 측정에 영향을 받는다.\nx-rf-open: 별도 집단에서도 같은가?\n')
-        self.doc('LIT-001','x-rf-results: [R1]\n','R1 같은 사람을 여러 번 측정함')
+        self.doc('LIT-001','x-rf-results: [R1]\n','R1 같은 사람을 여러 번 측정하고 모두 다른 표본으로 계산했다.')
         self.doc('LIT-002','x-rf-results: []\n','검색 결과 없음')
+        self.doc('EXP-001','x-rf-results: [A, B]\n',
+                 '독립된 두 합성 집단 A와 B 모두 100명씩 세 번 측정했다. 집단 내 개인별 세 값이 같았다.')
         self.commit()
         self.cli('set','direction','--text','표본 수에 따른 편향 조사')
         self.run_lab("""
@@ -385,10 +387,10 @@ if not ctx['recent']['total']:
 elif ctx['recent']['items'][0]['stage']=='done' and ctx['recent']['total']==1:
     r=next(u for u in ctx['updates']['items'] if u['reviewed'])
     assert r['paper']=='H-001' and r['next']=='다른 분포에서도 재현될까?'
-    proposal=['agent','paper','--text','독립 표본에서 반복한 관측','--reason','독립된 집단에서도 재현했다. 다른 분포는 미검증']
-    basis=['--sources','H-001,LIT-001','--review','T-1']
+    proposal=['agent','paper','--text','독립 표본에서 반복한 관측','--reason','독립된 두 집단 모두 세 값이 완전히 같아 추가 정보를 주지 않았다. 다른 분포는 미검증']
+    basis=['--sources','H-001,LIT-001,EXP-001','--review','T-1']
     n=['--novelty','기존 실험의 표본 중복 편향을 분리했다.']
-    i=['--importance','임상 연구 설계에서 모집 인원을 산정하는 방법이 바뀐다.']
+    i=['--importance','중복 기록이 있는 두 집단의 모집 인원 기준을 측정 수에서 고유 참여자 수로 바꾼다.']
     for args in (n,i,[],n+['--importance',' ']):
         call(*proposal,*basis,*args,fail=True)
     for ids in ('H-555,LIT-001','H-001','H-001,LIT-002','Q-001,LIT-001','LIT-001'):
@@ -409,8 +411,12 @@ if task['id']=='T-2':
     wait_for_input('표본 요청함')
 elif author:
     p=Path('research/hypotheses/H-001.md')
-    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2'))
-    offer(draft(next='다른 분포에서도 재현될까?'))
+    obs='독립된 두 집단 모두 300건에서 중복된 측정을 빼면 100명이 남았다.'
+    p.write_text(p.read_text().replace('x-rf-rev: 1','x-rf-rev: 2').replace('미판별','조건부 지지')
+        .replace('표본을 바꿔도 효과가 남는지 확인해야 한다.',obs+' 일부 중복은 미검증이다.')
+        +'\\n[두 집단](../experiments/EXP-001/experiment.md)과 [기존 계산](../literature/LIT-001.md)을 비교했다.')
+    offer(draft(observation=obs,evidence='EXP-001의 A와 B를 LIT-001의 R1 계산과 비교했다.',
+        counter='세 값이 다르면 반복 측정도 유용할 수 있다.',limit='완전히 같은 측정에 한정',next='다른 분포에서도 재현될까?'))
 else:
     guide=ctx['instructions']['common']+ctx['instructions']['startup']
     assert '--paper' in guide and 'Novelty' in guide and 'Importance' in guide
@@ -421,7 +427,8 @@ else:
         self.tasks(2)
         self.await_task(lambda t:t['problem'],'T-2')
         r=self.cli('show','R-1')
-        self.assertEqual((r['task'],r['commit'],r['related']),(None,self.git('rev-parse','main'),['H-001','LIT-001']))
+        self.assertEqual((r['task'],r['commit'],r['related']),(None,self.git('rev-parse','main'),['H-001','LIT-001','EXP-001']))
+        self.assertIn('독립된 두 집단',self.cli('show','H-001','--at',r['commit'])['assessment'])
         self.assertEqual(r['paper']['review'],'T-1')
         self.assertIn('표본 중복',r['paper']['novelty'])
         self.assertIn('모집 인원',r['paper']['importance'])
@@ -469,10 +476,18 @@ else: approve('좁은 조건에 한해 승인')
     @case('7.04d','SYS-GOAL-026 ARC-GOAL-027 ARC-PICK-069 ARC-GOAL-025')
     def test_paper_revision(self):
         """최종 검토 때 추천한 질문의 답이 바뀌면 그 추천으로 논문을 요청할 수 없다."""
+        self.paper_revision(False)
+
+    @case('7.04e','ARC-GOAL-025 ARC-GOAL-027 SYS-HAI-017')
+    def test_paper_answer_persists(self):
+        """정정 전에 접수한 제안을 다시 보내면 당시 요청과 PI 답변을 반환한다."""
+        self.paper_revision(True)
+
+    def paper_revision(self,registered):
         self.seed()
         self.doc('LIT-001','x-rf-results: [R1]\n','R1 독립된 표본에서 관측')
         self.commit()
-        self.run_lab("""
+        self.run_lab(f"registered={registered}\n"+"""
 n=ctx['recent']['total']
 if ctx['ongoing']['total']:
     defer()
@@ -486,27 +501,34 @@ else:
        '--novelty','가정이 바뀌면 결론이 뒤집힌다','--importance','표본 설계를 바꾼다','--reason','다른 집단에서 반복한 결과']
     if n==1:
         assert call(*p,'--preview')['paper']['review']=='T-1'
+        if registered: assert call(*p)['id']=='R-1'
         call('agent','strategy','--text','먼저 다른 근거를 확인한다')
         assign('revisit','Q-001')
     else:
-        assert '판본이 바뀌었' in call(*p,fail=True)
+        if registered:
+            old=call(*p)
+            assert old['answer']=='거절' and old['commit']!=ctx['commit'] and old['id']=='R-1'
+        else: assert '판본이 바뀌었' in call(*p,fail=True)
         defer()
-""",slots=1,worker=(ROOT/'tests/study.py').read_text()+"""
+""",slots=1,worker=(ROOT/'tests/study.py').read_text()+f"\nregistered={registered}\n"+"""
 first=task['id']=='T-1'
 if author:
+    if not first and registered:
+        while not call('show','R-1')['answer']:time.sleep(.05)
     p=Path('research/questions/Q-001.md')
     src=p.read_text()
     if first: src=src.replace('x-rf-rev: 1','x-rf-rev: 2\\nx-rf-answer: 독립된 관측')
     else: src=src.replace('x-rf-rev: 2','x-rf-rev: 3').replace('독립된 관측','중복된 관측')
     p.write_text(src)
-    offer(draft())
+    offer(draft(observation='독립된 관측' if first else '중복된 관측으로 정정',limit='다른 집단에서는 미확인'))
 elif first: approve('설계에 미치는 영향 확인','--paper','Q-001')
 else: approve('정정만 승인')
 """)
         self.tasks(2)
+        if registered:self.cli('reply','R-1','--decline')
         self.await_task(lambda t:t['stage']=='done','T-2')
         self.until(lambda:self.cli('list','inbox'),lambda v: any(r['id']=='R-0' for r in v['items']))
-        self.assertEqual([r['id'] for r in self.cli('list','inbox')['items']],['R-0'])
+        self.assertEqual(sorted(r['id'] for r in self.cli('list','inbox')['items']),['R-0','R-1'] if registered else ['R-0'])
 
     @case('7.04b','ARC-PICK-069 ARC-PICK-072 ARC-FRAME-025')
     def test_unlinked_evidence(self):

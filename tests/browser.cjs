@@ -494,7 +494,7 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
         await text(v,'Novelty');
         await text(v,'Importance');
         await text(v,'기존 실험의 표본 중복 편향을 분리했다.');
-        await text(v,'임상 연구 설계에서 모집 인원을 산정하는 방법이 바뀐다.');
+        await text(v,'중복 기록이 있는 두 집단의 모집 인원 기준을 측정 수에서 고유 참여자 수로 바꾼다.');
         await text(v,'LIT-001 원문');
         await text(v,'T-1 검토 기록');
         assert((await v.getByText('LIT-001 원문').getAttribute('href')).includes('&at='));

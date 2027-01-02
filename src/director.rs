@@ -364,6 +364,14 @@ impl Lab {
                     .get("reason")
                     .context("검증 근거와 핵심 반론 및 한계 필요")?;
                 let review = *o.get("review").context("--review 추천한 과제 ID 필요")?;
+                // 이미 접수한 제안은 당시 판본과 PI 답변을 그대로 돌려준다.
+                if let Some(old) = self
+                    .requests
+                    .values()
+                    .find(|r| r.paper.as_ref().is_some_and(|p| p.review == review))
+                {
+                    return Ok(json!(old));
+                }
                 let task = self
                     .tasks
                     .iter()
@@ -431,10 +439,9 @@ impl Lab {
                     "비교 결과가 있는 선행연구 LIT 기록을 포함하세요"
                 );
                 if let Some(old) = self.requests.values().find(|r| {
-                    r.paper.as_ref().is_some_and(|p| p.review == review)
-                        || (r.task.is_none()
-                            && r.text == title
-                            && (r.commit.as_ref() == Some(&commit) || r.reason == **reason))
+                    r.task.is_none()
+                        && r.text == title
+                        && (r.commit.as_ref() == Some(&commit) || r.reason == **reason)
                 }) {
                     return Ok(json!(old));
                 }
