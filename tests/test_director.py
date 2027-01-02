@@ -71,6 +71,11 @@ else:
     call('agent','strategy','--text','가'*1000)
     assert assign('discover-hypothesis','Q-001','편향이 생기는가?','평균과 독립적으로 분포 변화의 영향을 확인')['remaining']==0
     assign(fail=True)
+    # 뒤이은 Director가 과제의 새 보고를 보고 보류를 다시 판단할 수 있다.
+    rejected=call('list','rejected')
+    assert rejected['total']==4
+    assert [(r['round'],r['action']) for r in reversed(rejected['items'])]==[
+        (1,'discover-question'),(1,'exploit'),(1,'discover-hypothesis'),(1,'discover-question')]
 """)
         rows=self.tasks(2)
         self.assertEqual([r['target'] for r in rows],['Q-001']*2)
@@ -79,7 +84,6 @@ else:
         self.assertIn('표본',rows[0]['choice']['observation'])
         self.assertEqual(self.cli('show','strategy')['text'],'가'*1000)
         self.until(lambda:self.cli('list','inbox'),lambda x:'모두 사용함' in str(x))
-        self.assertEqual(self.cli('list','rejected')['total'],4)
         self.assertEqual(self.cli('show','strategy')['task'],'T-2')
         for r in rows:
             self.assertNotIn('strategy',r['choice'])
@@ -396,6 +400,9 @@ elif ctx['recent']['items'][0]['stage']=='done' and ctx['recent']['total']==1:
     assert p==call(*proposal,*basis,*n,*i)
     call('agent','strategy','--text','다른 분포에서도 재현될지 조사한다.')
     assign('revisit','Q-002',r['next'])
+elif ctx['recent']['total']==1:
+    # 첫 과제의 검토가 끝나기 전에는 후속 전략을 제출하지 않는다.
+    defer()
 else:
     call('agent','strategy','--text','반복 측정 때문에 결과가 달라졌을까?\\n\\n집단을 바꿔서 대조한다. <표본 A & B>')
     defer()

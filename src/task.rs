@@ -554,8 +554,7 @@ impl Lab {
             .first()
             .is_some_and(|x| x == "list" || x == "show" || x == "status")
         {
-            let role = self.tasks[idx].role.clone();
-            return self.role_read(lab, root, args, &role);
+            return self.role_read(lab, root, args, Some(idx));
         }
         if let [_, op, rest @ ..] = args
             && args[0] == "agent"

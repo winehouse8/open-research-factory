@@ -7,7 +7,7 @@ STUDY = (ROOT/'tests/study.py').read_text()
 class Integration(Lab):
     stage = 'B'
 
-    @case('2.15', 'ARC-REVIEW-013 ARC-MERGE-007 ARC-MERGE-009 ARC-MERGE-014 SYS-STORE-013')
+    @case('2.15', 'ARC-STORE-020 ARC-STORE-017 SYS-CLI-038 ARC-REVIEW-013 ARC-MERGE-007 ARC-MERGE-009 ARC-MERGE-014 SYS-STORE-013')
     def test_distinct_entries(self):
         self.seed()
         self.worker(STUDY + r"""
@@ -17,6 +17,15 @@ if author:
     add_doc('Q-1-1', '후속 질문', '', '어떤 조건에서 달라지는가?')
     offer(draft(discovery=prior_work()))
 else:
+    # 첫 검산 전에, 병합할 판본에서만 동시 변경과 새 제출본이 함께 보여야 한다.
+    candidate=task['candidate']
+    joined=call('show','graph','--at',candidate)
+    assert joined.startswith(candidate) and 'LIT-002@1' in joined and 'LIT-1-1@1' in joined
+    assert 'LIT-002@1' not in call('show','graph','--at',task['submitted'])
+    assert 'LIT-1-1@1' not in call('show','graph')
+    assert '첫 문헌' in call('show','LIT-1-1','--at',candidate)['text']
+    assert call('show','LIT-002','--links','--at',candidate)['commit']==candidate
+    assert call('show','LIT-1-1','--review','--at',candidate)['review'] is None
     assert '첫 문헌' in ctx['diff'] and '후속 질문' in ctx['diff']
     assert '- [LIT-1-1]' in ctx['diff'] and '- [Q-1-1]' in ctx['diff']
     assert '<<<<<<<' not in ctx['diff'] and '-# 문헌' not in ctx['diff']
@@ -40,6 +49,35 @@ else:
             for name in ids:
                 self.assertEqual(text.count(f'({name}.md)'),1)
                 self.assertTrue(self.cli('show',name)['text'])
+
+    @case('2.15a', 'ARC-STORE-020 ARC-REVIEW-013')
+    def test_review_candidate_scope(self):
+        self.seed()
+        self.worker("""
+if author:
+    submit()
+else:
+    assert call('show','graph','--at',task['candidate']).startswith(task['candidate'])
+    revise()
+""")
+        self.study()
+        self.run_agent('draft','assigned')
+        t=self.run_agent('return','assigned')
+        previous=next(e['detail']['candidate'] for e in t['history']
+                      if e['event']=='started' and e['role']=='research-reviewer')
+        # 검산의 출처로 기록하지 않은 이전 후보는 반영본도 제출본도 아니다.
+        self.cli('show','graph','--at',previous,fail=True)
+        self.worker("previous="+repr(previous)+"""
+assert '판본 없음' in call('show','graph','--at',previous,fail=True)
+if author:
+    submit('수정한 제출본')
+else:
+    assert task['candidate']!=previous
+    assert call('show','graph','--at',task['candidate']).startswith(task['candidate'])
+    call('agent','approve',*pair,'--checked','--text','수정한 후보 확인')
+""")
+        self.run_agent('fix','assigned')
+        self.run_agent('recheck','done')
 
     @case('2.16', 'ARC-MERGE-008 ARC-REVIEW-021 ARC-REVIEW-019 ARC-CYCLE-006')
     def test_real_conflict_and_stale_resubmit(self):

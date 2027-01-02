@@ -531,10 +531,11 @@ impl Lab {
         lab: &str,
         root: &Path,
         args: &[String],
-        role: &str,
+        task: Option<usize>,
     ) -> Result<Value> {
-        let mut data = self.apply(lab, root, args, false)?;
+        let mut data = self.apply_at(lab, root, args, false, store::head(root)?, task)?;
         if args[0] == "status" {
+            let role = task.map_or(crate::api::DIRECTOR, |i| self.tasks[i].role.as_str());
             data["account"] = json!(role);
             data["allowed"] = json!(["show", "list", "status", "agent"]);
         } else if args[0] == "list"

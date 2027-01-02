@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 저장소와 지식의 연결"
 description: "연구자가 바뀌어도 검토된 원본과 근거를 다시 찾는 방법을 정한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T00:45:41Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T12:34:43Z"}
 sources:
   - id: decisions
     resource: "records_meta.tsv"
@@ -82,7 +82,7 @@ Director는 [새 과제를 배정할 때마다](selection.md#arc-pick-065) 현�
 
 시스템은 세 연구 역할이 실행 중 언제든 ORF CLI로 해당 연구실의 기준 `main`과 [과제 제출본](review.md#arc-review-018)을 커밋 단위로 조회할 수 있게 해야 한다.
 
-실행기가 확인한 커밋 ID로 원문과 변경 내용을 읽는다. 같은 판본이 작업 사본에 있으면 로컬 Git으로도 살펴볼 수 있다.
+검토자는 자기 과제의 [병합할 판본](review.md#arc-review-013)을 지정해 첫 검산 전부터 [관계도](cli.md#sys-cli-038)와 원문을 읽을 수 있다. 커밋을 생략하면 `main`을 읽는다. 같은 판본이 작업 사본에 있으면 로컬 Git으로도 살펴볼 수 있다.
 
 ### ARC-STORE-002
 

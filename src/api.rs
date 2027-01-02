@@ -434,6 +434,7 @@ impl PageData<'_> {
             &args,
             self.owner,
             self.commit.clone(),
+            None,
         )?;
         self.server.response(&self.name, &args, value)
     }
@@ -447,23 +448,29 @@ impl Lab {
         args: &[String],
         owner: bool,
     ) -> Result<Value> {
-        self.apply_at(name, root, args, owner, head(root)?)
+        self.apply_at(name, root, args, owner, head(root)?, None)
     }
-    fn apply_at(
+    pub(crate) fn apply_at(
         &mut self,
         name: &str,
         root: &Path,
         args: &[String],
         owner: bool,
         mut commit: String,
+        task: Option<usize>,
     ) -> Result<Value> {
         let specified = args.len() >= 2 && args[args.len() - 2] == "--at";
         let args = if specified {
             let id = args.last().unwrap();
+            let candidate = task
+                .map(|idx| &self.tasks[idx])
+                .filter(|t| t.role == REVIEWER)
+                .and_then(|t| t.candidate.as_ref());
             ensure!(
                 args[0] == "show"
                     && store::oid(id)
-                    && (git(root, &["merge-base", "--is-ancestor", id, &commit]).is_ok()
+                    && (candidate == Some(id)
+                        || git(root, &["merge-base", "--is-ancestor", id, &commit]).is_ok()
                         || self.tasks.iter().any(|t| t.registered(id))),
                 "판본 없음"
             );

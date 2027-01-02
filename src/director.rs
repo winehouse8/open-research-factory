@@ -293,7 +293,7 @@ impl Lab {
         let basis = &ctx["basis"];
         match words.as_slice() {
             ["agent", "context"] | ["agent", "context", "--summary"] => Ok(ctx["summary"].clone()),
-            ["show" | "list" | "status", ..] => self.role_read(name, root, args, DIRECTOR),
+            ["show" | "list" | "status", ..] => self.role_read(name, root, args, None),
             ["agent", "updates", rest @ ..] => page(
                 self.director_updates(),
                 &options(rest, &["limit", "cursor"])?,
