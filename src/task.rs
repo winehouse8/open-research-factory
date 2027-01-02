@@ -423,8 +423,9 @@ impl Lab {
             notes.push(json!({"id":"research_goal.md","text":"연구 목적을 확인할 수 없어 새 실행이 보류됐습니다.","reason":"로컬 main의 research_goal.md 본문을 복원하세요."}));
         }
         for a in self
-            .active_experiments()
+            .tasks
             .iter()
+            .flat_map(|t| t.unfinished_attempts())
             .filter(|a| a["unknown"] == true || a["execution"] == "ended")
         {
             let (status, action) = if a["execution"] == "ended" {
@@ -435,10 +436,10 @@ impl Lab {
             } else {
                 ("실험 종료 미확인", "종료 확인 후 같은 과제에서 보고")
             };
-            let text = if a["resource"].is_string() {
-                format!("{status} · 자원 점유 유지")
-            } else {
-                status.to_owned()
+            let text = match (a["resource"].is_string(), a["execution"].as_str()) {
+                (false, _) => status.to_owned(),
+                (true, Some("ended")) => format!("{status} · 자원 반납"),
+                (true, _) => format!("{status} · 자원 점유 유지"),
             };
             let resource = a["resource"]
                 .as_str()

@@ -3,7 +3,7 @@ type: "Specification"
 title: "연구 현황과 사람의 개입"
 description: "가설과 질문을 비교하고, 선행연구와 인용처를 찾고, 과제 이력을 확인하고, 받은 편지함에서 답한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T10:51:19Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T11:33:24Z"}
 sources:
   - id: decisions
     resource: "hai_meta.tsv"
@@ -271,7 +271,7 @@ Researcher와 Research Reviewer의 요청은 해당 과제에 연결한다. [논
 
 답을 요구하지 않는 중요한 변화나 장애가 생기면 시스템은 Inbox에 현재 상황과 다음 행동을 알림으로 표시해야 한다.
 
-[사람의 답이 꼭 필요한 경우](cycle.md#arc-cycle-028)에만 그 답을 기다린다. 단순 알림은 연구를 멈추지 않는다. [실험](execution.md#arc-run-015)의 종료를 확인했으면 종료 여부를 다시 묻지 않고 남은 결과 보고를 안내한다. [Director 배정 중단](execution.md#arc-run-019) 뒤 빈자리가 모두 채워지거나 새 배정 또는 보류가 확정되면 그 알림을 닫는다. 다음에 자리가 비어도 닫은 알림을 다시 띄우지 않는다. 당시 기록은 유지한다.
+[사람의 답이 꼭 필요한 경우](cycle.md#arc-cycle-028)에만 그 답을 기다린다. 단순 알림은 연구를 멈추지 않는다. [실험](execution.md#arc-run-015)의 종료를 확인했으면 남은 결과 보고를 안내한다. 전용 자원이 있으면 해당 시도가 계속 점유하는지 반납했는지 구분한다. [Director 배정 중단](execution.md#arc-run-019) 뒤 빈자리가 모두 채워지거나 새 배정 또는 보류가 확정되면 그 알림을 닫는다. 다음에 자리가 비어도 닫은 알림을 다시 띄우지 않는다. 당시 기록은 유지한다.
 
 ### ARC-HAI-020
 

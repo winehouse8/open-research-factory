@@ -485,7 +485,6 @@ impl Lab {
             words.first().is_some_and(|s| allowed.contains(s)),
             "허용되지 않은 명령"
         );
-        let usage = json!({"researchers":self.usage(RESEARCHER),"experiments":self.active_experiments().len(),"reviewers":self.usage(REVIEWER)});
         match words.as_slice() {
             ["status"] => {
                 let mut problem = match store::load(root, &commit) {
@@ -557,7 +556,11 @@ impl Lab {
             }
             ["show", "settings"] => {
                 let mut data = json!(self.settings);
-                data["usage"] = usage;
+                data["usage"] = json!({
+                    "researchers": self.usage(RESEARCHER),
+                    "experiments": self.active_experiment_count(),
+                    "reviewers": self.usage(REVIEWER)
+                });
                 for role in [DIRECTOR, RESEARCHER, REVIEWER] {
                     data["role_models"][role] = self.settings.role_model(role);
                 }

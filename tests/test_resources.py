@@ -258,7 +258,7 @@ else:
     signal('ended')
     signal('ended')
     signal('running',fail=True)
-    begin('EXP-1-2',fail=True)
+    assert '결과 보고 대기' in begin(fail=True)
     msg=call('agent','submit','HEAD','--preview',fail=True)
     assert '결과 보고 대기' in msg and '종료 미확인' not in msg
     wait_for_input('로그 확인')
@@ -273,7 +273,8 @@ else:
         self.cli('reply','R-1','--text','같은 실행의 종료를 확인하세요')
         self.run_agent('recover','assigned')
         inbox=str(self.cli('list','inbox'))
-        self.assertIn('실행 종료 확인 · 결과 보고 대기 · 자원 점유 유지',inbox)
+        self.assertIn('실행 종료 확인 · 결과 보고 대기 · 자원 반납',inbox)
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
         self.assertNotIn('종료 미확인',inbox)
         self.cli('reply','R-3','--text','결과 회수 확인')
         self.run_agent('report','assigned')
@@ -287,6 +288,52 @@ else:
         self.assertEqual([page.count(x) for x in events],[1,1,1])
         self.assertLess(page.index(events[0]),page.index(events[1]))
         self.assertLess(page.index(events[1]),page.index(events[2]))
+
+    @case("5.09b", "ARC-RUN-003 ARC-RUN-014 ARC-RUN-015 ARC-EXP-010 SYS-EXP-011 SYS-CLI-009 SYS-HAI-019")
+    def test_resource_return_before_result(self):
+        """두 번째 과제가 자원을 다시 쓰는 동안 첫 번째 과제가 뒤늦게 보고한다."""
+        self.seed(2)
+        self.worker(PLAN+"""
+pending=call('agent','context','--summary')['task']['unfinished_attempts']
+if task['id']=='T-1':
+    if not pending:
+        a=begin()
+        for state in ('running','ended'):
+            call('agent','execution',a['id'],'--state',state)
+        wait_for_input('저장된 결과 분석 중')
+    else:
+        a,=pending
+        assert (a['experiment'],a['id'],a['execution'])==('EXP-1-1','A-1','ended')
+        call('agent','execution',a['id'],'--state','ended')
+        end(a)
+        assert '전용 자원' in begin('EXP-1-2',fail=True)
+        wait_for_input('첫 실험 보고 완료')
+elif not pending:
+    begin('EXP-2-1')
+    wait_for_input('두 번째 과제 점유 중')
+else:
+    a,=pending
+    end(a)
+    end(begin('EXP-2-2'))
+    wait_for_input('수동 확인 뒤 반납')
+""")
+        self.study()
+        self.run_agent('first-measurement','assigned')
+        self.start(ORF_WORKER=str(self.base/'actor'))
+        self.pulse('next-task')
+        self.run_agent('reuse','assigned','T-2')
+        notices={a['id']:a['text'] for a in self.cli('list','inbox')['items'] if a['id'].startswith('A-')}
+        self.assertIn('자원 반납',notices['A-1'])
+        self.assertIn('점유 유지',notices['A-2'])
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],1)
+        self.cli('reply','R-1','--text','보고하세요')
+        self.run_agent('late-report','assigned')
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],1)
+        self.cli('reply','R-2','--text','종료를 확인하세요')
+        self.run_agent('manual','assigned','T-2')
+        self.assertEqual(self.cli('show','settings')['usage']['experiments'],0)
+        ids=[a['id'] for a in self.cli('list','attempts')['items'] if a.get('outcome')]
+        self.assertEqual(ids,['A-1','A-2','A-3'])
 
     @case("5.06b", "ARC-CYCLE-044 ARC-CYCLE-005 ARC-CYCLE-020")
     def test_reply_context(self):

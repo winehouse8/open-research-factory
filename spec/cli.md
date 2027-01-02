@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T10:51:19Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T11:33:24Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -179,6 +179,8 @@ Director가 실행 중인지는 과제 수와 별도로 알린다. [Director는 
 ### SYS-CLI-009
 
 설정을 조회하면 시스템은 현재 설정값과 판본, 자원 사용량을 표시해야 한다.
+
+실험 사용량에는 시작한 시도 중 [실행 종료](execution.md#arc-run-015)가 확인되지 않은 것만 센다.
 
 ### SYS-CLI-010
 

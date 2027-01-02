@@ -34,3 +34,4 @@ D-0333	ARC-EXP-010,SYS-EXP-011	Codex	→ execution_meta.tsv
 D-0349	ARC-EXP-013,ARC-EXP-014	Codex	→ selection_meta.tsv
 D-0352	ARC-EXP-014	Codex	변경 · D-0349의 비교 판정에서 검토문 앞부분만 읽으면 결론의 조건과 한계가 빠졌다. 검토자가 판정 범위를 따로 밝히고 요약이 없는 기존 기록은 원문으로 안내한다.
 D-0353	SYS-EXP-015	Codex	제정 · 병행 중인 과제는 이미 제출된 실험의 ID를 알아도 그 판본이 사본에 없어 검산과 재사용에 실패했다. 요청한 시도의 판본만 작업에 합치지 않고 제공한다.
+D-0354	ARC-EXP-010,SYS-EXP-011	Codex	→ execution_meta.tsv

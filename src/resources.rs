@@ -7,6 +7,11 @@ use crate::{
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
 
+// 도구가 종료를 확인하면 분석과 결과 보고에 장비를 잡아 둘 필요가 없다.
+fn execution_pending(attempt: &Value) -> bool {
+    attempt["outcome"].is_null() && attempt["execution"] != "ended"
+}
+
 fn committed(work: &std::path::Path, path: &str) -> Result<String> {
     ensure!(
         store::git(
@@ -286,11 +291,11 @@ impl Lab {
             json!({"id":id,"submission":submission,"code_commit":code,"result_commit":a["result_commit"]}),
         )
     }
-    pub fn active_experiments(&self) -> Vec<Value> {
-        self.tasks
+    pub fn active_experiment_count(&self) -> usize {
+        self.attempts()
             .iter()
-            .flat_map(|t| t.unfinished_attempts())
-            .collect()
+            .filter(|a| execution_pending(a))
+            .count()
     }
     pub fn experiment(
         &mut self,
@@ -426,7 +431,7 @@ impl Lab {
             ensure!(
                 !attempts
                     .iter()
-                    .any(|a| a["outcome"].is_null() && a["resource"] == name),
+                    .any(|a| a["resource"] == name && execution_pending(a)),
                 "전용 자원 사용 중"
             );
         }
