@@ -757,6 +757,22 @@ else:
         self.assertEqual(b['table']['rows'][1]['cost'],'25ms')
         self.assertIn('25ms',self.git('show',b['result_commit']+':'+b['table']['path']))
         browser(self,'comparison',revision=b['result_commit'])
+        # 이전 판본에서는 승인에 일반적인 이유를 적을 수 있었다. 조건 요약으로 해석하지 않는다.
+        import json, sqlite3
+        self.stop()
+        with sqlite3.connect(self.base/'state/lab.db') as db:
+            doc=json.loads(db.execute("select data from lab where name='demo'").fetchone()[0])
+            record=next(e['detail'] for e in doc['tasks'][0]['history'] if e['detail'].get('decision')=='approve')
+            record['finding']={'label':'불리','measured':['A-2']}
+            record['reason']='독립 계산 완료'
+            db.execute("update lab set data=? where name='demo'", (json.dumps(doc),))
+        db.close()
+        self.start()
+        legacy=self.cli('show','comparison')['current']
+        self.assertIn('검토 원문',legacy['review'])
+        self.assertNotIn(record['reason'],legacy['review'])
+        self.assertEqual(self.cli('show','comparison','T-1')['current']['review'],record['text'])
+        self.assertIn('원문 끝',self.overview(page='T-1'))
         self.doc('EXP-1-1','x-rf-results: [A-2]\nx-rf-changes: [{ref: "EXP-1-1@1#A-2", kind: 무효}]\n','측정 오류',2)
         self.commit()
         row=self.cli('show','comparison')['current']

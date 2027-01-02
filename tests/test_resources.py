@@ -57,18 +57,21 @@ if task['id']=='T-1' and author:
     end(a)
     call(*fetch,fail=True)
     observe('등록 전')
-    while call('status')['tasks']<2:time.sleep(.06)
+    while call('status')['tasks']<2 or not any(e['event']=='observation' for e in call('show','T-2','--history')['history']):
+        time.sleep(.06)
     (folder/'experiment.md').write_text('---\ntype: Experiment\ntitle: 측정\ndescription: 표본 수\nx-rf-id: EXP-1-1\nx-rf-rev: 1\nx-rf-results: [A-1]\n---\n두 표본\n')
     git('add',str(folder))
     submit('[측정](EXP-1-1/experiment.md)','research/experiments/index.md')
-elif task['id']=='T-2':
+elif task['id']=='T-2' and author:
+    observe('병행 조사')
     while not call('show','T-1')['submitted']:time.sleep(.06)
     old=call('list','attempts','--related','T-1')['items'][0]
     assert old['submission'] and not old['task_merge']
     assert sp.run(['git','cat-file','-e',old['result_commit']],capture_output=True).returncode
-    Path('research/index.md').write_text('미제출 작업')
+    note=Path('research/index.md')
+    note.write_text(note.read_text()+'\n미제출 작업\n')
     git('add','research/index.md')
-    Path('research/index.md').write_text('추가 수정')
+    note.write_text(note.read_text()+'추가 수정\n')
     def state():
         return [git(*args) for args in [('rev-parse','HEAD','refs/orf/base'),('diff',),('diff','--cached')]]
     before=state()
@@ -80,9 +83,23 @@ elif task['id']=='T-2':
     assert got['submission']==old['submission']
     assert git('show',got['code_commit']+':'+str(folder/'code/count.py'))=='print(2)'
     assert git('show',got['result_commit']+':'+str(folder/'rows.csv'))=='측정\n2'
-    wait_for_input('이전 시도 대조 완료')
+    git('commit','-am','병행 시도','-q')
+    end(begin('EXP-2-1',resource=None),'중단')
+    other=folder.parent/'EXP-2-1'
+    other.mkdir()
+    (other/'experiment.md').write_text('---\ntype: Experiment\ntitle: 중단\ndescription: 실험 중단\nx-rf-id: EXP-2-1\nx-rf-rev: 1\n---\n실험 중단\n')
+    git('add',str(other))
+    submit('[중단](EXP-2-1/experiment.md)','research/experiments/index.md')
 else:
-    assert call(*fetch)['submission']==task['submitted']
+    assert task['id']=='T-1'
+    def refs():return git('rev-parse','HEAD','refs/orf/candidate','refs/orf/base')
+    before=refs()
+    peer=call('show','T-2')['submitted']
+    old=call('list','attempts','--related','T-2')['items'][0]
+    assert peer and sp.run(['git','cat-file','-e',old['code_commit']],capture_output=True).returncode
+    got=call('agent','fetch','A-2')
+    assert refs()==before and got['submission']==peer and got['result_commit'] is None
+    assert git('show',got['code_commit'] + ':research/index.md').endswith('추가 수정')
     revise()
 """)
         self.study()
@@ -92,9 +109,8 @@ else:
         self.assertEqual(self.pulse('second')['task'],'T-2')
         self.pulse('two')
         self.await_task(lambda t:t['role']=='research-reviewer')
-        self.await_task(lambda t:t['history'][-1]['event']=='report','T-2')
-        if self.task()['role']=='research-reviewer' and not self.task()['run']:
-            self.pulse('judge')
+        self.await_task(lambda t:t['role']=='research-reviewer','T-2')
+        self.assertEqual(self.pulse('judge')['task'],'T-1')
         self.await_task(lambda t:t['role']=='researcher' and not t['run'])
         self.assertEqual(self.git('rev-parse','main'),head)
         self.assertIsNone(self.cli('list','attempts')['items'][0]['task_merge'])

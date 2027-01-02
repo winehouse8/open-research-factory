@@ -854,6 +854,10 @@ impl Lab {
                 let finding = task.finding(root, &o, approved)?;
                 if !finding.is_null() {
                     detail["finding"] = finding;
+                    // 이전 승인에 적힌 일반 사유와 구분해 비교의 적용 범위를 한 곳에 보존한다.
+                    if detail["finding"]["label"] != "미확인" {
+                        detail["finding"]["scope"] = detail["reason"].take();
+                    }
                 }
                 if let Some(&id) = o.get("paper") {
                     ensure!(approved, "승인할 때만 논문 추천 가능");

@@ -151,8 +151,11 @@ impl Task {
             row["merged"] = json!(self.candidate);
             row["measured"] = ids.clone();
             // 옛 검토문 앞부분만 보면 결론의 조건이나 반례를 놓칠 수 있다.
-            if r["reason"].as_str().is_some_and(|s| !s.trim().is_empty()) {
-                row["review"] = r["reason"].clone();
+            if finding["scope"]
+                .as_str()
+                .is_some_and(|s| !s.trim().is_empty())
+            {
+                row["review"] = finding["scope"].clone();
             } else if detail {
                 row["review"] = r["text"].clone();
                 row["review_is_report"] = json!(true);
