@@ -693,7 +693,7 @@ fn view(
                         text(t, "id"),
                         label(&t["action"]),
                         text(t, "target"),
-                        task_state(&t),
+                        task_state(t),
                         text(&t["choice"], "question"),
                         alert(&t["problem"])
                     )?;
