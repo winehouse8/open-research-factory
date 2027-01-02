@@ -86,6 +86,47 @@ else:
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
+    @case('7.01b','SYS-CLI-002 SYS-HAI-059 SYS-HAI-044 ARC-STORE-027')
+    def test_director_before_first_task(self):
+        from urllib.request import Request, urlopen
+        from lab import READ
+        def overview(lab):
+            req=Request(self.url+'/?lab='+lab+'&id=tasks',headers={'Authorization':'Bearer '+READ})
+            with urlopen(req,timeout=4) as response:
+                return response.read().decode()
+
+        gate=self.base/'finish'
+        self.worker('',director=ASSIGN+f"""
+call('agent','strategy','--text','첫 전략 초안')
+import sys
+print('초안 접수 확인',file=sys.stderr,flush=True)
+deadline=time.monotonic()+10
+while not Path({str(gate)!r}).exists() and time.monotonic()<deadline:
+    time.sleep(.05)
+defer()
+""")
+        self.start('other='+str(self.install('other')),automatic=True,ORF_WORKER=str(self.base/'actor'))
+        self.cli('set','mode','running')
+        try:
+            self.wait_log('초안 접수 확인')
+            status=self.cli('status')
+            self.assertIs(status['director_active'],True)
+            self.assertEqual((status['active'],status['tasks']),(0,0))
+            page=overview('demo')
+            self.assertIn('Director 실행 중',page)
+            self.assertIn('실행 중인 과제 0',page)
+            self.assertIn('아직 확정된 전략이 없습니다.',page)
+            self.assertNotIn('첫 전략 초안',page)
+            self.assertIs(self.cli('status',lab='other')['director_active'],False)
+            self.assertNotIn('Director 실행 중',overview('other'))
+        finally:
+            gate.touch()
+        status=self.until(lambda:self.cli('status'),lambda s:not s['director_active'])
+        self.assertEqual((status['director_runs'],status['tasks']),(1,0))
+        page=overview('demo')
+        self.assertNotIn('Director 실행 중',page)
+        self.assertIn('첫 전략 초안',page)
+
     @case('7.02','ARC-STORE-011 ARC-STORE-027 ARC-STORE-029 ARC-RUN-019 ARC-PICK-065 ARC-PICK-066 ARC-PICK-051 ARC-PICK-063 SYS-PICK-043')
     def test_partial_and_stale(self):
         self.seed(2)

@@ -255,16 +255,18 @@ impl Runtime {
         }
         Ok(None)
     }
+    pub fn director_active(&self, name: &str) -> bool {
+        self.sessions
+            .iter()
+            .any(|s| s.name == name && s.idx.is_none())
+    }
     pub fn schedule(&mut self, name: &str, lab: &mut Lab, root: &Path) -> Result<Option<String>> {
         let task = self.resume(name, lab, root)?;
         if task.is_some()
             || self.worker.is_none()
             || lab.vacancies() == 0
             || !self.ready(lab)
-            || self
-                .sessions
-                .iter()
-                .any(|s| s.name == name && s.idx.is_none())
+            || self.director_active(name)
         {
             return Ok(task);
         }

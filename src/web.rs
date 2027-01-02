@@ -157,7 +157,7 @@ fn view(
         write!(
             html,
             r#"<div class="top overview"><h1>{} <span class="pill">{}</span></h1>
-                <span class="meta">실행 중 {} · 대기 {} · 누적 과제 {}</span></div>{}"#,
+                <span class="meta">실행 중인 과제 {} · 대기 {} · 누적 과제 {}</span></div>{}"#,
             if id == Some("inbox") {
                 "받은 편지함"
             } else {
@@ -169,6 +169,9 @@ fn view(
             s["tasks"],
             alert(&s["problem"])
         )?;
+        if s["director_active"] == true {
+            html.push_str(r#"<span class="pill">Director 실행 중</span>"#);
+        }
         if id != Some("inbox") {
             strategy(&mut html, &read(&["show", "strategy"])?)?;
         }
@@ -1418,7 +1421,7 @@ fn strategy(html: &mut String, value: &Value) -> Result<()> {
             esc(body)
         )?;
     } else {
-        html.push_str(r#"<p class="meta">Director가 아직 전략을 작성하지 않았습니다.</p>"#);
+        html.push_str(r#"<p class="meta">아직 확정된 전략이 없습니다.</p>"#);
     }
     Ok(())
 }

@@ -187,7 +187,7 @@ impl ServerState {
         let (name, root) = self.lab(lab)?;
         let lab = read(&self.db, &name)?;
         Ok(PageData {
-            db: &self.db,
+            server: self,
             lab,
             name,
             commit: head(&root)?,
@@ -270,8 +270,28 @@ impl ServerState {
         if lab.current_strategy() != previous_strategy.as_deref() {
             lab.export_strategy(&self.runtime.state, &name);
         }
-        with_diff(&self.db, &name, result)
+        self.response(&name, &input.args, result)
     }
+    fn response(&self, lab: &str, args: &[String], mut result: Value) -> Result<Value> {
+        if let [op] = args
+            && op == "status"
+        {
+            result["director_active"] = json!(self.runtime.director_active(lab));
+        }
+        if let (Some(task), Some(seq)) = (result["task"].as_str(), result["diff_seq"].as_u64()) {
+            let diff: String = self
+                .db
+                .query_row(
+                    "SELECT body FROM review_diff WHERE lab=? AND task=? AND seq=?",
+                    params![lab, task, seq],
+                    |r| r.get(0),
+                )
+                .context("검토한 변경 원문 없음")?;
+            result["diff"] = Value::String(diff);
+        }
+        Ok(result)
+    }
+
     pub fn maintain(&mut self, auto: bool) -> Result<()> {
         for (name, root) in &self.labs {
             let tx = self
@@ -370,22 +390,8 @@ fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
     )?;
     Ok(())
 }
-fn with_diff(db: &Connection, lab: &str, mut result: Value) -> Result<Value> {
-    if let (Some(task), Some(seq)) = (result["task"].as_str(), result["diff_seq"].as_u64()) {
-        let diff: String = db
-            .query_row(
-                "SELECT body FROM review_diff WHERE lab=? AND task=? AND seq=?",
-                params![lab, task, seq],
-                |r| r.get(0),
-            )
-            .context("검토한 변경 원문 없음")?;
-        result["diff"] = Value::String(diff);
-    }
-    Ok(result)
-}
-
 pub struct PageData<'a> {
-    db: &'a Connection,
+    server: &'a ServerState,
     lab: Lab,
     name: String,
     root: PathBuf,
@@ -429,7 +435,7 @@ impl PageData<'_> {
             self.owner,
             self.commit.clone(),
         )?;
-        with_diff(self.db, &self.name, value)
+        self.server.response(&self.name, &args, value)
     }
 }
 

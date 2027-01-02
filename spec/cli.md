@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T03:14:50Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T04:13:35Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -54,6 +54,8 @@ PI가 검토된 질문의 답이나 가설의 판단에 쓰인 문헌·실험의
 ### SYS-CLI-002
 
 연구실 현황을 조회하면 시스템은 연구실과 접속 계정, 허용된 조작, 가동 상태, 실행·대기 현황과 답이 필요한 요청을 한 번에 요약해야 한다.
+
+Director가 실행 중인지는 과제 수와 별도로 알린다. [Director는 과제를 점유하지 않는다](framework.md#arc-frame-024).
 
 ### SYS-CLI-021
 

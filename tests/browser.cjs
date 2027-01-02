@@ -267,7 +267,7 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     }
  }else if(x.scenario==='question-map'){
     for(const v of [p,await open(1280,x.read)]){
-       await text(v,'Director가 아직 전략을 작성하지 않았습니다.');
+       await text(v,'아직 확정된 전략이 없습니다.');
        assert.equal(await v.locator('details.strategy').count(),0);
        const a=v.locator('[data-hypothesis="H-001"]'), b=v.locator('[data-hypothesis="H-002"]');
        for(const [h,ids] of [[a,['Q-001','Q-002']],[b,['Q-002']]]){
