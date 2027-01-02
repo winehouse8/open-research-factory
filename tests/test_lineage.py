@@ -434,6 +434,6 @@ else:
         self.assertFalse(self.cli('show','H-003','--at',before)['arguments']['1'][0]['refuted'])
         self.assertEqual(self.cli('show','H-001@1','--at',after)['evidence'],'조건부 지지')
         self.assertEqual(self.cli('show','H-001')['used_by'][0],
-             dict(id='H-003',version=1,argument=1,ref='H-001@1',role='전제'))
+             dict(id='H-003',title='H-003',version=1,argument=1,ref='H-001@1',role='전제'))
         self.assertEqual(self.cli('status')['tasks'],0)
         self.assertIn(('exploit','H-003'),self.choices())

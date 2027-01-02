@@ -585,7 +585,7 @@ impl Lab {
                 self.change_proposal(op, id, rest, root, &commit)
             }
             ["show", id] if id.starts_with("P-") => self.proposal_view(id, owner),
-            ["show", id] => {
+            ["show", id] | ["show", id, "--links"] => {
                 let id = if id.contains('@') {
                     commit = store::historical(root, &commit, id)?.0;
                     store::reference(id)?.0
@@ -597,6 +597,45 @@ impl Lab {
                     bail!("{e}")
                 }
                 let mut v = self.document(id, &records, &commit, name, owner)?;
+                v["causal"] = records[id]
+                    .meta
+                    .get("x-rf-causal")
+                    .cloned()
+                    .unwrap_or(json!([]));
+                for link in v["uses"].as_array_mut().into_iter().flatten() {
+                    let (target, rev, _) =
+                        store::reference(link["ref"].as_str().context("인용 ID 필요")?)?;
+                    let meta = &records[target].meta;
+                    link["current_version"] = meta["x-rf-rev"].clone();
+                    if meta["x-rf-rev"] == rev {
+                        link["title"] = meta["title"].clone();
+                    }
+                }
+                if words.len() == 3 {
+                    // 본문·간접 인용 이력 없이 선택한 문서의 한 단계만 넘긴다.
+                    v.as_object_mut().unwrap().retain(|key, _| {
+                        matches!(
+                            key.as_str(),
+                            "id" | "type"
+                                | "version"
+                                | "title"
+                                | "description"
+                                | "commit"
+                                | "url"
+                                | "origin"
+                                | "questions"
+                                | "hypotheses"
+                                | "uses"
+                                | "used_by"
+                                | "causal"
+                                | "evidence"
+                                | "active"
+                                | "restriction"
+                                | "recheck"
+                        )
+                    });
+                    return Ok(v);
+                }
                 v["text"] = json!(records[id].text);
                 if let Some(summary) = self.origin_discovery(&records, id) {
                     v["origin_discovery"] = summary;

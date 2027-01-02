@@ -53,6 +53,19 @@ orf status --json
 
 질문이 없으면 새 질문 발굴로 시작한다. Researcher는 [단서 목록과 원문](../spec/mandate.md#arc-goal-021)을 열어 인터넷에서 조사한 선행연구와 대조한다. 한 과제에서 쓰지 않은 단서도 다른 연구에서 사용할 수 있다. `orf list proposals --kind question`처럼 종류로 좁히거나 `--query 검색어`로 찾는다. `orf show P-12`의 `decisions`에서 각 과제의 사용 여부와 이유를 본다. 기존 `decision`은 첫 판단만 담는다. 제출한 질문·가설은 검토와 병합을 마친 뒤에야 기존 질문이나 가설로 배정할 수 있다.
 
+## 선행연구와 인용처 찾기
+
+HAI의 **선행연구**에서 논문명·저자·URL·기록 ID로 찾는다. 제목과 설명을 읽고 처음 등록한 과제나 연결을 연다. 단서만 제출했다면 **연구 단서**에서 찾는다.
+
+```sh
+orf list literature --query "논문명"
+orf show LIT-001 --links
+orf show H-001 --links --at 커밋
+orf show 'LIT-001@2#R1' --at 커밋
+```
+
+`uses`는 이 기록이 인용한 원본, `used_by`는 이 기록을 인용한 곳이다. `ref`에서 실제 판본과 결과, `role`에서 용도를 본다. `causal`은 검토할 원인과 결과를 나타낸다. `origin.task`는 최초 등록 과제다. 인용처의 다른 근거가 필요하면 그 ID와 같은 `commit`을 사용한다. [머리말 예시](install.md#연구-기록의-연결)
+
 ## 이미 검토한 결론에서 오류를 발견했을 때
 
 운영자는 `orf show H-001`에서 실제로 사용한 문헌이나 실험의 인용을 찾는다. 아래의 예시는 가설 H-001이 실험 EXP-002의 1판에 있는 결과 R1을 직접 인용한 경우다.

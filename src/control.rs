@@ -447,10 +447,12 @@ impl Lab {
     ) -> Result<Value> {
         let r = records.get(id).context("기록 없음")?;
         let mut value = r.describe(id, commit, lab);
+        // ID 모양이나 최근 수정 과제로 등록 경로를 추측하지 않는다.
+        if matches!(r.kind(), "Question" | "Hypothesis" | "Literature") {
+            value["origin"] = self.origin(records, &r.path);
+        }
         // related에는 단순 인용도 섞인다. 소속은 가설이 명시한 질문으로만 정한다.
         if matches!(r.kind(), "Question" | "Hypothesis") {
-            // ID 모양이나 최근 수정 과제로 등록 경로를 추측하지 않는다.
-            value["origin"] = self.origin(records, &r.path);
             let question = r.kind() == "Question";
             let links: Vec<_> = r
                 .related
@@ -625,7 +627,7 @@ impl Lab {
                     _ => bail!("목록 종류 확인"),
                 };
                 let records = store::load(root, commit)?;
-                if group == "hypotheses" {
+                if matches!(group, "hypotheses" | "literature") {
                     let state = opts
                         .get("evidence")
                         .map(|key| {
@@ -650,7 +652,7 @@ impl Lab {
                             .collect::<BTreeSet<_>>()
                     });
                     let query = opts.get("query").map(|s| s.to_lowercase());
-                    let ids = records
+                    let mut found: Vec<_> = records
                         .iter()
                         .filter(|(_, r)| r.kind() == kind)
                         .filter(|(id, r)| {
@@ -663,9 +665,20 @@ impl Lab {
                                         || r.text.to_lowercase().contains(q)
                                 })
                         })
-                        .map(|(id, _)| json!(id))
                         .collect();
-                    // 먼저 거르고 페이지에 담을 가설의 본문 정보만 구성한다.
+                    if group == "literature" {
+                        // 첫 등록이 최근인 문서부터, 같은 판본에서는 기존 ID 순서로.
+                        found.sort_by_key(|(_, r)| {
+                            records
+                                .first_added
+                                .get(&r.path)
+                                .and_then(|rev| records.commits.get(rev))
+                                .copied()
+                                .unwrap_or(usize::MAX)
+                        });
+                    }
+                    // 먼저 거르고 페이지에 담을 기록만 구성한다.
+                    let ids = found.into_iter().map(|(id, _)| json!(id)).collect();
                     let mut selected = page(ids, &opts)?;
                     for item in selected["items"].as_array_mut().unwrap() {
                         *item =

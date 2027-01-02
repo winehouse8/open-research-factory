@@ -161,6 +161,75 @@ call('agent','defer','--reason','자료 요청','--resume','표본 도착')
             self.assertNotIn('21–',html)
         self.cli('list','hypotheses','--availability','ready','--cursor',20,fail=True)
 
+    @case("6.01h","SYS-HAI-060 SYS-HAI-034 SYS-HAI-035 SYS-HAI-050 SYS-HAI-014 SYS-CLI-003 SYS-HAI-029")
+    def test_literature(self):
+        self.seed()
+        for i in range(21):
+            self.doc(f'LIT-1-{i+2}','x-rf-results: [R1]\n','R1 이전 논문 A+B & C')
+        self.commit()
+        self.worker((ROOT/'tests/study.py').read_text()+r"""
+if author:
+    add_doc('LIT-1-1','두 조건에서 예시를 비교했다','x-rf-results: [R1, R2]\n',
+            'R1 Kim [Sample Study](https://example.org/paper?a=1&b=2)\n\nR2 다른 실험',description='자료를 바꾸면 효과가 사라졌다.')
+    offer(draft())
+else:
+    approve()
+""")
+        self.study()
+        self.run_agent('write','assigned')
+        self.assertEqual(self.cli('list','literature','--query','Sample Study')['total'],0)
+        self.run_agent('review','done')
+        self.cli('propose','literature','--source','SeedOnly')
+        self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
+        for q in ['LIT-1-1','두 조건','효과가 사라졌다','Kim','sample study','paper?a=1&b=2']:
+            rows=self.cli('list','literature','--query',q)
+            self.assertEqual(rows['items'][0]['origin']['task'],'T-1')
+        browser(self,'literature')
+        self.doc('LIT-1-2','x-rf-results: [R1]\n','새 설명',rev=2)
+        self.doc('LIT-1-1','x-rf-results: [R1, R2]\n','정정',rev=2)
+        self.commit()
+        self.assertEqual(self.cli('show','LIT-1-1')['origin']['task'],'T-1')
+        self.assertIsNone(self.cli('show','LIT-1-2')['origin'])
+        self.assertEqual(self.cli('list','literature')['items'][0]['id'],'LIT-1-1')
+
+    @case("6.01i","SYS-HAI-042 SYS-EVID-019 ARC-EVID-024 SYS-CLI-037 SYS-EVID-005 ARC-EVID-018 ARC-STORE-007 ARC-STORE-012 SYS-STORE-006 SYS-STORE-013")
+    def test_connections(self):
+        self.seed()
+        self.doc('LIT-001','x-rf-results: [R1, R2]\nx-rf-causal: [{cause: 예시 추가, effect: 새 문제의 오답 감소, result: R1}]\n','첫 자료')
+        initial=self.commit()
+        self.doc('LIT-002','x-rf-results: [R1]\nx-rf-uses: [{ref: "LIT-001@1#R2", role: 발상}]\n',
+                 '[참고](LIT-001.md)')
+        self.doc('Q-001','x-rf-uses: [{ref: "LIT-001@1#R1", role: 반례}]\nx-rf-causal: [{cause: 예시 수, effect: 성적 변화}]\n',
+                 '[근거](../literature/LIT-001.md)',2)
+        self.doc('Q-002','','[읽을거리](../literature/LIT-001.md)')
+        parent='x-rf-questions: [Q-001]\nx-rf-assessment: 미확인\nx-rf-evidence: 미판별\nx-rf-hold: false\n'
+        self.doc('H-001',parent+'x-rf-uses: [{ref: "LIT-001@1#R1", role: 전제, argument: 1}, {ref: "LIT-001@1#R2", role: 발상}]\n'
+                 'x-rf-causal: [{cause: 반복 제시, effect: 오답 감소}]\n','[전제](../literature/LIT-001.md) [질문](../questions/Q-001.md)',2)
+        self.doc('EXP-001','x-rf-uses: [{ref: "LIT-001@1#R2", role: 원자료}]\n','[입력](../../literature/LIT-001.md)')
+        head=self.commit()
+        def links(key,rev=head):
+            d=self.cli('show',key,'--links','--at',rev,token=READ)
+            self.assertNotIn('text',d)
+            self.assertNotIn('observations',d)
+            self.assertEqual(d['commit'],rev)
+            self.assertTrue(d['description'])
+            return d
+        self.assertFalse(links('LIT-001',initial)['used_by'])
+        rows=links('LIT-001')['used_by']
+        self.assertCountEqual([(x['id'],x['role'],x.get('argument')) for x in rows],
+            [('H-001','전제',1),('H-001','발상',None),('Q-001','반례',None),('EXP-001','원자료',None),('LIT-002','발상',None)])
+        for x in rows:
+            self.assertIn(x['ref'],[a['ref'] for a in links(x['id'])['uses']])
+        self.assertEqual(links('H-001')['questions'][0]['id'],'Q-001')
+        self.assertEqual(links('Q-001')['hypotheses'][0]['id'],'H-001')
+        self.assertEqual(links('LIT-001')['causal'][0]['result'],'R1')
+        self.assertFalse(links('LIT-002')['causal'])
+        browser(self,'connections')
+        for bad in ('{cause: 예시}', '{cause: 예시, effect: 성적, result: R9}'):
+            self.doc('LIT-002','x-rf-results: [R1]\nx-rf-causal: ['+bad+']\n',rev=2)
+            self.commit()
+            self.cli('show','LIT-002','--links',fail=True)
+
     @case("6.02", "SYS-HAI-021 SYS-HAI-024 SYS-HAI-025 SYS-HAI-035 SYS-HAI-005 SYS-HAI-023 SYS-CLI-005 SYS-STORE-008 SYS-HAI-041 SYS-HAI-042")
     def test_sources(self):
         self.seed()

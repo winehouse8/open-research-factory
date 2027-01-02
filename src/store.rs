@@ -429,6 +429,16 @@ fn parse_record(path: &str, text: &str) -> Result<(String, Record)> {
             "Experiment"
         }
     };
+    // 인과 질문이나 예측을 직접 명시했을 때만 그린다. 인용만으로 인과를 추론하지 않는다.
+    if let Some(pairs) = meta.get("x-rf-causal") {
+        for pair in pairs.as_array().context("x-rf-causal 목록 필요")? {
+            string(pair, "cause").context("x-rf-causal")?;
+            string(pair, "effect").context("x-rf-causal")?;
+            if pair.get("result").is_some() {
+                check_result(&meta, Some(string(pair, "result")?)).context("x-rf-causal")?;
+            }
+        }
+    }
     ensure!(meta["type"] == kind, "type과 ID 불일치");
     Ok((
         id,

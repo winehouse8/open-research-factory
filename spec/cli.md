@@ -3,7 +3,7 @@ type: "Specification"
 title: "사용자 CLI와 조작 범위"
 description: "개인 AI가 읽을 수 있는 기록과 사용자가 바꿀 수 있는 설정을 구분한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-02T04:13:35Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T05:39:16Z"}
 sources:
   - id: decisions
     resource: "cli_meta.tsv"
@@ -60,6 +60,12 @@ Director가 실행 중인지는 과제 수와 별도로 알린다. [Director는 
 ### SYS-CLI-021
 
 사용자가 연구 목적을 조회하면 시스템은 [기준 저장소](records.md#arc-store-001)의 최신 `main`에서 읽은 `research_goal.md` 원문과 커밋 ID를 제공해야 한다.
+
+### SYS-CLI-037
+
+사용자가 연구 기록의 연결만 요청하면 시스템은 선택한 판본의 제목·설명과 [직접 연결](evidence.md#sys-evid-019)을 원문이나 전체 이력 없이 한 단계만 반환해야 한다.
+
+질문과 가설의 소속, [원인과 결과](evidence.md#arc-evid-024), 인용의 용도를 구분한다. 다음 기록의 ID와 같은 기준 커밋으로 이어서 조회한다.
 
 ### SYS-CLI-003
 

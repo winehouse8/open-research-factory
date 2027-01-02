@@ -107,33 +107,40 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
     for (id, record) in docs
         .rows
         .iter()
-        .filter(|(id, r)| r.kind() == "Hypothesis" && !docs.problems.contains_key(*id))
+        .filter(|(id, _)| !docs.problems.contains_key(*id))
     {
-        for link in record.meta["x-rf-uses"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter(|l| l["role"] != "발상")
-        {
-            let Some(argument) = link["argument"].as_u64() else {
-                continue;
-            };
+        for link in record.meta["x-rf-uses"].as_array().into_iter().flatten() {
             let cited = link["ref"].as_str().context("인용 ID 필요")?;
             let (source, rev, _) = reference(cited)?;
             let Some(target) = docs.rows.get(source) else {
                 continue;
             };
+            // 발상의 출처도 찾을 수 있어야 한다. 근거 전파는 inputs에서 따로 판단한다.
+            let mut incoming = json!({"id":id,"version":record.meta["x-rf-rev"],
+                "title":record.meta["title"],"ref":cited,"role":link["role"]});
+            let argument = link["argument"]
+                .as_u64()
+                .filter(|_| record.kind() == "Hypothesis" && link["role"] != "발상");
+            if let Some(number) = argument {
+                incoming["argument"] = json!(number);
+            }
+            docs.provenance
+                .get_mut(source)
+                .unwrap()
+                .used_by
+                .push(incoming);
+            let Some(argument) = argument else { continue };
             let mut item = link.clone();
-            item["title"] = target.meta["title"].clone();
+            let prior = if target.meta["x-rf-rev"] == rev {
+                &target.meta
+            } else {
+                history.find(cited)?
+            };
+            item["title"] = prior["title"].clone();
+            item["current_version"] = target.meta["x-rf-rev"].clone();
             if target.kind() == "Hypothesis" && link["role"] == "전제" {
-                let prior = if target.meta["x-rf-rev"] == rev {
-                    &target.meta
-                } else {
-                    history.find(cited)?
-                };
                 item["cited_evidence"] = prior["x-rf-evidence"].clone();
                 item["current_evidence"] = target.meta["x-rf-evidence"].clone();
-                item["current_version"] = target.meta["x-rf-rev"].clone();
                 item["refuted"] = json!(target.meta["x-rf-evidence"] == "반증");
             }
             docs.provenance
@@ -143,7 +150,6 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
                 .entry(argument)
                 .or_default()
                 .push(item);
-            docs.provenance.get_mut(source).unwrap().used_by.push(json!({"id":id,"version":record.meta["x-rf-rev"],"argument":argument,"ref":cited,"role":link["role"]}));
         }
     }
     Ok(())

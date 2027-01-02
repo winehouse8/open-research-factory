@@ -31,3 +31,4 @@ D-0315	SYS-CLI-003,SYS-CLI-008	Codex	→ mandate_meta.tsv
 D-0317	SYS-CLI-021	PI	→ mandate_meta.tsv
 D-0334	ARC-CLI-001,SYS-CLI-035,SYS-CLI-036	PI	→ hai_meta.tsv
 D-0336	SYS-CLI-002	Codex	→ hai_meta.tsv
+D-0342	SYS-CLI-037	PI	→ evidence_meta.tsv

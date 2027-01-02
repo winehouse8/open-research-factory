@@ -498,6 +498,69 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
     await p.locator('[data-cmd="reply R-1"]').getByText('거절').click();
     await text(p,'답변 완료 · 거절');
     assert.equal(await p.locator('.badge').innerText(),'1');
+ }else if(x.scenario==='literature'){
+    for(const v of [p,await open(1280,x.read),await open(320,x.read)]){
+        await switchTo(v,'선행연구');
+        await fit(v);
+        const rows=v.locator('[data-literature]');
+        assert.equal(await rows.count(),20);
+        assert.equal(await rows.first().getAttribute('data-literature'),'LIT-1-1');
+        await text(rows.first(),'자료를 바꾸면 효과가 사라졌다.');
+        await text(rows.nth(1),'처음 등록한 과제를 확인할 수 없습니다');
+        assert.equal(await v.locator('[data-question],[data-hypothesis]').count(),0);
+        const query=v.getByRole('searchbox',{name:'선행연구 검색'});
+        async function search(q,expected){
+            await query.fill(q);
+            await query.press('Enter');
+            await text(v,expected);
+            assert.equal(new URL(v.url()).searchParams.get('q'),q);
+        }
+        await search('이전 논문 A+B & C','조사 기록 21건');
+        await link(v,'다음');
+        await text(v,'21–21 / 21');
+        assert.equal(await query.inputValue(),'이전 논문 A+B & C');
+        await search('SeedOnly','일치하는 조사 기록이 없습니다');
+        await search('paper?a=1&b=2','조사 기록 1건');
+        assert.equal(await rows.count(),1);
+        await rows.first().locator('.origin').click();
+        await text(v.locator('h1'),'T-1');
+        await v.goBack();
+        await text(v,'조사 기록 1건');
+        assert.equal(await query.inputValue(),'paper?a=1&b=2');
+        await link(v,'두 조건에서 예시를 비교했다');
+        await text(v.locator('.reading'),'Sample Study');
+        await text(v.locator('.origin'),'T-1');
+        await fit(v);
+        await v.goBack();
+        await link(v,'전체 보기');
+        await text(v,'조사 기록 22건');
+    }
+ }else if(x.scenario==='connections'){
+    await switchTo(p,'선행연구');
+    await link(p,'LIT-001');
+    const graph=p.locator('.graph');
+    await graph.locator('summary').click();
+    await text(graph,'예시 추가 → 새 문제의 오답 감소');
+    await text(graph,'LIT-001@1#R1 · 용도 전제 · 논증 1');
+    await text(graph,'용도 발상');
+    await text(graph,'용도 원자료');
+    await text(graph,'용도 반례');
+    assert.equal(await graph.locator('.citation').count(),5);
+    await graph.getByRole('link',{name:/Q-001@2/}).click();
+    await text(p.locator('h1'),'Q-001');
+    await graph.locator('summary').click();
+    await text(graph,'예시 수 → 성적 변화');
+    await link(p,'LIT-001@1#R1');
+    await text(p.locator('h1'),'LIT-001');
+    await graph.locator('summary').click();
+    await graph.getByRole('link',{name:/H-001@2/}).first().click();
+    await text(p.locator('h1'),'H-001');
+    await graph.locator('summary').click();
+    await text(graph,'반복 제시 → 오답 감소');
+    await text(graph,'논증 1');
+    await fit(p);
+    await p.goBack();
+    await text(p.locator('.graph[open]'),'이 기록을 인용한 곳');
  }else if(x.scenario==='task-state'){
     for(const v of [p,await open(1280,x.read)]){
        await switchTo(v,'과제 이력');
