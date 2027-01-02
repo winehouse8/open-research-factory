@@ -87,10 +87,10 @@ else:
         self.assertEqual(self.cli('show','assignments')['percent'],100)
         self.assertEqual(self.cli('status')['tasks'],2)
 
-    def overview(self,lab='demo'):
+    def overview(self,lab='demo',page='tasks'):
         from urllib.request import Request, urlopen
         from lab import READ
-        req=Request(self.url+'/?lab='+lab+'&id=tasks',headers={'Authorization':'Bearer '+READ})
+        req=Request(self.url+'/?lab='+lab+'&id='+page,headers={'Authorization':'Bearer '+READ})
         with urlopen(req,timeout=4) as response:
             return response.read().decode()
 
@@ -714,7 +714,11 @@ else:
         c=self.cli('show','comparison')['current']
         self.assertEqual(c['finding'],'불리')
         self.assertEqual(c['measured'],['A-2'])
-        a,b=c['attempts']
+        summary=c['attempts']
+        self.assertNotIn('rows',str(summary))
+        self.assertEqual(summary[1]['result'],'오차가 더 크다')
+        a,b=self.cli('show','comparison','T-1')['current']['attempts']
+        self.assertEqual([v['id'] for v in summary],[a['id'],b['id']])
         self.assertEqual(a['outcome'],'실행 실패')
         self.assertEqual(b['table']['rows'][1]['cost'],'25ms')
         self.assertIn('25ms',self.git('show',b['result_commit']+':'+b['table']['path']))
@@ -725,6 +729,29 @@ else:
         self.assertEqual(row['recheck'],['EXP-1-1'])
         self.assertNotIn('finding',row)
 
+
+    @case("7.08a", "SYS-HAI-061 SYS-HAI-006 SYS-HAI-007 ARC-RUN-015")
+    def test_design_report_pending(self):
+        self.cli('set','comparison','on')
+        self.run_lab("""
+if not ctx['recent']['total']:
+    call('agent','strategy','--text','센서 비교')
+    call('agent','assign','discover-question','--question','오차가 줄었나','--reason','측정','--observation','비슷하면 유지','--design','direct','--candidate','새 센서','--baseline','기존 센서')
+else:defer()
+""","""
+a=call('agent','start','EXP-1-1','--code','센서','--input','신호','--gap','오차','--compare','부품','--control','기존','--criterion','온도')
+for state in ['running','ended']:
+    call('agent','execution',a['id'],'--state',state)
+wait_for_input('결과 파일 읽기 권한')
+""",slots=1)
+        self.until(lambda:self.cli('status'),lambda v:'합성 자료 요청' in str(v['inbox']) and not v['active'])
+        self.cli('set','mode','paused')
+        page=self.overview(page='T-1')
+        block=page.split('class="comparison">')[1].split('</section>')[0]
+        self.assertIn('실행 종료 · 결과 보고 대기',block)
+        self.assertNotIn('판정 외',block)
+        self.assertNotIn('실행 중',block)
+        self.assertEqual(self.cli('show','comparison')['current']['attempts'][0]['execution'],'ended')
 
     @case("7.09", "ARC-PICK-074 SYS-PICK-075 ARC-EXP-014")
     def test_unresolved(self):

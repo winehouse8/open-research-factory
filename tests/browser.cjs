@@ -34,12 +34,19 @@ const x=JSON.parse(require('node:fs').readFileSync(0,'utf8'));
    for(const width of [390,1280]){
      const p=await open(width,width===390?x.pi:x.read);
      await text(p,'설계 비교');
-     await p.locator('.comparison summary').click();
-     await text(p,'25ms');
-     await fit(p);
-     await p.locator('.comparison a').first().click();
-     await text(p,'불리');
-     await text(p,x.revision);
+     const card=p.locator('.comparison');
+     assert.equal(await card.locator('.measurement').count(),0);
+     await card.getByRole('link',{name:/T-1/}).first().click();
+     await p.locator('h1').filter({hasText:'T-1'}).waitFor();
+     await text(card,'불리');
+     await text(card,'오차가 더 크다');
+     await text(card,'실행 실패');
+     await text(card,'판정 근거');
+     assert.equal(await card.locator('.measurement:visible').count(),0);
+     await card.getByText('측정표 2행',{exact:false}).first().click();
+     assert.equal(await card.locator('.measurement:visible').count(),2);
+     await text(card,'25ms');
+     await text(card,x.revision);
      await fit(p);
      await link(p,"설정");
      if(width===390){

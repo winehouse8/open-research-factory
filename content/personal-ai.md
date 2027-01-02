@@ -355,4 +355,4 @@ orf list hypotheses --availability held --json
 
 ## 설계를 비교하는 연구실
 
-운영자가 `orf set comparison on`으로 켜거나 `orf set comparison off`로 끈다. 변경 전 `--preview`와 `--if-version`을 쓸 수 있다. 연구 방향은 기존 설정에서 지정한다. `orf show comparison`은 현재 주 과제와 직전 비교를, `orf show comparison T-1 --json`은 배정부터 검토까지 시도별 결과와 원자료 판본을 보여 준다. 근거를 재검토 중이면 이전 수치로 결론을 내리지 않는다.
+운영자가 `orf set comparison on`으로 켜거나 `orf set comparison off`로 끈다. 변경 전 `--preview`와 `--if-version`을 쓸 수 있다. 연구 방향은 기존 설정에서 지정한다. `orf show comparison`에서 현재 주 과제의 시도 요약과 직전 판정을 확인한다. 측정표가 필요하면 `orf show comparison T-1 --json`처럼 과제 ID를 붙인다. 해당 과제의 모든 행과 원자료 판본을 볼 수 있다. 근거를 재검토 중이면 이전 수치로 결론을 내리지 않는다.

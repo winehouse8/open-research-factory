@@ -395,6 +395,17 @@ fn view(
                 ));
             }
             let t = read(&["show", task, "--history", "--limit", "1000000"])?;
+            let action = label(&t["action"]);
+            let target = text(&t, "target");
+            write!(
+                html,
+                r#"<div class="top"><h1>{} · {action} {target}</h1>{}</div>
+    <p>{}</p>{}"#,
+                text(&t, "id"),
+                task_state(&t),
+                text(&t, "condition"),
+                alert(&t["problem"])
+            )?;
             if t["choice"]["design"].is_string() {
                 comparison(
                     &mut html,
@@ -403,16 +414,9 @@ fn view(
                     true,
                 )?;
             }
-            let action = label(&t["action"]);
-            let target = text(&t, "target");
             write!(
                 html,
-                r#"<div class="top"><h1>{} · {action} {target}</h1>{}</div>
-    <p>{}</p>{}<section><h2>선택 근거</h2><p>설정 {}판 · {}</p>"#,
-                text(&t, "id"),
-                task_state(&t),
-                text(&t, "condition"),
-                alert(&t["problem"]),
+                "<section><h2>선택 근거</h2><p>설정 {}판 · {}</p>",
                 t["choice"]["version"],
                 if t["action"] == "verify" {
                     "근거 확인"
@@ -433,6 +437,9 @@ fn view(
                     ("observation", "판단을 바꿀 관측"),
                     ("direction", "당시 PI의 추가 요청"),
                 ] {
+                    if key == "question" && choice["design"].is_string() {
+                        continue;
+                    }
                     if !text(choice, key).is_empty() {
                         write!(
                             html,
@@ -1762,14 +1769,13 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
             )?;
         }
         let attempts = r["attempts"].as_array().context("시도 목록 필요")?;
-        write!(
-            h,
-            r#"<details{}><summary>판별 조건과 실행 근거 · {}건</summary><p>{}</p><p>{}</p>"#,
-            if detail { " open" } else { "" },
-            attempts.len(),
-            text(r, "observation"),
-            text(r, "reason")
-        )?;
+        if !detail && !attempts.is_empty() {
+            write!(
+                h,
+                "<details><summary>시도별 결과 요약 · {}건</summary>",
+                attempts.len()
+            )?;
+        }
         for a in attempts.iter().rev() {
             let exp = text(a, "experiment");
             let link = if r["merged"].is_string() {
@@ -1782,6 +1788,8 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
             };
             let badge = if r["recheck"].is_array() {
                 "과거 자료"
+            } else if !r["merged"].is_string() {
+                "검토 전"
             } else if r["measured"]
                 .as_array()
                 .is_some_and(|ids| ids.contains(&a["id"]))
@@ -1790,18 +1798,35 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
             } else {
                 "판정 외"
             };
+            let state = if let Some(outcome) = a["outcome"].as_str() {
+                esc(outcome)
+            } else if a["execution"] == "ended" {
+                "실행 종료 · 결과 보고 대기".into()
+            } else if a["unknown"] == true {
+                "실행 종료 확인 필요".into()
+            } else {
+                "실행 중".into()
+            };
+            write!(h, "<h3>{link} · {} · {state} · {badge}</h3>", text(a, "id"))?;
+            if a["result"].is_string() {
+                write!(h, "<p>{}</p>", text(a, "result"))?;
+            }
+            if !detail {
+                continue;
+            }
+            let rows = a["table"]["rows"].as_array().map_or(&[][..], Vec::as_slice);
+            let title = if rows.is_empty() {
+                "계획과 실행 기록".to_string()
+            } else {
+                format!("측정표 {}행 · 조건과 원자료", rows.len())
+            };
             write!(
                 h,
-                r#"<h3>{link} · {} · {badge}</h3><p>{} · {}</p><p>{}</p>"#,
-                text(a, "id"),
-                a["outcome"]
-                    .as_str()
-                    .map(esc)
-                    .unwrap_or_else(|| "실행 중".into()),
+                "<details><summary>{title}</summary><p>{}</p><p>{}</p>",
                 text(a, "input"),
                 text(&a["plan"], "criterion")
             )?;
-            for row in a["table"]["rows"].as_array().into_iter().flatten() {
+            for row in rows {
                 write!(
                     h,
                     r#"<div class="measurement"><strong>{}</strong><small>{}</small><p>품질 · {}<br>비용 · {}<br>불확실성 · {}<br>작동 확인 · {}</p></div>"#,
@@ -1813,20 +1838,24 @@ fn comparison(h: &mut String, name: &str, data: &Value, detail: bool) -> Result<
                     text(row, "check")
                 )?;
             }
-            write!(
-                h,
-                r#"<p>{}</p><small>{} · {}<br>코드 {}<br>결과 {}</small>"#,
-                text(a, "result"),
-                text(a, "log"),
-                text(&a["table"], "path"),
-                text(a, "code_commit"),
-                text(a, "result_commit")
-            )?;
+            for (label, value) in [
+                ("실행 기록", &a["log"]),
+                ("측정표", &a["table"]["path"]),
+                ("코드", &a["code_commit"]),
+                ("결과", &a["result_commit"]),
+            ] {
+                if value.is_string() {
+                    write!(h, "<small>{label} {}</small>", val(value))?;
+                }
+            }
+            h.push_str("</details>");
         }
-        write!(
-            h,
-            r#"<code>orf show comparison {tid} --json</code></details>"#
-        )?;
+        if !detail && !attempts.is_empty() {
+            h.push_str("</details>");
+        }
+        if detail {
+            write!(h, "<code>orf show comparison {tid} --json</code>")?;
+        }
     } else {
         h.push_str("<p>아직 직접 비교하지 않음</p>");
     }

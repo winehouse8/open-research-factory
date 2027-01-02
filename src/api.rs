@@ -510,8 +510,8 @@ impl Lab {
                     .filter(|t| text.is_some() && t.choice["strategy"].as_str() == text);
                 Ok(json!({"text":text,"task":assigned.map(|t|&t.id)}))
             }
-            ["show", "comparison"] => self.comparison(root, &commit, None, false),
-            ["show", "comparison", key] => self.comparison(root, &commit, Some(key), false),
+            ["show", "comparison"] => self.comparison(root, &commit, None),
+            ["show", "comparison", key] => self.comparison(root, &commit, Some(key)),
             ["show", "assignments"] => Ok(self.recent()),
             ["show", "selection"] => Ok(json!(
                 self.plan(store::load(root, &commit)?.as_ref(), &commit)

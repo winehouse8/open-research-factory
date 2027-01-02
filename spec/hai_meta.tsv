@@ -64,3 +64,4 @@ D-0341	SYS-HAI-035,SYS-HAI-034,SYS-HAI-060	PI	변경·제정 · D-0300의 탭에
 D-0342	SYS-HAI-042	PI	→ evidence_meta.tsv
 D-0347	SYS-HAI-015	Codex	→ mandate_meta.tsv
 D-0349	SYS-HAI-061	Codex	→ selection_meta.tsv
+D-0350	SYS-HAI-061	Codex	변경 · D-0349의 비교표가 길어지면 과제 상태와 결과를 찾기 어려웠다. 시도 요약에서 필요한 표를 열고, 검토 전과 판정에 쓰지 않은 경우를 구분한다.

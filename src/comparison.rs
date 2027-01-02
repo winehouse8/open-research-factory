@@ -164,7 +164,10 @@ impl Task {
         if detail {
             row["attempts"] = json!(attempts);
         } else {
-            row["attempts"]=Value::Array(attempts.iter().map(|a|json!({"id":a["id"],"experiment":a["experiment"],"outcome":a["outcome"],"result":brief(&a["result"])})).collect());
+            row["attempts"] = Value::Array(attempts.iter().map(|a| json!({
+                "id": a["id"], "experiment": a["experiment"], "execution": a["execution"],
+                "unknown": a["unknown"], "outcome": a["outcome"], "result": brief(&a["result"])
+            })).collect());
         }
         row
     }
@@ -219,13 +222,7 @@ impl Lab {
         }
         Ok(())
     }
-    pub fn comparison(
-        &self,
-        root: &Path,
-        commit: &str,
-        id: Option<&str>,
-        compact: bool,
-    ) -> Result<Value> {
+    pub fn comparison(&self, root: &Path, commit: &str, id: Option<&str>) -> Result<Value> {
         let mut v = json!({"enabled":self.settings.comparison});
         if !self.settings.comparison && id.is_none() {
             return Ok(v);
@@ -246,7 +243,7 @@ impl Lab {
         v["guide"] = json!(GUIDE);
         v["commit"] = json!(commit);
         if let Some(t) = self.primary().next() {
-            v["current"] = t.comparison_row(&docs, &self.settings, !compact);
+            v["current"] = t.comparison_row(&docs, &self.settings, false);
         }
         if let Some(t) = self
             .primary()
