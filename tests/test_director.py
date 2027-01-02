@@ -7,7 +7,7 @@ def assign(action='discover-question',target=None,question='관측이 독립적�
     return call('agent','assign',action,*(['--target',target] if target else []),
         '--question',question,'--reason',why,'--observation','다른 표본에서 결과가 달라짐',fail=fail)
 def defer():
-    call('agent','defer','--reason','독립 대조 자료를 모두 사용함','--resume','다음 자료 도착')
+    defer_during_work('독립 대조 자료를 모두 사용함','다음 자료 도착')
 """
 class Director(Lab):
     stage='Director'

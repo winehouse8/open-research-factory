@@ -6,11 +6,31 @@ import subprocess as sp
 import time
 
 
-def call(*args,fail=False):
+def request(*args):
     p=sp.run([os.environ['ORF_BIN'],*map(str,args),'--json'],text=True,capture_output=True)
     data=json.loads(p.stdout)
-    assert (p.returncode!=0)==fail and data['ok']!=fail, (args,data.get('error'))
+    assert (p.returncode==0)==data['ok'], args
+    # 서버를 강제 종료하는 복구 시험에서는 이미 부모를 잃은 실행이 응답을 받을 수 없다.
+    if data.get('error')=='로컬 API 연결 실패' and os.getppid()==1:
+        raise SystemExit('시험 서버 종료')
+    return data
+
+
+def call(*args,fail=False):
+    data=request(*args)
+    assert data['ok']!=fail, (args,data.get('error'))
     return data['error'] if fail else data.get('data')
+
+
+def defer_during_work(reason,resume):
+    # 다른 역할의 보고가 먼저 도착하면 보류가 거절되고 새 판단이 시작된다.
+    data=request('agent','defer','--reason',reason,'--resume',resume)
+    if data['ok']:
+        assert data['data']['deferred']
+        return
+    row=call('list','rejected')['items'][0]
+    assert row['round']==call('status')['director_runs'] and row['action']=='defer'
+    assert row['reason']==data['error'] and '변경' in row['reason'], data['error']
 
 
 def git(*args):

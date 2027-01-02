@@ -334,7 +334,7 @@ else:
     approve()
 """,automatic=True,director="""
 if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
-    call('agent','defer','--reason','겹치는 표본','--resume','새 표본 제공')
+    defer_during_work('겹치는 표본','새 표본 제공')
 else:
     call('agent','strategy','--text','기존 설명이 틀렸으므로 다른 질문부터 찾는다')
     call('agent','assign','discover-question','--question','무엇을 더 알아낼 수 있을까?',

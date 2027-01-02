@@ -20,7 +20,7 @@ class EndToEnd(Lab):
         self.commit()
         self.worker((ROOT/'tests/research.py').read_text(),automatic=True,ORF_FAULT='after_merge',director="""
 if ctx['ongoing']['total'] or ctx['recent']['total']>=2:
-    call('agent','defer','--reason','같은 표본의 독립성 확인 중','--resume','다음 표본')
+    defer_during_work('같은 표본의 독립성 확인 중','다음 표본')
 else:
     call('agent','strategy','--text','먼저 중복을 제거하고 독립 표본을 대조한다')
     why='표본이 독립적인지 확인'
