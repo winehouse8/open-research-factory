@@ -60,6 +60,8 @@ python3 tests/run.py --live
 
 [Director](content/prompts/director.md)는 `agent context --summary`에서 `research_goal.md`와 현재 판단에 필요한 정보부터 읽는다. 연구자와 검토자에게는 [실행 지침](content/prompts/codex.md)에서 각자의 작업에 필요한 부분만 제공한다. `agent guide`로 [저장 형식](content/install.md#5-실행기와-연구자가-공유하는-구조)을 확인한다.
 
+Director가 연구 기록 변경으로 거절된 뒤 `agent context --refresh`를 호출하면 [같은 실행에서 최신 판본을 확인](spec/selection.md#arc-pick-077)할 수 있다. 기존 전략 초안은 폐기되고 `slots`는 남은 자리만 센다. `--summary`는 현재 판단 기준을 읽기만 한다.
+
 `orf show instructions 역할 --json`의 `launch`는 Codex가 지침을 읽기 위한 첫 명령이다. 실행 당시 `agent context`에서 `instructions.startup`, `instructions.common`, `instructions.extra`를 순서대로 읽는다. [편집](content/personal-ai.md#5-역할별-프롬프트)한 부분은 명령행 인자에 싣지 않는다. 검토할 때 `review_attempts`의 `code_commit`과 `result_commit`을 짝지어 확인한다. `changed`에는 같은 경로에서 내용이 달라지거나 삭제된 파일이 표시된다.
 
 `orf show ID --review`로 과제나 문서의 최종 승인 보고를 확인한다. 문서는 `@판본`이나 `--at 커밋`으로 당시의 검토를 읽을 수 있다. HAI의 문서에서 같은 원문을 펼치거나 과제 이력에서 최종 검토로 이동한다.
@@ -73,7 +75,7 @@ python3 tests/run.py --live
 ### 별도 역할 프로그램을 연결하는 경우
 
 1. `ORF_WORKER`에 실행 가능한 역할 프로그램의 절대 경로를 준다. 서버가 Director 전용 폴더 또는 과제별 사본에서 실행하고 `ORF_BIN`, `ORF_URL`, `ORF_LAB`와 현재 실행 전용 `ORF_TOKEN`을 넣는다. 신뢰하는 코드만 지정한다. 계정의 모든 파일 읽기와 네트워크 사용을 막는 보안 경계는 아니다.
-2. `"$ORF_BIN" agent context --summary --json`으로 목적과 지침을 읽는다. `data.role`이 `director`이면 [배정 명령](content/prompts/director.md#새-과제를-배정할-때마다-전략을-갱신한다)을 사용한다. 다른 역할은 `data.task.role`과 기준 커밋을 확인한다. 필요할 때 `show T-번호 --history`, `agent updates`, `agent guide`를 연다. 중단 후 기존 사본에는 미제출 변경이 남아 있을 수 있다. 새 기준과 작업 사본이 다르면 먼저 변경을 보존하고 기준 커밋을 통합한다.
+2. `"$ORF_BIN" agent context --summary --json`으로 목적과 지침을 읽는다. `data.role`이 `director`이면 [배정 명령](content/prompts/director.md#배정-한-건마다-전략을-다시-판단한다)을 사용한다. 다른 역할은 `data.task.role`과 기준 커밋을 확인한다. 필요할 때 `show T-번호 --history`, `agent updates`, `agent guide`를 연다. 중단 후 기존 사본에는 미제출 변경이 남아 있을 수 있다. 새 기준과 작업 사본이 다르면 먼저 변경을 보존하고 기준 커밋을 통합한다.
 3. 분석이 필요하면 `"$ORF_BIN" agent infer --file - --json`의 표준 입력에 질문과 필요한 자료만 준다. 서버가 연구 목적과 범위, 역할 지침과 추가 지침을 전달한다. 도구를 쓰는 에이전트의 시작 지침은 분석 모델에 보내지 않는다. 외부 제공자에게 보낼 수 있는 자료인지 확인한다. Codex는 [비대화 실행](https://learn.chatgpt.com/docs/non-interactive-mode)에서 읽기 전용·임시 세션을 사용하고 셸·앱·플러그인과 웹 검색을 끈다. 서명을 위한 키나 모델 계정 파일을 사본에 복사하지 않는다.
 4. 중간 관측은 `agent observe`로 남긴다. 사람에게 답을 요청해 기다릴 때만 `agent report`로 끝낸다. 연구 성과와 조사 한계는 `agent submit`으로 검토에 넘긴다. [보고 형식](content/prompts/codex.md#researcher)에 따라 연구 문서를 참조한다. 가설 문서보다 나중에 반영된 직접 연구의 최종 보고는 해당 가설의 [현재 판단](spec/evidence.md#arc-evid-023)으로도 보인다.
 5. 연구자는 `refs/orf/base`를 통합하고 `agent submit HEAD`로 현재 커밋을 제출한다. 검토자는 `agent revise --current` 또는 `agent approve --current`로 이번 실행에서 검토한 두 커밋에 판정한다. 전체 ID를 직접 지정해도 대조 기준은 같다. 서버가 최신 판본과 대상 제한을 다시 확인하고 로컬 Git에 반영한다. 사용자 CLI에 병합 권한은 없다.

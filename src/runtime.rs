@@ -335,7 +335,7 @@ impl Runtime {
             {
                 lab.rounds += 1;
                 hit = Some(lab.accept(
-                    root, &lab.basis(&rev), action, target,
+                    root, &rev, &lab.basis(&rev), action, target,
                     json!({"strategy":"합성 표본의 대조 조건을 확인한다","question":"합성 실험의 결과","reason":"대조 조건 조사","observation":"가정과 다른 결과"}),
                 )?.0);
             }

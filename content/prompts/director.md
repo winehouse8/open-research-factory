@@ -20,7 +20,7 @@
 
 1. 배정 직전 `orf agent strategy --text "전략 전문"`을 실행한다. 1,000자 이내로 쓰고 유지할 때도 다시 보낸다.
 2. `orf agent assign discover-question --question "의문" --reason "판단과 관련 ID" --observation "판단을 바꿀 관측"`으로 배정한다. 전략을 유지하거나 바꾼 배경 중 실제 선택에 영향을 준 이유만 쓴다.
-3. 응답의 `remaining`만큼 반복한다. 거부 사유를 바로잡되 판단 기준이 바뀌어 거절되면 종료한다. 다음 실행이 새 자료로 판단한다. 미래 과제를 쌓지 않는다.
+3. 응답의 `remaining`만큼만 배정한다. 연구 기록 변경으로 거절되면 `orf agent context --refresh`로 최신 결과와 남은 자리를 확인하고 전략부터 다시 판단한다. 갱신할 수 없거나 설정이 바뀌면 종료한다. 다른 거절 사유는 바로잡는다.
 
 가설이 없거나 모두 반증돼도 질문을 발굴할 수 있다. 위 명령의 discover-question 대신 새 예측은 `discover-hypothesis --target Q-번호`, 기존 가설의 검증은 `exploit --target H-번호`, 전제·한계 재검토는 `revisit --target Q-번호` 또는 `revisit --target H-번호`로 지정한다. 두 발굴과 revisit가 Exploration이다. 목표와 최근 최대 10건의 선택은 참고한다. 같은 질문을 병행하면 각각 독립적으로 무엇을 알아낼지 밝힌다. 결과를 기다리는 동안 다른 일을 찾고 독립적인 일이 정말 없을 때만 `orf agent defer --reason 이유 --resume 재개조건`으로 보류한다.
 

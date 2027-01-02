@@ -227,23 +227,11 @@ impl Lab {
         let slots = basis["slots"].as_u64().unwrap_or(0) as usize;
         self.vacancies().min(slots.saturating_sub(accepted))
     }
-    // 제안 하나마다 API의 쓰기 트랜잭션 안에서 재검사한다.
-    pub fn accept(
-        &mut self,
-        root: &Path,
-        basis: &Value,
-        action: &str,
-        target: Option<String>,
-        mut decision: Value,
-    ) -> Result<(String, usize)> {
-        let commit = store::head(root)?;
+    fn open_slots(&self, basis: &Value) -> Result<usize> {
         ensure!(
             self.settings.mode == "running" && self.vacancies() > 0,
             "배정할 빈자리 없음 또는 일시정지"
         );
-        if let Some(reason) = self.revision_change(basis, &commit) {
-            bail!("{reason}");
-        }
         ensure!(basis["round"] == self.rounds, "배정 실행이 변경됨");
         let count = basis["count"].as_u64().context("시작 시점 없음")? as usize;
         ensure!(
@@ -254,7 +242,23 @@ impl Lab {
         );
         let open = self.remaining_slots(basis, self.tasks.len() - count);
         ensure!(open > 0, "제안할 자리 소진");
-        let plan = self.plan(store::load(root, &commit)?.as_ref(), &commit);
+        Ok(open)
+    }
+    // 제안 하나마다 API의 쓰기 트랜잭션 안에서 재검사한다.
+    pub fn accept(
+        &mut self,
+        root: &Path,
+        commit: &str,
+        basis: &Value,
+        action: &str,
+        target: Option<String>,
+        mut decision: Value,
+    ) -> Result<(String, usize)> {
+        if let Some(reason) = self.revision_change(basis, commit) {
+            bail!("{reason}");
+        }
+        let open = self.open_slots(basis)?;
+        let plan = self.plan(store::load(root, commit)?.as_ref(), commit);
         ensure!(
             plan.choices
                 .iter()
@@ -293,6 +297,29 @@ impl Lab {
         let basis = &ctx["basis"];
         match words.as_slice() {
             ["agent", "context"] | ["agent", "context", "--summary"] => Ok(ctx["summary"].clone()),
+            ["agent", "context", "--refresh"] => {
+                ensure!(
+                    basis["version"] == self.settings.version,
+                    "설정 변경 · 다음 실행에서 판단하세요"
+                );
+                let head = store::head(root)?;
+                ensure!(basis["commit"] != head, "연구 기록이 그대로입니다");
+                let open = self.open_slots(basis)?;
+                let mut summary = self.director_context(root, &head)?;
+                ensure!(
+                    summary["research_goal"] == ctx["summary"]["research_goal"],
+                    "연구 목적 변경 · 다음 실행에서 판단하세요"
+                );
+                // 원래 실행의 자리와 과제 범위를 유지한다. 예전 초안은 가져오지 않는다.
+                let mut next = self.basis(&head);
+                for key in ["count", "slots", "role_model"] {
+                    next[key] = basis[key].clone();
+                }
+                summary["slots"] = json!(open);
+                summary["role_model"] = basis["role_model"].clone();
+                *ctx = json!({"basis":next,"summary":summary});
+                Ok(summary)
+            }
             ["show" | "list" | "status", ..] => self.role_read(name, root, args, None),
             ["agent", "updates", rest @ ..] => page(
                 self.director_updates(),
@@ -340,14 +367,20 @@ impl Lab {
                     }
                 }
                 let target = o.get("target").map(|s| s.to_string());
-                match self.accept(root, basis, action, target.clone(), decision.clone()) {
+                let head = store::head(root)?;
+                match self.accept(root, &head, basis, action, target.clone(), decision.clone()) {
                     Ok((id, remaining)) => {
                         ctx["pending_strategy"].take();
                         ctx["assignment_only"] = json!(false);
                         Ok(json!({"accepted":true,"task":id,"remaining":remaining}))
                     }
                     Err(e) => {
-                        self.rejected.push(json!({"round":basis["round"],"commit":basis["commit"],"version":basis["version"],"action":action,"target":target,"proposal":decision,"reason":e.to_string()}));
+                        self.rejected.push(json!({
+                            "round":basis["round"],"time":crate::task::now(),
+                            "commit":basis["commit"],"current_commit":head,
+                            "version":basis["version"],"current_version":self.settings.version,
+                            "action":action,"target":target,"proposal":decision,"reason":e.to_string()
+                        }));
                         Err(e)
                     }
                 }

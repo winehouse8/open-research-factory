@@ -172,13 +172,77 @@ wait_for_input('입력 대기')
         self.assertEqual(self.cli('show','assignments')['total'],2)
         self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
 
-    @case('7.02f','ARC-STORE-011 ARC-STORE-027 ARC-PICK-066 ARC-PICK-023')
+    @case('7.02g','ARC-PICK-077 ARC-PICK-065 ARC-PICK-066 ARC-RUN-018 ARC-STORE-011 ARC-STORE-027')
+    def test_director_refresh(self):
+        original=self.seed(2)
+        self.run_lab("""
+if not ctx['recent']['total']:
+    call('agent','strategy','--text','먼저 첫 가설을 검토한다')
+    assign('exploit','H-001')
+    call('agent','strategy','--text','새 논문을 읽기 전의 초안')
+    import sys
+    print('두 번째 초안 접수',file=sys.stderr,flush=True)
+    while call('status')['commit']==ctx['commit']: time.sleep(.05)
+    assign('exploit','H-002',fail=True)
+    updated=call('agent','context','--refresh')
+    assert updated['slots']==1 and updated['commit']!=ctx['commit']
+    again=call('agent','context','--summary')
+    assert updated['literature']==1 and updated==again
+    assert updated['strategy']=='먼저 첫 가설을 검토한다'
+    assert 'agent strategy' in assign('exploit','H-002',fail=True)
+    call('agent','strategy','--text','새 논문에서 빠진 대조를 확인한다')
+    assign('exploit','H-002')
+else:
+    defer()
+""",worker='time.sleep(8)')
+        self.wait_log('두 번째 초안 접수')
+        self.doc('LIT-009','x-rf-results: [R1]\n','새로 검토한 논문')
+        latest=self.commit()
+        self.until(lambda:self.cli('list','rejected'),lambda x:x['total']>=1)
+        rows=self.cli('list','rejected')['items']
+        first=rows[-1]
+        self.assertEqual((first.get('commit'),first.get('current_commit')),(original,latest))
+        self.assertTrue(first.get('time') and first['version']==first['current_version'])
+        self.assertEqual(first['proposal']['strategy'],'새 논문을 읽기 전의 초안')
+        before,after=self.tasks(2)
+        before_retry,stale=self.cli('list','rejected')['items']
+        self.assertEqual(first,stale)
+        self.assertIsNone(before_retry['proposal']['strategy'])
+        self.assertEqual((before_retry['commit'],before_retry['current_commit']),(latest,latest))
+        self.assertEqual([v['choice']['round'] for v in (before,after)],[1,1])
+        self.assertEqual([v['choice']['commit'] for v in (before,after)],[original,latest])
+        self.assertEqual(self.cli('show','strategy'),{'task':'T-2','text':'새 논문에서 빠진 대조를 확인한다'})
+        self.assertFalse(self.cli('status')['inbox'])
+
+    @case('7.02h','ARC-PICK-077 ARC-PICK-066 ARC-RUN-018')
+    def test_refresh_goal_changed(self):
+        original=self.seed()
+        self.run_lab(f"""
+if ctx['commit']=={original!r}:
+    while call('status')['commit']==ctx['commit']: time.sleep(.04)
+    call('agent','strategy','--text','목적 변경 전 전략',fail=True)
+    assert '목적 변경' in call('agent','context','--refresh',fail=True)
+else:
+    assert '새 연구 목적' in ctx['research_goal']
+    call('agent','strategy','--text','바뀐 목적을 다룰 질문을 찾는다')
+    assign()
+""",worker='time.sleep(5)',slots=1)
+        self.until(lambda:self.cli('status')['director_runs'],lambda x:x==1)
+        with (self.root/'research_goal.md').open('a') as f:
+            f.write('새 연구 목적\n')
+        latest=self.commit()
+        row,=self.tasks(1)
+        self.assertEqual((row['choice']['round'],row['choice']['commit']),(2,latest))
+        self.assertEqual(self.cli('show','strategy')['text'],'바뀐 목적을 다룰 질문을 찾는다')
+
+    @case('7.02f','ARC-PICK-077 ARC-STORE-011 ARC-STORE-027 ARC-PICK-066 ARC-PICK-023')
     def test_changed_before_assignment(self):
         original=self.seed()
         self.run_lab(f"""
 if ctx['recent']['goal']!=19:
     while call('show','settings')['exploration']!=19: time.sleep(.04)
     call('agent','strategy','--text','접수되지 않은 첫 초안',fail=True)
+    assert '설정 변경' in call('agent','context','--refresh',fail=True)
 elif ctx['commit']=={original!r}:
     while call('status')['commit']==ctx['commit']: time.sleep(.04)
     call('agent','defer','--reason','이전 자료만 확인','--resume','새 논문',fail=True)
