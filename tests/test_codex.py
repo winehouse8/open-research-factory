@@ -55,8 +55,13 @@ assert call('agent','infer','--text','분석 전용 확인')['answer']==task['ro
 assert ('agent submit HEAD' in boot) == author
 assert ('agent approve --current' in boot) != author
 if author:
-    assert all(k in boot for k in ('refs/orf/base','본 측정 전에','agent observe --source 시도ID','확인한 내용과 남은 의문','새 질문·가설을 추가','같은 제출본'))
+    assert all(k in boot for k in ('refs/orf/base','agent guide experiment','확인한 내용과 남은 의문','새 질문·가설을 추가','같은 제출본'))
+    experiment=call('agent','guide','experiment')['text']
+    assert all(k in experiment for k in ('agent start','--gap','--previous','본 측정 전에','agent observe --source 시도ID','agent finish','--outcome','equal_columns'))
+    assert all(k not in str(ctx['instructions']) for k in ('--gap','--previous','--criterion','--outcome'))
+    assert call('agent','guide')['text']==guide
 else:
+    call('agent','guide','experiment',fail=True)
     assert all(k in boot for k in ('refs/orf/candidate','agent revise --current','task.discovery'))
 guide=ctx['instructions']['common']
 assert 'origin_discovery' in boot
@@ -65,7 +70,7 @@ if author:
     assert all(k in guide for k in ('최신 논문','결과표','평가 코드','dataset','split','metric','baseline','예비 실험','본 평가','benchmark가 없'))
 else:
     assert all(k in guide for k in ('benchmark','원 논문','split','metric','예비 실험','본 평가'))
-assert ('--gap' if author else '실험 중 추가한') in guide
+assert ('대조군과 판정 기준' if author else '실험 중 추가한') in guide
 assert ('독립된 표본' if author else '근거의 독립성') in ctx['instructions']['common']
 policy=next(a for a in sys.argv if a.startswith('permissions.orf.filesystem='))
 assert '":minimal"="read"' in policy

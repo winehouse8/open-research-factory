@@ -486,6 +486,9 @@ impl Lab {
         let words: Vec<_> = args.iter().map(String::as_str).collect();
         let mut finish = None;
         match words.as_slice() {
+            ["agent", "guide", "experiment"] if author => {
+                return Ok(json!({"text":include_str!("../content/experiment.md")}));
+            }
             ["agent", "guide"] => {
                 let rules = include_str!("../content/install.md")
                     .split_once("<!-- orf:records -->")
