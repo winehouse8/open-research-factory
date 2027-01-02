@@ -268,7 +268,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.commit()
         browser(self,'sources',base=t['base'],submitted=t['submitted'])
 
-    @case('6.02d','SYS-HAI-042 SYS-HAI-045 SYS-QUESTION-008 SYS-EVID-010 SYS-STORE-024 SYS-PICK-004')
+    @case('6.02d','SYS-EVID-020 ARC-STORE-017 SYS-CLI-037 SYS-HAI-042 SYS-HAI-045 SYS-QUESTION-008 SYS-EVID-010 SYS-STORE-024 SYS-PICK-004')
     def test_source_change_and_premise(self):
         from test_lineage import Lineage
         self.seed(3,questions=2,evidence={2:'조건부 지지'})
@@ -277,7 +277,7 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.doc('Q-001','x-rf-answer: 같은 장비에서만 차이가 났다.\nx-rf-open: 다른 장비에서는 어떤가?\n'
             'x-rf-uses: [{ref: "EXP-001@1", role: 원자료}]\n','[측정](../experiments/EXP-001/experiment.md)')
         self.doc('Q-002','','[이전 질문](Q-001.md)에서 장비 차이를 확인한다.')
-        self.commit()
+        original=self.commit()
         self.doc('EXP-001','x-rf-changes: [{ref: "EXP-001@1", kind: 무효}]\n','장비 고장',2)
         Lineage.record(self,'H-002',[],state='반증',rev=2)
         self.commit()
@@ -287,7 +287,24 @@ else:call('agent','approve',*pair,'--checked','--text','판정 사유')
         self.assertEqual([(h['id'],h['evidence'],h['cycles']) for h in q['hypotheses']],
             [('H-001','조건부 지지',0), ('H-002','반증',0), ('H-003','미판별',0)])
         self.assertEqual(q['recheck'],['EXP-001@2'])
+        def verify_at(sha):
+            v=self.cli('show','H-001@1','--at',sha)
+            self.assertEqual((v['commit'],v['links_commit']),(original,sha))
+            self.assertEqual(v['recheck'],['EXP-001@2'])
+            ref=v['arguments']['1'][0]
+            self.assertEqual((ref['cited_evidence'],ref['current_evidence'],ref['current_version'],ref['refuted']),
+                             ('조건부 지지','반증',2,True))
+            light=self.cli('show','H-001@1','--links','--at',sha)
+            self.assertEqual(light['recheck'],v['recheck'])
+            self.assertTrue(light['uses'][0]['refuted'])
+        verify_at(q['commit'])
         browser(self,'correction')
+        # 같은 문서의 새 판이 반영돼도 1판의 근거와 조회 시점의 경고를 구분한다.
+        Lineage.record(self,'H-001',[],rev=2,state='미판별')
+        head=self.commit()
+        self.assertFalse(self.cli('show','H-001')['recheck'])
+        verify_at(head)
+        self.assertFalse(self.cli('show','H-001@1','--at',original)['recheck'])
 
     @case("6.03", "SYS-HAI-043 SYS-GOAL-024 ARC-FRAME-009 SYS-HAI-014 ARC-HAI-020 ARC-GOAL-018 ARC-CLI-001 SYS-CLI-022 SYS-HAI-048 SYS-HAI-049")
     def test_ui_settings(self):

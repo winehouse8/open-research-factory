@@ -346,6 +346,7 @@ pub struct Records {
     pub commits: BTreeMap<String, usize>,
     pub last_edit: BTreeMap<String, usize>,
     pub provenance: BTreeMap<String, crate::evidence::Trace>,
+    pub withdrawn: BTreeMap<String, String>,
 }
 impl std::ops::Deref for Records {
     type Target = BTreeMap<String, Record>;

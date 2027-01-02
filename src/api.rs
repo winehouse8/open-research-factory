@@ -588,13 +588,22 @@ impl Lab {
             ["show", id] | ["show", id, "--links"] => {
                 let basis = commit.clone();
                 let requested = *id;
-                let id = if requested.contains('@') {
+                let snapshot = store::load(root, &basis)?;
+                let (id, older) = if requested.contains('@') {
+                    let (key, rev, _) = store::reference(requested)?;
                     commit = store::historical(root, &basis, requested)?.0;
-                    store::reference(requested)?.0
+                    (
+                        key,
+                        snapshot.get(key).is_none_or(|r| r.meta["x-rf-rev"] != rev),
+                    )
                 } else {
-                    requested
+                    (requested, false)
                 };
-                let records = store::load(root, &commit)?;
+                let records = if older {
+                    store::load(root, &commit)?
+                } else {
+                    snapshot.clone()
+                };
                 if let Some(e) = records.problems.get(id) {
                     bail!("{e}")
                 }
@@ -602,7 +611,21 @@ impl Lab {
                 // 원문은 인용한 판본으로 고정하되, 그 뒤에 등록된 인용처는 조회 기준에서 구한다.
                 v["links_commit"] = json!(basis);
                 if requested != id {
-                    let snapshot = store::load(root, &basis)?;
+                    if older {
+                        v["recheck"] =
+                            json!(records.provenance[id].changes_at(&snapshot.withdrawn));
+                        for group in v["arguments"].as_object_mut().unwrap().values_mut() {
+                            for link in group.as_array_mut().unwrap() {
+                                let (target, _, _) = store::reference(
+                                    link["ref"].as_str().context("인용 ID 필요")?,
+                                )?;
+                                crate::evidence::annotate(
+                                    link,
+                                    snapshot.get(target).context("조회 시점의 인용 기록 없음")?,
+                                );
+                            }
+                        }
+                    }
                     let citations = snapshot
                         .provenance
                         .get(id)
@@ -619,7 +642,7 @@ impl Lab {
                     );
                     let route: String =
                         form_urlencoded::byte_serialize(requested.as_bytes()).collect();
-                    v["url"] = json!(format!("/?lab={name}&id={route}&at={basis}"));
+                    v["links_url"] = json!(format!("/?lab={name}&id={route}&at={basis}"));
                     v["reference"] = json!(requested);
                 }
                 v["causal"] = records[id]
@@ -631,7 +654,10 @@ impl Lab {
                     let (target, rev, _) =
                         store::reference(link["ref"].as_str().context("인용 ID 필요")?)?;
                     let meta = &records[target].meta;
-                    link["current_version"] = meta["x-rf-rev"].clone();
+                    crate::evidence::annotate(
+                        link,
+                        snapshot.get(target).context("조회 시점의 인용 기록 없음")?,
+                    );
                     if meta["x-rf-rev"] == rev {
                         link["title"] = meta["title"].clone();
                     }
@@ -649,6 +675,7 @@ impl Lab {
                                 | "url"
                                 | "origin"
                                 | "links_commit"
+                                | "links_url"
                                 | "reference"
                                 | "questions"
                                 | "hypotheses"

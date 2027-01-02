@@ -20,6 +20,38 @@ pub struct Trace {
     pub used_by: Vec<Value>,
 }
 
+impl Trace {
+    // 구판을 열어도 인용한 자료가 조회 시점까지 정정됐는지 같은 규칙으로 확인한다.
+    pub fn changes_at(&self, withdrawn: &BTreeMap<String, String>) -> BTreeSet<String> {
+        let mut changes = BTreeSet::new();
+        for link in &self.dependencies {
+            let key = link.split('#').next().unwrap();
+            if let Some(changed) = withdrawn.get(key).or_else(|| withdrawn.get(link)) {
+                changes.insert(changed.clone());
+            }
+            if link == key {
+                let prefix = format!("{key}#");
+                changes.extend(
+                    withdrawn
+                        .range(prefix.clone()..)
+                        .take_while(|(k, _)| k.starts_with(&prefix))
+                        .map(|(_, v)| v.clone()),
+                );
+            }
+        }
+        changes
+    }
+}
+
+pub fn annotate(link: &mut Value, target: &store::Record) {
+    let meta = &target.meta;
+    link["current_version"] = meta["x-rf-rev"].clone();
+    if target.kind() == "Hypothesis" && link["role"] == "전제" {
+        link["current_evidence"] = meta["x-rf-evidence"].clone();
+        link["refuted"] = json!(meta["x-rf-evidence"] == "반증");
+    }
+}
+
 fn inputs(meta: &Value) -> impl Iterator<Item = &str> {
     meta["x-rf-uses"]
         .as_array()
@@ -72,18 +104,6 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
                 continue;
             };
             let key = format!("{other}@{rev}");
-            if let Some(changed) = withdrawn.get(&key).or_else(|| withdrawn.get(&link)) {
-                trace.changes.insert(changed.clone());
-            }
-            if link == key {
-                let prefix = format!("{key}#");
-                trace.changes.extend(
-                    withdrawn
-                        .range(prefix.clone()..)
-                        .take_while(|(k, _)| k.starts_with(&prefix))
-                        .map(|(_, v)| v.clone()),
-                );
-            }
             if !versions.contains_key(&key) {
                 let Ok(v) = history.find(&link) else {
                     docs.problems
@@ -101,8 +121,10 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
             }
             todo.extend(inputs(v).map(str::to_owned));
         }
+        trace.changes = trace.changes_at(&withdrawn);
         docs.provenance.insert(id.clone(), trace);
     }
+    docs.withdrawn = withdrawn;
     // 직접 인용만 양방향으로 연결한다. 전제의 반증은 원자료 철회로 전파하지 않는다.
     for (id, record) in docs
         .rows
@@ -137,11 +159,9 @@ pub fn trace(history: &mut store::History<'_>, docs: &mut Records) -> Result<()>
                 history.find(cited)?
             };
             item["title"] = prior["title"].clone();
-            item["current_version"] = target.meta["x-rf-rev"].clone();
+            annotate(&mut item, target);
             if target.kind() == "Hypothesis" && link["role"] == "전제" {
                 item["cited_evidence"] = prior["x-rf-evidence"].clone();
-                item["current_evidence"] = target.meta["x-rf-evidence"].clone();
-                item["refuted"] = json!(target.meta["x-rf-evidence"] == "반증");
             }
             docs.provenance
                 .get_mut(id)

@@ -737,7 +737,7 @@ fn view(
                     text(&d, "text")
                 )?;
             }
-            let commit = text(&d, "commit");
+            let commit = text(&d, "links_commit");
             if d["type"] == "Question" {
                 for id in d["related"]
                     .as_array()
@@ -1212,6 +1212,7 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
         _ => anyhow::bail!("연구 기록 유형 확인 필요"),
     };
     let commit = text(d, "commit");
+    let links = text(d, "links_commit");
     let title = d["title"].as_str().context("제목 없음")?;
     write!(
         html,
@@ -1232,19 +1233,13 @@ fn research_record(html: &mut String, name: &str, d: &Value) -> Result<()> {
     }
     origin_link(html, name, d)?;
     if d["type"] == "Hypothesis" {
-        related_research(
-            html,
-            name,
-            &commit,
-            &d["questions"],
-            "이 가설이 답하는 질문",
-        )?;
+        related_research(html, name, &links, &d["questions"], "이 가설이 답하는 질문")?;
         html.push_str(r#"<h2 class="claim">가설의 내용</h2>"#);
     }
     write!(html, "<p>{}</p>", text(d, "description"))?;
     if d["type"] == "Question" {
         html.push_str(&answer_summary(d));
-        related_research(html, name, &commit, &d["hypotheses"], "이 질문에 대한 가설")?;
+        related_research(html, name, &links, &d["hypotheses"], "이 질문에 대한 가설")?;
     }
     if d["type"] == "Hypothesis" {
         let status = text(d, "evidence");
