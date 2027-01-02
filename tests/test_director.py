@@ -212,17 +212,24 @@ time.sleep(3)
         self.assertFalse(path.exists())
         self.assertEqual(next(path.parent.glob('strategy.unconfirmed-*.md')).read_text(),'예전 실행이 남긴 미확정 초안')
         self.run_lab("""
-assert 'strategy' not in ctx
-call('agent','strategy','--text','첫 과제를 진행한다')
-assign('exploit','H-001')
-call('agent','strategy','--text','중복 과제의 초안')
-assign('exploit','H-001',fail=True)
+if not ctx['recent']['total']:
+    assert 'strategy' not in ctx
+    call('agent','strategy','--text','첫 과제를 진행한다')
+    assign('exploit','H-001')
+    call('agent','strategy','--text','중복 과제의 초안')
+    assign('exploit','H-001',fail=True)
+else:
+    assert ctx['strategy']=='첫 과제를 진행한다'
+    assert ctx['slots']==2
 defer()
 """,worker="""
 while not call('list','inbox')['items']: time.sleep(.05)
 wait_for_input('자료 요청')
 """)
-        self.until(lambda:self.cli('list','inbox'),lambda x:'다음 자료' in str(x))
+        # 연구자가 자료를 요청하고 자리가 다시 비면 첫 보류가 해제된다.
+        # 짧은 첫 보류를 폴링하지 않고 두 번째 판단이 끝난 상태에서 대조한다.
+        self.until(lambda:self.cli('status'),lambda x:x['director_runs']>=2 and not x['director_active'])
+        self.assertIn('다음 자료',str(self.cli('list','inbox')))
         self.assertEqual(self.cli('list','rejected')['total'],1)
         self.assertEqual(self.cli('show','strategy'),{'task':'T-1','text':'첫 과제를 진행한다'})
         self.stop()
