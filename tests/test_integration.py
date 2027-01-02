@@ -312,6 +312,41 @@ else:
     def test_clean_merge_different_description(self):
         self.concurrent_links(True)
 
+    @case('2.18d','ARC-REVIEW-020 ARC-REVIEW-024 ARC-FRAME-023 ARC-MERGE-014')
+    def test_duplicate_inside_submission(self):
+        self.seed()
+        self.doc('EXP-001','','처음 대조한 결과')
+        self.commit()
+        self.worker(STUDY + r"""
+if author:
+    p=Path('research/experiments/index.md')
+    original=p.read_text()
+    link='EXP-001/experiment.md'
+    first=next(i for i,s in enumerate(original.splitlines(),1) if link in s)
+    last=len(original.splitlines())+2
+    p.write_text(original+f'\n- [EXP-001]({link}) — 다른 설명\n')
+    git('add',str(p))
+    git('commit','-qm','Git 충돌 없이 같은 항목이 두 번 들어갔다')
+    ref=git('rev-parse','HEAD')
+    for option in (['--preview'],[]):
+        err=call('agent','submit','HEAD','--text','정리','--study',json.dumps(draft()),*option,fail=True)
+        assert str(p) in err and link in err and '중복' in err and 'git merge' not in err,err
+        assert f'{first}행' in err and f'{last}행' in err,err
+        assert git('rev-parse','HEAD')==ref and git('diff','HEAD')==''
+        assert not call('agent','context')['task']['submitted']
+    p.write_text(original)
+    add_doc('LIT-1-1','독립 결과','x-rf-results: [R1]\n','확인한 관측')
+    offer(draft())
+else:
+    assert '다른 설명' not in ctx['diff'] and '독립 결과' in ctx['diff']
+    approve()
+""")
+        self.study()
+        self.run_agent('correct','assigned')
+        t=self.run_agent('review','done')
+        self.assertEqual([e['event'] for e in t['history']].count('started'),2)
+        self.assertEqual([e['event'] for e in t['history']].count('registered'),1)
+
     @case('2.17d','SYS-METHOD-003 ARC-REVIEW-023 ARC-EXP-003 SYS-EXP-001 ARC-EXP-006 ARC-EXP-007 ARC-REVIEW-022 ARC-REVIEW-026 ARC-EXP-002')
     def test_changed_output_requires_distinct_attempt(self):
         self.seed()

@@ -58,11 +58,11 @@ pub fn submission_tree(
     sub: &str,
 ) -> Result<(String, String)> {
     let base = head(root)?;
-    if base == start {
-        return Ok((base, sub.to_owned()));
+    if base != start {
+        store::fetch(root, work, &[&base])?;
+        check_submitted_paths(work, &base, sub)?;
     }
-    store::fetch(root, work, &[&base])?;
-    check_submitted_paths(work, &base, sub)?;
+    // main이 그대로여도 제출본 자체가 같은 색인 항목을 두 번 담을 수 있다.
     let tree = indexes::merge_tree(work, &base, sub)?;
     Ok((base, tree))
 }

@@ -1,7 +1,12 @@
 //! 종류별 색인의 독립적인 링크 추가만 합친다. 작업 폴더와 Git index는 건드리지 않는다.
 use crate::store::{self, git, git_command};
 use anyhow::{Context, Result, ensure};
-use std::{collections::BTreeSet, io::Write, path::Path, process::Stdio};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::Write,
+    path::Path,
+    process::Stdio,
+};
 
 pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
     let output = git_command(root)
@@ -34,12 +39,7 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
             continue;
         }
         let text = store::at(root, &tree, &path)?;
-        let mut targets = BTreeSet::new();
-        if text
-            .lines()
-            .filter_map(entry)
-            .any(|(_, dest)| !targets.insert(dest))
-        {
+        if duplicate(&text).is_some() {
             paths.push(path);
         }
     }
@@ -60,6 +60,11 @@ pub(super) fn merge_tree(root: &Path, base: &str, sub: &str) -> Result<String> {
         let original = read(ancestor.trim()).with_context(conflict)?;
         let main = read(base).with_context(conflict)?;
         let incoming = read(sub).with_context(conflict)?;
+        if let Some((dest, first, second)) = duplicate(&incoming) {
+            anyhow::bail!(
+                "색인 중복 · {path} · {first}행과 {second}행의 링크가 같습니다 · {dest} · 두 설명을 대조해 한 항목으로 정리하고 커밋한 뒤 다시 제출하세요."
+            );
+        }
         let combined = combine(path, &original, &main, &incoming).with_context(conflict)?;
         tree = replace_index(root, &tree, path, &combined)?;
     }
@@ -76,6 +81,14 @@ fn catalog(path: &str) -> bool {
 fn entry(line: &str) -> Option<(&str, &str)> {
     let (id, link) = line.strip_prefix("- [")?.split_once("](")?;
     Some((id, link.split_once(')')?.0))
+}
+
+fn duplicate(text: &str) -> Option<(&str, usize, usize)> {
+    let mut seen = BTreeMap::new();
+    text.lines().enumerate().find_map(|(i, line)| {
+        let (_, dest) = entry(line)?;
+        seen.insert(dest, i + 1).map(|first| (dest, first, i + 1))
+    })
 }
 
 fn combine(path: &str, original: &str, main: &str, incoming: &str) -> Option<String> {

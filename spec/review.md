@@ -3,7 +3,7 @@ type: "Specification"
 title: "검토와 병합"
 description: "Research Reviewer가 승인한 연구 변경을 한 번만 반영한다."
 status: "draft"
-generated: {"by": "process:codex", "at": "2027-01-01T20:21:06Z"}
+generated: {"by": "process:codex", "at": "2027-01-02T01:56:02Z"}
 sources:
   - id: decisions
     resource: "review_meta.tsv"
@@ -55,6 +55,8 @@ Researcher가 [현재 과제의 CLI](framework.md#arc-frame-015)로 전체 커�
 ### ARC-REVIEW-020
 
 제출 경로 또는 [연구 기록의 구조와 연결](records.md#sys-store-013)에 문제가 있으면 시스템은 검토 인계 전에 해당 실행에서 바로 수정할 수 있도록 경로와 사유를 알려야 한다.
+
+제출본 자체에서 종류별 색인의 여러 항목이 같은 문서를 가리키면 해당 링크와 줄 번호를 알린다. [두 과제가 같은 링크를 추가한 경우](#arc-merge-014)와 구분한다.
 
 실험 코드나 결과표가 연결된 문서의 오류는 해당 문서의 잘못된 링크나 인용 항목까지 알린다. 새 오류 또는 이번 과제에 영향을 주는 오류를 고친 뒤에만 등록한다. [병합 직전](#arc-merge-009)에는 최신 기준으로 다시 확인한다. 등록해도 `main`은 바뀌지 않는다.
 
