@@ -811,7 +811,7 @@ else:
         self.assertEqual([e['event'] for e in t['history']].count('report'),2)
         self.assertEqual(self.cli('status')['waiting'],0)
 
-    @case('2.24','ARC-FRAME-029 ARC-STORE-011 ARC-STORE-026 ARC-CYCLE-037 SYS-HAI-023')
+    @case('2.24','ARC-FRAME-029 ARC-STORE-011 ARC-STORE-026 ARC-STORE-030 ARC-CYCLE-037 SYS-HAI-023')
     def test_diff_only_on_request(self):
         import json, sqlite3
         from lab import READ
@@ -908,6 +908,43 @@ else:
         con=sqlite3.connect(self.base/'state/lab.db')
         self.assertNotIn('+수정 전',con.execute("SELECT data FROM lab").fetchone()[0])
         self.assertEqual(con.execute("SELECT COUNT(*) FROM review_diff").fetchone()[0],2)
+        # 같은 판정 이력에서 이전 TEXT와 새 압축 원문을 재시작 후에도 함께 읽는다.
+        packed=con.execute("SELECT body FROM review_diff WHERE seq=?",(seq,)).fetchone()[0]
+        self.assertTrue(isinstance(packed,bytes) and len(packed)<len(old.encode()))
+        recent=self.cli('show','T-1','--diff',latest)['diff']
+        self.stop()
+        con.execute("UPDATE review_diff SET body=? WHERE seq=?",(recent,latest))
+        con.commit()
+        con.close()
+        self.start()
+        self.assertEqual(self.cli('show','T-1','--diff',latest)['diff'],recent)
+        self.assertEqual(self.cli('show','T-1','--diff',seq,token=READ)['diff'],old)
+        # 복원이 안 되면 다른 판본이나 일부 내용으로 대체하지 않는다.
+        con=sqlite3.connect(self.base/'state/lab.db')
+        for broken in (packed[:-1], packed[:-1]+bytes([packed[-1]^1]), b''):
+            con.execute("UPDATE review_diff SET body=? WHERE seq=?",(broken,seq))
+            con.commit()
+            self.assertIn('복원',self.cli('show','T-1','--diff',seq,fail=True))
+        con.execute("UPDATE review_diff SET body=CAST(x'ff' AS TEXT) WHERE seq=?",(seq,))
+        con.commit()
+        self.assertIn('복원',self.cli('show','T-1','--diff',seq,fail=True))
+        self.assertEqual(self.cli('show','T-1','--diff',latest)['diff'],recent)
+        self.assertTrue(self.task()['history'][seq-1]['has_diff'])
+        con.close()
+
+        # 압축하면 더 커지는 짧은 원문은 본문 그대로 남긴다.
+        self.stop()
+        con=sqlite3.connect(self.base/'state/lab.db')
+        data=json.loads(con.execute("SELECT data FROM lab WHERE name='demo'").fetchone()[0])
+        event=data['tasks'][0]['history'][seq-1]
+        event.pop('has_diff')
+        event['diff']='-a\n+b'
+        con.execute("DELETE FROM review_diff WHERE seq=?",(seq,))
+        con.execute("UPDATE lab SET data=? WHERE name='demo'",(json.dumps(data),))
+        con.commit()
+        self.start()
+        self.assertEqual(self.cli('show','T-1','--diff',seq)['diff'],event['diff'])
+        self.assertEqual(con.execute("SELECT body FROM review_diff WHERE seq=?",(seq,)).fetchone()[0],event['diff'])
         con.close()
 
     @case('2.25','ARC-FRAME-015 ARC-STORE-020 ARC-REVIEW-013 ARC-REVIEW-022')

@@ -1,6 +1,6 @@
 use crate::store::{self, git, head};
 use anyhow::{Context, Result, bail, ensure};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, params, types::ValueRef};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{
@@ -279,14 +279,15 @@ impl ServerState {
             result["director_active"] = json!(self.runtime.director_active(lab));
         }
         if let (Some(task), Some(seq)) = (result["task"].as_str(), result["diff_seq"].as_u64()) {
-            let diff: String = self
+            let diff = self
                 .db
                 .query_row(
                     "SELECT body FROM review_diff WHERE lab=? AND task=? AND seq=?",
                     params![lab, task, seq],
-                    |r| r.get(0),
+                    |r| Ok(review_text(r.get_ref(0)?)),
                 )
-                .context("검토한 변경 원문 없음")?;
+                .context("검토한 변경 원문 없음")?
+                .context("검토한 변경 원문 복원 실패")?;
             result["diff"] = Value::String(diff);
         }
         Ok(result)
@@ -367,6 +368,26 @@ impl Lab {
         }
     }
 }
+// TEXT는 기존 원문 또는 압축 이득이 없는 원문이다.
+// BLOB은 원래 길이와 checksum을 담은 하나의 zstd 프레임이다.
+fn review_text(body: ValueRef<'_>) -> Result<String> {
+    match body {
+        ValueRef::Text(bytes) => Ok(std::str::from_utf8(bytes)?.to_owned()),
+        ValueRef::Blob(bytes) => {
+            let size = zstd::zstd_safe::get_frame_content_size(bytes)
+                .ok()
+                .flatten()
+                .context("원문 길이 없음")?;
+            let mut raw = Vec::new();
+            raw.try_reserve_exact(usize::try_from(size)?)?;
+            zstd::bulk::Decompressor::new()?.decompress_to_buffer(bytes, &mut raw)?;
+            ensure!(raw.len() as u64 == size, "원문 길이 불일치");
+            Ok(String::from_utf8(raw)?)
+        }
+        _ => bail!("원문 형식 오류"),
+    }
+}
+
 // 원문과 이력의 연결은 같은 트랜잭션에 저장한다. 기존 이력도 첫 저장 때 분리된다.
 fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
     lab.resolve_interruption();
@@ -374,9 +395,17 @@ fn save(db: &Connection, name: &str, lab: &mut Lab) -> Result<()> {
         for event in &mut task.history {
             if let Some(diff) = event.get("diff").and_then(Value::as_str) {
                 let seq = event["seq"].as_u64().context("변경 이력 번호 없음")?;
+                let mut encoder = zstd::bulk::Compressor::new(1)?;
+                encoder.include_checksum(true)?;
+                let packed = encoder.compress(diff.as_bytes())?;
+                let body: &dyn rusqlite::ToSql = if packed.len() < diff.len() {
+                    &packed
+                } else {
+                    &diff
+                };
                 db.execute(
                     "INSERT INTO review_diff(lab,task,seq,body) VALUES(?,?,?,?)",
-                    params![name, task.id, seq, diff],
+                    params![name, task.id, seq, body],
                 )?;
                 event.as_object_mut().unwrap().remove("diff");
                 event["has_diff"] = json!(true);
